@@ -1,0 +1,38 @@
+name: update-jobs
+
+on:
+  schedule:
+    # Asks for a run every 2 hours. GitHub often delays or skips scheduled runs,
+    # so expect several updates a day rather than exactly twelve.
+    - cron: "23 */2 * * *"
+  workflow_dispatch: {}
+  push:
+    branches: [main]
+    paths: ["companies.txt", "tracker/**"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-jobs
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m unittest -q
+      - run: python -u -m tracker.main --workday-seconds 1500
+      - name: Save results
+        run: |
+          git config user.name "job-tracker"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs/data
+          git diff --cached --quiet && exit 0
+          git commit -qm "Update jobs $(date -u +'%F %H:%M')"
+          git pull -q --rebase && git push -q
