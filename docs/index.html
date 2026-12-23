@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Internship tracker</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211e1b);--ink:light-dark(#161412,#f1ede7);--soft:light-dark(#5f5952,#aba39a);--line:light-dark(#d3cec6,#3a3530);--red:light-dark(#b8301a,#ff7b5f);--fill:light-dark(#161412,#f1ede7);--onfill:light-dark(#fff,#171513)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+header,main{max-width:1180px;margin:auto;padding-inline:max(4vw,16px)}
+header{padding-top:28px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0;letter-spacing:-.02em}
+#sub{color:var(--soft);margin:6px 0 0}
+button,select,input{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;min-height:42px;padding:0 12px}
+button{cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.main{background:var(--fill);color:var(--onfill);border-color:var(--fill);font-weight:700}
+#warn{margin-top:16px;padding:10px 14px;background:var(--panel);border:1px solid var(--red);border-radius:6px}
+#warn:empty{display:none}
+nav{display:flex;gap:4px;overflow-x:auto;margin-top:22px;border-bottom:2px solid var(--ink)}
+nav button{flex:none;background:none;border:0;border-radius:6px 6px 0 0;padding:0 14px;color:var(--soft)}
+nav button[aria-selected=true]{background:var(--fill);color:var(--onfill);font-weight:700}
+.tools{display:flex;flex-wrap:wrap;gap:8px;padding:14px 0}
+.tools input{flex:1 1 220px;font-size:16px}
+.tools select{font-size:16px;max-width:100%}
+#count{color:var(--soft);margin:0 0 10px}
+ul{list-style:none;margin:0;padding:0;background:var(--panel);border-radius:8px;overflow:hidden}
+li{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:4px 18px;padding:14px 18px;border-top:1px solid var(--line);align-items:start}
+li:first-child{border-top:0}
+.tier{font-weight:700;font-size:14px;padding-top:3px}
+.tier.strong{color:var(--red)}.tier.long{color:var(--soft);font-weight:500}
+li a{color:inherit;font-weight:700;font-size:17px;text-decoration-thickness:1px;text-underline-offset:3px;overflow-wrap:anywhere}
+li a:hover{color:var(--red)}
+.co{font-weight:500}
+.meta{color:var(--soft);font-size:14.5px;overflow-wrap:anywhere}
+.meta b{color:var(--ink)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-right:7px;vertical-align:2px}
+.acts{display:flex;gap:6px}
+.acts select,.acts button{min-height:38px;font-size:15px;padding:0 9px}
+.closed a{text-decoration:line-through}
+.empty{display:block;padding:44px 18px;text-align:center;color:var(--soft)}
+#more{display:block;margin:18px auto}
+footer{color:var(--soft);font-size:14.5px;padding:26px 0 40px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+footer button{min-height:38px;font-size:14.5px}
+footer a{color:inherit}
+@media(max-width:680px){li{grid-template-columns:1fr;padding:14px}.acts{margin-top:8px}.tier{padding:0}.acts select{flex:1}.tools select{flex:1 1 45%}.acts select,.acts button{min-height:44px}}
+</style>
+</head>
+<body>
+<header>
+  <div><h1 id="head">Loading jobs…</h1><p id="sub"></p></div>
+  <button id="seen" class="main" hidden>Mark all as seen</button>
+</header>
+<main>
+  <div id="warn" role="status"></div>
+  <nav id="tabs" role="tablist" aria-label="Job lists"></nav>
+  <div class="tools">
+    <input id="q" type="search" placeholder="Search title, company or city" aria-label="Search">
+    <select id="tier" aria-label="Fit"><option value="">Any fit</option><option value="strong">Strong fit</option><option value="sr">Strong + realistic</option><option value="realistic">Realistic</option><option value="long">Long shot</option></select>
+    <select id="area" aria-label="Role type"><option value="">All role types</option></select>
+    <select id="term" aria-label="Term"><option value="summer">Summer 2027 or not stated</option><option value="stated">Summer 2027 stated</option><option value="other">Spring, fall and other terms</option><option value="">Any term</option></select>
+    <select id="loc" aria-label="Location"><option value="">Anywhere in the US</option><option value="austin">Austin area</option><option value="texas">Texas</option><option value="remote">Remote</option></select>
+    <select id="sort" aria-label="Sort"><option value="new">Newest first</option><option value="fit">Best fit first</option></select>
+  </div>
+  <p id="count" aria-live="polite"></p>
+  <ul id="list"></ul>
+  <button id="more" hidden>Show more</button>
+  <footer>
+    <button id="export">Back up my statuses</button>
+    <button id="import">Restore a backup</button><input id="file" type="file" accept="application/json" hidden>
+    <a id="miss" target="_blank" rel="noopener" hidden>Add a company this missed</a>
+    <span>Statuses are saved only in this browser.</span>
+  </footer>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id), DAY=864e5, PAGE=60;
+const TIER={strong:'Strong fit',realistic:'Realistic',long:'Long shot'}, RANK={strong:0,realistic:1,long:2};
+const STAT={saved:'Saved',applied:'Applied',interviewing:'Interviewing',rejected:'Closed out',no:'Not interested'};
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{$('warn').textContent='This browser blocked saving, so statuses will be lost when you close the page.'}};
+let mine=read('jt.status',{}), seenAt=read('jt.seen',null), ui=read('jt.ui',{});
+let jobs=[], filtered=null, tab='new', shown=PAGE, updated='';
+if(!seenAt) seenAt=new Date(Date.now()-7*DAY).toISOString().slice(0,16)+'Z';
+
+const el=(t,c,s)=>{const e=document.createElement(t);if(c)e.className=c;if(s!=null)e.textContent=s;return e};
+const safe=u=>/^https?:\/\//i.test(u)?u:'#';
+const ago=s=>{if(!s)return'';const [y,m,d]=s.slice(0,10).split('-').map(Number),t=new Date();const n=Math.round((new Date(t.getFullYear(),t.getMonth(),t.getDate())-new Date(y,m-1,d))/DAY);return n<=0?'today':n===1?'yesterday':n<30?n+' days ago':new Date(y,m-1,d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:y===t.getFullYear()?undefined:'numeric'})};
+const st=j=>mine[j.id]?.s||'';
+const isNew=j=>j.seen>seenAt&&!j.closed&&!st(j);
+const summer=j=>!j.term?.length||j.term.some(t=>t==='Summer 2027'||t==='2027');
+const texas=s=>/\bTX\b|texas|austin|round rock|cedar park/i.test(s);
+
+const TABS=[['new','New',isNew],['all','All open',j=>!j.closed&&st(j)!=='no'],['saved','Saved',j=>st(j)==='saved'],['applied','Applied',j=>st(j)==='applied'],['interviewing','Interviewing',j=>st(j)==='interviewing'],['done','Closed out',j=>['rejected','no'].includes(st(j))],['filtered','Filtered out',null]];
+const tracked=t=>['saved','applied','interviewing','done'].includes(t);
+
+function pool(){
+  if(tab==='filtered')return filtered||[];
+  const f=TABS.find(t=>t[0]===tab)[2];
+  if(!tracked(tab))return jobs.filter(f);
+  // Tracked jobs come from your saved copy, so they stay even after a posting disappears.
+  const live=new Map(jobs.map(j=>[j.id,j]));
+  return Object.entries(mine).map(([id,m])=>live.get(id)||{...m.j,id}).filter(f);
+}
+function match(j){
+  const q=$('q').value.trim().toLowerCase(), t=$('tier').value, l=$('loc').value, m=$('term').value, L=(j.loc||[]).join(' ; ');
+  if(q&&!q.split(/\s+/).every(w=>(j.title+' '+j.company+' '+L+' '+(j.why||'')).toLowerCase().includes(w)))return false;
+  if(tracked(tab))return true;
+  if(t&&(t==='sr'?j.tier==='long':j.tier!==t))return false;
+  if($('area').value&&j.area!==$('area').value)return false;
+  if(l==='austin'&&!/austin|round rock|cedar park|pflugerville|georgetown, tx|bastrop/i.test(L))return false;
+  if(l==='texas'&&!texas(L))return false;
+  if(l==='remote'&&!/remote/i.test(L))return false;
+  if(tab!=='filtered'&&m){
+    if(m==='summer'&&!summer(j))return false;
+    if(m==='stated'&&!j.term?.includes('Summer 2027'))return false;
+    if(m==='other'&&!j.term?.some(t=>t!=='Summer 2027'&&t!=='2027'))return false;
+  }
+  return true;
+}
+function setStatus(j,s){
+  if(s)mine[j.id]={s,on:new Date().toLocaleDateString('en-CA'),j:{title:j.title,company:j.company,loc:j.loc,url:j.url,posted:j.posted,seen:j.seen,tier:j.tier,area:j.area,term:j.term}};
+  else delete mine[j.id];
+  save('jt.status',mine);draw();
+}
+function row(j){
+  const li=el('li',j.closed?'closed':''), mid=el('div'), acts=el('div','acts');
+  li.append(el('div','tier '+j.tier,TIER[j.tier]||''));
+  const a=el('a','',j.title);a.href=safe(j.url);a.target='_blank';a.rel='noopener noreferrer';
+  const top=el('div');if(isNew(j)){const d=el('span','dot');d.title='New';top.append(d)}
+  top.append(a);
+  const L=j.loc||[], where=L.slice(0,3).join(' · ')+(L.length>3?` + ${L.length-3} more`:'');
+  mid.append(top,el('div','co',j.company+(where?' · '+where:'')));
+  const bits=[j.area,(j.term||[]).join(', ')||'Term not stated',j.posted?'Posted '+ago(j.posted):'Found '+ago(j.seen),...(j.flags||[]).map(f=>f==='Clearance'?'Needs active clearance':'U.S. persons only'),j.src&&'via '+j.src,j.closed&&'No longer listed'].filter(Boolean);
+  mid.append(el('div','meta',bits.join(' · ')));
+  if(j.why){const w=el('div','meta');w.append(el('b','','Filtered: '+j.why));mid.append(w)}
+  if(j.grad)mid.append(el('div','meta','“'+j.grad+'”'));
+  if(mine[j.id])mid.append(el('div','meta',STAT[st(j)]+' '+ago(mine[j.id].on)));
+  const s=el('select');s.setAttribute('aria-label','Status for '+j.title);
+  s.append(new Option('Set status',''));for(const k in STAT)s.append(new Option(STAT[k],k));
+  s.value=st(j);s.onchange=()=>setStatus(j,s.value);acts.append(s);
+  if(!st(j)){const n=el('button','','Hide');n.setAttribute('aria-label','Not interested in '+j.title);n.onclick=()=>setStatus(j,'no');acts.append(n)}
+  li.append(mid,acts);return li;
+}
+function draw(){
+  const nav=$('tabs');nav.replaceChildren();
+  for(const [k,name,f] of TABS){
+    const n=k==='filtered'?null:tracked(k)?Object.values(mine).filter(m=>k==='done'?['rejected','no'].includes(m.s):m.s===k).length:jobs.filter(j=>f(j)&&(!$('term').value||$('term').value!=='summer'||summer(j))).length;
+    const b=el('button','',n==null?name:`${name} ${n.toLocaleString()}`);b.id='tab-'+k;b.setAttribute('role','tab');b.setAttribute('aria-selected',tab===k);
+    b.onclick=async()=>{tab=k;shown=PAGE;if(k==='filtered'&&!filtered){try{filtered=await get('filtered.json')}catch{$('warn').textContent='Could not load the filtered jobs. Try again in a minute.'}}draw()};nav.append(b);
+  }
+  const by=(a,b)=>(b.seen>a.seen)-(b.seen<a.seen)||((b.posted||'')>(a.posted||''))-((b.posted||'')<(a.posted||''))||RANK[a.tier]-RANK[b.tier];
+  const rows=pool().filter(match).sort($('sort').value==='fit'?(a,b)=>RANK[a.tier]-RANK[b.tier]||by(a,b):by);
+  $('list').replaceChildren(...rows.slice(0,shown).map(row));
+  if(!rows.length)$('list').append(el('li','empty',tab==='new'?'Nothing new with these filters. Check All open, or come back later.':'No jobs match here.'));
+  $('count').textContent=`${rows.length.toLocaleString()} ${rows.length===1?'job':'jobs'}`+(rows.length>shown?`, showing ${shown}`:'');
+  $('more').hidden=rows.length<=shown;
+  const n=jobs.filter(j=>isNew(j)&&summer(j)).length, strong=jobs.filter(j=>isNew(j)&&summer(j)&&j.tier==='strong').length;
+  $('head').textContent=n?`${n.toLocaleString()} new ${n===1?'job':'jobs'}, ${strong.toLocaleString()} strong`:'You’re all caught up';
+  $('seen').hidden=!jobs.some(isNew);
+}
+const get=async f=>{const r=await fetch('data/'+f+'?t='+Math.floor(Date.now()/6e5));if(!r.ok)throw Error(r.status);return r.json()};
+async function start(){
+  let h;
+  try{[jobs,h]=await Promise.all([get('jobs.json'),get('health.json')])}
+  catch{$('head').textContent='Couldn’t load the job list';$('sub').textContent='Refresh in a minute. Your statuses are safe.';return}
+  updated=h.updated;
+  const at=new Date(updated.replace('Z',':00Z')), hrs=(Date.now()-at)/36e5;
+  $('sub').textContent=`Updated ${at.toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} from ${h.ok.toLocaleString()} company boards`;
+  $('warn').textContent=[hrs>26?`The tracker hasn’t updated in ${Math.round(hrs)} hours, so new jobs may be missing.`:'',...h.warnings].filter(Boolean).join(' ');
+  for(const a of [...new Set(jobs.map(j=>j.area))].sort())$('area').append(new Option(a,a));
+  for(const k of ['tier','area','term','loc','sort'])if(ui[k]!=null&&[...$(k).options].some(o=>o.value===ui[k]))$(k).value=ui[k];
+  if(!jobs.some(isNew))tab='all';
+  draw();
+}
+for(const k of ['tier','area','term','loc','sort'])$(k).onchange=()=>{ui[k]=$(k).value;save('jt.ui',ui);shown=PAGE;draw()};
+let wait;$('q').oninput=()=>{clearTimeout(wait);wait=setTimeout(()=>{shown=PAGE;draw()},150)};
+$('more').onclick=()=>{shown+=PAGE;draw()};
+$('seen').onclick=()=>{const before=seenAt;seenAt=updated;save('jt.seen',seenAt);draw();$('warn').replaceChildren('Marked as seen. ');const u=el('button','','Undo');u.onclick=()=>{seenAt=before;save('jt.seen',before);$('warn').textContent='';draw()};$('warn').append(u)};
+$('export').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({status:mine,seen:seenAt})],{type:'application/json'}));a.download='job-statuses.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1e3)};
+$('import').onclick=()=>$('file').click();
+$('file').onchange=async e=>{try{const d=JSON.parse(await e.target.files[0].text());if(!d.status||typeof d.status!=='object')throw 0;mine={...mine,...d.status};save('jt.status',mine);if(d.seen>seenAt){seenAt=d.seen;save('jt.seen',seenAt)}$('warn').textContent='Backup restored.';draw()}catch{$('warn').textContent='That file isn’t a tracker backup.'}e.target.value=''};
+const gh=location.hostname.match(/^([\w-]+)\.github\.io$/);
+if(gh){$('miss').href=`https://github.com/${gh[1]}/${location.pathname.split('/')[1]}/edit/main/companies.txt`;$('miss').hidden=false}
+start();
+}
+</script>
+</body>
+</html>

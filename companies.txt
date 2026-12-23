@@ -1,0 +1,42 @@
+# Extra companies to follow, on top of every company ever seen on Simplify.
+# Spotted a job this tracker missed? Paste its careers link on a new line:
+#     Company Name | https://job link or careers page link
+# Works with Greenhouse, Lever, Ashby, Workday and SmartRecruiters links.
+# (LinkedIn links don't work: click Apply there and copy the company's own link.)
+
+Hyliion | https://boards.greenhouse.io/hyliion
+Infinitum | https://boards.greenhouse.io/infinitumelectric
+Cirrus Logic | https://boards.greenhouse.io/cirruslogic
+Tenstorrent | https://boards.greenhouse.io/tenstorrent
+Span | https://jobs.ashbyhq.com/span
+Form Energy | https://jobs.ashbyhq.com/formenergy
+Oklo | https://boards.greenhouse.io/oklo
+Radiant | https://jobs.ashbyhq.com/radiant
+Valar Atomics | https://boards.greenhouse.io/valaratomics
+Antora Energy | https://boards.greenhouse.io/antora
+Sila | https://jobs.lever.co/sila
+ChargePoint | https://boards.greenhouse.io/chargepoint
+Gridware | https://jobs.lever.co/gridware
+Relativity Space | https://boards.greenhouse.io/relativity
+Stoke Space | https://boards.greenhouse.io/stokespacetechnologies
+Vast | https://boards.greenhouse.io/vast
+Ursa Major | https://boards.greenhouse.io/ursamajor
+Capella Space | https://boards.greenhouse.io/capellaspace
+HawkEye 360 | https://boards.greenhouse.io/hawkeye360
+Spire | https://boards.greenhouse.io/spire
+Epirus | https://boards.greenhouse.io/epirus
+Mach Industries | https://boards.greenhouse.io/machindustries
+Zipline | https://boards.greenhouse.io/flyzipline
+Wing | https://boards.greenhouse.io/wing
+Agility Robotics | https://boards.greenhouse.io/agilityrobotics
+Dexterity | https://jobs.lever.co/dexterity
+Locus Robotics | https://boards.greenhouse.io/locusrobotics
+AMP | https://boards.greenhouse.io/ampsortation
+Formlabs | https://boards.greenhouse.io/formlabs
+Nuro | https://boards.greenhouse.io/nuro
+Samsara | https://boards.greenhouse.io/samsara
+Peloton | https://boards.greenhouse.io/peloton
+Whoop | https://jobs.ashbyhq.com/whoop
+Ouster | https://jobs.ashbyhq.com/ouster
+Aeva | https://jobs.lever.co/aeva
+Rocket Lab | https://boards.greenhouse.io/rocketlab
