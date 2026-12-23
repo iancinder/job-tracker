@@ -1,0 +1,287 @@
+# Companies the "Big names" filter shows. One per line; add or remove any.
+# A line matches names that start with it: "Intel" also matches "Intel Corporation".
+# Start a line with = to match that exact name only: "=Meta" skips "Metalenz" or "Meta Materials".
+
+# Tech
+Google
+=Alphabet
+=Apple
+=Meta
+Amazon
+Annapurna Labs
+Microsoft
+NVIDIA
+Netflix
+OpenAI
+Anthropic
+=xAI
+Databricks
+Snowflake
+Stripe
+Salesforce
+Adobe
+Oracle
+IBM
+Cisco
+Intuit
+ServiceNow
+Atlassian
+Palantir
+Uber
+=Lyft
+Airbnb
+DoorDash
+=Snap
+=Snap Inc
+Pinterest
+Spotify
+Roblox
+Epic Games
+Riot Games
+Electronic Arts
+Nintendo
+Sony
+TikTok
+ByteDance
+LinkedIn
+Twitch
+Reddit
+Discord
+=Figma
+=Notion
+=Ramp
+Coinbase
+Robinhood
+Cloudflare
+Dell
+=HP
+HP Inc
+Hewlett Packard Enterprise
+Lenovo
+Samsung
+Garmin
+Bose
+Sonos
+=X, The Moonshot Factory
+=Block
+Duolingo
+Scale AI
+Dropbox
+=Zoom
+=Bloomberg
+
+# Chips and electronics
+Intel
+AMD
+Advanced Micro Devices
+Qualcomm
+Texas Instruments
+Analog Devices
+Broadcom
+Micron
+NXP
+Infineon
+STMicroelectronics
+onsemi
+Microchip Technology
+Marvell
+=Arm
+Arm Holdings
+Applied Materials
+ASML
+Lam Research
+KLA
+TSMC
+GlobalFoundries
+Western Digital
+=WD
+Sandisk
+Seagate
+SK hynix
+Synopsys
+Cadence
+Keysight
+Skyworks
+Qorvo
+Cirrus Logic
+Silicon Labs
+Renesas
+Tokyo Electron
+Teradyne
+
+# Aerospace and defense
+SpaceX
+NASA
+Jet Propulsion Laboratory
+Blue Origin
+Anduril
+Lockheed Martin
+Northrop Grumman
+Boeing
+Airbus
+RTX
+Raytheon
+Collins Aerospace
+Pratt & Whitney
+General Dynamics
+L3Harris
+BAE Systems
+GE Aerospace
+Rolls-Royce
+Honeywell
+General Atomics
+Gulfstream
+Rocket Lab
+Relativity Space
+Shield AI
+Sierra Space
+Firefly Aerospace
+Joby
+Archer Aviation
+Leidos
+Booz Allen
+SAIC
+CACI
+MITRE
+MIT Lincoln Laboratory
+Johns Hopkins Applied Physics
+Johns Hopkins University Applied Physics
+Draper
+Aerospace Corporation
+Sandia National
+Los Alamos National
+Lawrence Livermore National
+Oak Ridge National
+Argonne National
+Idaho National
+National Renewable Energy
+Pacific Northwest National
+
+# Cars, robots and autonomy
+Tesla
+Rivian
+Lucid
+Waymo
+Zoox
+General Motors
+Ford Motor
+=Ford
+Toyota
+Honda
+Nissan
+Hyundai
+=BMW
+BMW Group
+Mercedes
+Volkswagen
+Stellantis
+Volvo
+Boston Dynamics
+=Figure
+Figure AI
+Skydio
+Zipline
+Neuralink
+Nuro
+Aurora Innovation
+John Deere
+Caterpillar
+Cummins
+PACCAR
+Bosch
+Robert Bosch
+
+# Energy and industrial
+GE Vernova
+GE HealthCare
+General Electric
+Siemens
+Schneider Electric
+ABB
+Eaton
+=Emerson
+Emerson Electric
+Rockwell Automation
+Hitachi
+Johnson Controls
+Constellation Energy
+NextEra
+Duke Energy
+Commonwealth Fusion
+Enphase
+ExxonMobil
+Exxon
+Chevron
+=Shell
+=bp
+ConocoPhillips
+SLB
+Schlumberger
+Halliburton
+Baker Hughes
+3M
+Philips
+Procter & Gamble
+=Dow
+DuPont
+Corning
+
+# Medical devices
+Medtronic
+Intuitive Surgical
+=Intuitive
+Boston Scientific
+Stryker
+Johnson & Johnson
+Abbott
+Abbvie
+Baxter
+
+# Finance and trading
+Jane Street
+Citadel
+Hudson River Trading
+Two Sigma
+D. E. Shaw
+Jump Trading
+Optiver
+IMC Trading
+IMC Financial
+Susquehanna International
+DRW
+Point72
+Tower Research
+Goldman Sachs
+JPMorgan
+Morgan Stanley
+Bank of America
+Capital One
+=Visa
+Mastercard
+American Express
+PayPal
+BlackRock
+Fidelity
+Charles Schwab
+
+# Household names
+Walt Disney
+Disney
+Walmart
+=Target
+Home Depot
+Lowe's Companies
+Costco
+AT&T
+Verizon
+T-Mobile
+Motorola Solutions
+Ericsson
+Nokia
+Delta Air Lines
+American Airlines
+United Airlines
+FedEx
+UPS
+United Parcel Service
+Nike

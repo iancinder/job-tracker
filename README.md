@@ -6,6 +6,7 @@ the rest on a web page.
 
 - **Page:** `docs/index.html`, served by GitHub Pages. Statuses stay in your browser.
 - **Follow another company:** add its careers link to `companies.txt`.
+- **Change which companies count as big names:** edit `docs/big-names.txt`.
 - **Change filters or tiers:** edit `tracker/classify.py`.
 - **Run it by hand:** Actions tab, "update-jobs", Run workflow. Locally: `python -m tracker.main`.
 

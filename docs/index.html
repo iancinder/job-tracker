@@ -10,6 +10,7 @@
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211e1b);--ink:light-dark(#161412,#f1ede7);--soft:light-dark(#5f5952,#aba39a);--line:light-dark(#d3cec6,#3a3530);--red:light-dark(#b8301a,#ff7b5f);--fill:light-dark(#161412,#f1ede7);--onfill:light-dark(#fff,#171513)}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
 header,main{max-width:1180px;margin:auto;padding-inline:max(4vw,16px)}
 header{padding-top:28px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
@@ -28,6 +29,21 @@ nav button[aria-selected=true]{background:var(--fill);color:var(--onfill);font-w
 .tools{display:flex;flex-wrap:wrap;gap:8px;padding:14px 0}
 .tools input{flex:1 1 220px;font-size:16px}
 .tools select{font-size:16px;max-width:100%}
+.pick{position:relative;flex:0 1 auto}
+.pick summary{list-style:none;cursor:pointer;background:var(--panel);border:1px solid var(--line);border-radius:6px;min-height:42px;padding:8px 32px 8px 12px;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick summary::-webkit-details-marker{display:none}
+.pick summary::after{content:"";position:absolute;right:13px;top:16px;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.pick.on summary{border-color:var(--ink);font-weight:700}
+.pick div{position:absolute;z-index:5;top:46px;left:0;min-width:240px;max-height:340px;overflow-y:auto;background:var(--panel);border:1px solid var(--ink);border-radius:6px;padding:6px;box-shadow:0 10px 28px #0003}
+.pick label{display:flex;gap:10px;align-items:center;min-height:40px;padding:0 8px;border-radius:4px;cursor:pointer}
+.pick label:hover{background:var(--bg)}
+input[type=checkbox]{accent-color:var(--red);width:18px;height:18px;min-height:0;flex:none;margin:0;padding:0}
+.chips{display:flex;flex-wrap:wrap;gap:10px 28px;align-items:center;padding-bottom:14px}
+fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+legend{float:left;padding:0;margin-right:4px;color:var(--soft)}
+.chips label{display:inline-flex;gap:8px;align-items:center;min-height:42px;padding:0 13px;background:var(--panel);border:1px solid var(--line);border-radius:6px;cursor:pointer}
+.chips label:has(:checked){border-color:var(--ink);font-weight:700}
+.chips label:has(:focus-visible){outline:3px solid var(--red);outline-offset:2px}
 #count{color:var(--soft);margin:0 0 10px}
 ul{list-style:none;margin:0;padding:0;background:var(--panel);border-radius:8px;overflow:hidden}
 li{display:grid;grid-template-columns:96px minmax(0,1fr) auto;gap:4px 18px;padding:14px 18px;border-top:1px solid var(--line);align-items:start}
@@ -48,7 +64,7 @@ li a:hover{color:var(--red)}
 footer{color:var(--soft);font-size:14.5px;padding:26px 0 40px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 footer button{min-height:38px;font-size:14.5px}
 footer a{color:inherit}
-@media(max-width:680px){li{grid-template-columns:1fr;padding:14px}.acts{margin-top:8px}.tier{padding:0}.acts select{flex:1}.tools select{flex:1 1 45%}.acts select,.acts button{min-height:44px}}
+@media(max-width:680px){li{grid-template-columns:1fr;padding:14px}.acts{margin-top:8px}.tier{padding:0}.acts select{flex:1}.tools select,.pick{flex:1 1 45%}.pick summary{max-width:none}.pick div{max-width:calc(100vw - 32px)}.pick:nth-of-type(even) div{left:auto;right:0}legend{width:100%}.acts select,.acts button{min-height:44px}}
 </style>
 </head>
 <body>
@@ -61,11 +77,15 @@ footer a{color:inherit}
   <nav id="tabs" role="tablist" aria-label="Job lists"></nav>
   <div class="tools">
     <input id="q" type="search" placeholder="Search title, company or city" aria-label="Search">
-    <select id="tier" aria-label="Fit"><option value="">Any fit</option><option value="strong">Strong fit</option><option value="sr">Strong + realistic</option><option value="realistic">Realistic</option><option value="long">Long shot</option></select>
-    <select id="area" aria-label="Role type"><option value="">All role types</option></select>
-    <select id="term" aria-label="Term"><option value="summer">Summer 2027 or not stated</option><option value="stated">Summer 2027 stated</option><option value="other">Spring, fall and other terms</option><option value="">Any term</option></select>
-    <select id="loc" aria-label="Location"><option value="">Anywhere in the US</option><option value="austin">Austin area</option><option value="texas">Texas</option><option value="remote">Remote</option></select>
+    <details id="tier" class="pick"><summary>Any fit</summary><div></div></details>
+    <details id="area" class="pick"><summary>All role types</summary><div></div></details>
+    <details id="loc" class="pick"><summary>Anywhere in the US</summary><div></div></details>
     <select id="sort" aria-label="Sort"><option value="new">Newest first</option><option value="fit">Best fit first</option></select>
+  </div>
+  <div class="chips">
+    <fieldset id="term"><legend>Term</legend></fieldset>
+    <fieldset id="size"><legend>Company</legend></fieldset>
+    <button id="reset" hidden>Reset filters</button>
   </div>
   <p id="count" aria-live="polite"></p>
   <ul id="list"></ul>
@@ -93,7 +113,22 @@ const safe=u=>/^https?:\/\//i.test(u)?u:'#';
 const ago=s=>{if(!s)return'';const [y,m,d]=s.slice(0,10).split('-').map(Number),t=new Date();const n=Math.round((new Date(t.getFullYear(),t.getMonth(),t.getDate())-new Date(y,m-1,d))/DAY);return n<=0?'today':n===1?'yesterday':n<30?n+' days ago':new Date(y,m-1,d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:y===t.getFullYear()?undefined:'numeric'})};
 const st=j=>mine[j.id]?.s||'';
 const isNew=j=>j.seen>seenAt&&!j.closed&&!st(j);
-const summer=j=>!j.term?.length||j.term.some(t=>t==='Summer 2027'||t==='2027');
+// Every filter allows several choices. Within one filter any match counts; nothing checked means no limit.
+const has=(j,...ts)=>(j.term||[]).some(t=>ts.includes(t));
+const NAMED=['Summer 2027','2027','Fall 2027','Spring 2028','Winter 2028','Spring 2027','Winter 2027'];
+const where=j=>(j.loc||[]).join(' ; ');
+const FILTERS={
+  tier:{all:'Any fit',opts:[['strong','Strong fit',j=>j.tier==='strong'],['realistic','Realistic',j=>j.tier==='realistic'],['long','Long shot',j=>j.tier==='long']]},
+  area:{all:'All role types',opts:[]},
+  loc:{all:'Anywhere in the US',opts:[['austin','Austin area',j=>/austin|round rock|cedar park|pflugerville|georgetown, tx|bastrop/i.test(where(j))],['texas','Texas',j=>texas(where(j))],['remote','Remote',j=>/remote/i.test(where(j))]]},
+  term:{first:['su27','none'],opts:[['su27','Summer 2027',j=>has(j,'Summer 2027','2027')],['fa27','Fall 2027',j=>has(j,'Fall 2027')],['sp28','Spring 2028',j=>has(j,'Spring 2028','Winter 2028')],['sp27','Spring 2027',j=>has(j,'Spring 2027','Winter 2027')],['later','Later',j=>(j.term||[]).some(t=>!NAMED.includes(t))],['none','Not stated',j=>!j.term?.length]]},
+  size:{opts:[['big','Big names',j=>isBig(j.company)]]},
+};
+const picked={};
+const pass=(id,j)=>!picked[id].size||FILTERS[id].opts.some(([k,,f])=>picked[id].has(k)&&f(j));
+const plain=s=>s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/['’.]/g,'').replace(/[^a-z0-9&+]+/g,' ').trim().replace(/^the /,'');
+let bigExact=new Set(),bigStart=[];const bigMemo=new Map();
+function isBig(c){if(!bigMemo.has(c)){const n=plain(c||'');bigMemo.set(c,bigExact.has(n)||bigStart.some(b=>n===b||n.startsWith(b+' ')))}return bigMemo.get(c)}
 const texas=s=>/\bTX\b|texas|austin|round rock|cedar park/i.test(s);
 
 const TABS=[['new','New',isNew],['all','All open',j=>!j.closed&&st(j)!=='no'],['saved','Saved',j=>st(j)==='saved'],['applied','Applied',j=>st(j)==='applied'],['interviewing','Interviewing',j=>st(j)==='interviewing'],['done','Closed out',j=>['rejected','no'].includes(st(j))],['filtered','Filtered out',null]];
@@ -108,19 +143,10 @@ function pool(){
   return Object.entries(mine).map(([id,m])=>live.get(id)||{...m.j,id}).filter(f);
 }
 function match(j){
-  const q=$('q').value.trim().toLowerCase(), t=$('tier').value, l=$('loc').value, m=$('term').value, L=(j.loc||[]).join(' ; ');
-  if(q&&!q.split(/\s+/).every(w=>(j.title+' '+j.company+' '+L+' '+(j.why||'')).toLowerCase().includes(w)))return false;
+  const q=$('q').value.trim().toLowerCase();
+  if(q&&!q.split(/\s+/).every(w=>(j.title+' '+j.company+' '+where(j)+' '+(j.why||'')).toLowerCase().includes(w)))return false;
   if(tracked(tab))return true;
-  if(t&&(t==='sr'?j.tier==='long':j.tier!==t))return false;
-  if($('area').value&&j.area!==$('area').value)return false;
-  if(l==='austin'&&!/austin|round rock|cedar park|pflugerville|georgetown, tx|bastrop/i.test(L))return false;
-  if(l==='texas'&&!texas(L))return false;
-  if(l==='remote'&&!/remote/i.test(L))return false;
-  if(tab!=='filtered'&&m){
-    if(m==='summer'&&!summer(j))return false;
-    if(m==='stated'&&!j.term?.includes('Summer 2027'))return false;
-    if(m==='other'&&!j.term?.some(t=>t!=='Summer 2027'&&t!=='2027'))return false;
-  }
+  return Object.keys(FILTERS).every(id=>(tab==='filtered'&&(id==='term'||id==='tier'))||pass(id,j));
   return true;
 }
 function setStatus(j,s){
@@ -134,8 +160,8 @@ function row(j){
   const a=el('a','',j.title);a.href=safe(j.url);a.target='_blank';a.rel='noopener noreferrer';
   const top=el('div');if(isNew(j)){const d=el('span','dot');d.title='New';top.append(d)}
   top.append(a);
-  const L=j.loc||[], where=L.slice(0,3).join(' · ')+(L.length>3?` + ${L.length-3} more`:'');
-  mid.append(top,el('div','co',j.company+(where?' · '+where:'')));
+  const L=j.loc||[], places=L.slice(0,3).join(' · ')+(L.length>3?` + ${L.length-3} more`:'');
+  mid.append(top,el('div','co',j.company+(places?' · '+places:'')));
   const bits=[j.area,(j.term||[]).join(', ')||'Term not stated',j.posted?'Posted '+ago(j.posted):'Found '+ago(j.seen),...(j.flags||[]).map(f=>f==='Clearance'?'Needs active clearance':'U.S. persons only'),j.src&&'via '+j.src,j.closed&&'No longer listed'].filter(Boolean);
   mid.append(el('div','meta',bits.join(' · ')));
   if(j.why){const w=el('div','meta');w.append(el('b','','Filtered: '+j.why));mid.append(w)}
@@ -150,7 +176,7 @@ function row(j){
 function draw(){
   const nav=$('tabs');nav.replaceChildren();
   for(const [k,name,f] of TABS){
-    const n=k==='filtered'?null:tracked(k)?Object.values(mine).filter(m=>k==='done'?['rejected','no'].includes(m.s):m.s===k).length:jobs.filter(j=>f(j)&&(!$('term').value||$('term').value!=='summer'||summer(j))).length;
+    const n=k==='filtered'?null:tracked(k)?Object.values(mine).filter(m=>k==='done'?['rejected','no'].includes(m.s):m.s===k).length:jobs.filter(j=>f(j)&&pass('term',j)&&pass('size',j)).length;
     const b=el('button','',n==null?name:`${name} ${n.toLocaleString()}`);b.id='tab-'+k;b.setAttribute('role','tab');b.setAttribute('aria-selected',tab===k);
     b.onclick=async()=>{tab=k;shown=PAGE;if(k==='filtered'&&!filtered){try{filtered=await get('filtered.json')}catch{$('warn').textContent='Could not load the filtered jobs. Try again in a minute.'}}draw()};nav.append(b);
   }
@@ -160,12 +186,31 @@ function draw(){
   if(!rows.length)$('list').append(el('li','empty',tab==='new'?'Nothing new with these filters. Check All open, or come back later.':'No jobs match here.'));
   $('count').textContent=`${rows.length.toLocaleString()} ${rows.length===1?'job':'jobs'}`+(rows.length>shown?`, showing ${shown}`:'');
   $('more').hidden=rows.length<=shown;
-  const n=jobs.filter(j=>isNew(j)&&summer(j)).length, strong=jobs.filter(j=>isNew(j)&&summer(j)&&j.tier==='strong').length;
-  $('head').textContent=n?`${n.toLocaleString()} new ${n===1?'job':'jobs'}, ${strong.toLocaleString()} strong`:'You’re all caught up';
-  $('seen').hidden=!jobs.some(isNew);
+  const fresh=jobs.filter(isNew), hit=fresh.filter(j=>pass('term',j)&&pass('size',j)), n=hit.length, strong=hit.filter(j=>j.tier==='strong').length;
+  $('head').textContent=n?`${n.toLocaleString()} new ${n===1?'job':'jobs'}, ${strong.toLocaleString()} strong`:fresh.length?'Nothing new in this view':'You’re all caught up';
+  $('seen').hidden=!fresh.length;$('seen').textContent=`Mark all ${fresh.length.toLocaleString()} as seen`;
 }
 const get=async f=>{const r=await fetch('data/'+f+'?t='+Math.floor(Date.now()/6e5));if(!r.ok)throw Error(r.status);return r.json()};
+function label(id){
+  const f=FILTERS[id],p=picked[id];
+  if(f.all){const names=f.opts.filter(o=>p.has(o[0])).map(o=>o[1]);$(id).querySelector('summary').textContent=!names.length?f.all:names.length<3?names.join(', '):names.length+' selected';$(id).classList.toggle('on',!!names.length)}
+  $('reset').hidden=Object.keys(FILTERS).every(k=>{const d=FILTERS[k].first||[];return !picked[k]||(picked[k].size===d.length&&d.every(x=>picked[k].has(x)))});
+}
+function build(id){
+  const f=FILTERS[id],box=f.all?$(id).querySelector('div'):$(id);
+  picked[id]=new Set((Array.isArray(ui[id])?ui[id]:f.first||[]).filter(k=>f.opts.some(o=>o[0]===k)));
+  for(const [k,name] of f.opts){
+    const l=el('label'),c=el('input');c.type='checkbox';c.value=k;c.id=id+'-'+k.replace(/\W+/g,'-');c.checked=picked[id].has(k);
+    c.onchange=()=>{c.checked?picked[id].add(k):picked[id].delete(k);ui[id]=[...picked[id]];save('jt.ui',ui);label(id);shown=PAGE;draw()};
+    l.append(c,name);box.append(l);
+  }
+  label(id);
+}
 async function start(){
+  try{
+    const r=await fetch('big-names.txt?t='+Math.floor(Date.now()/6e5));if(!r.ok)throw 0;
+    for(const line of (await r.text()).split('\n')){const t=line.trim();if(!t||t[0]==='#')continue;t[0]==='='?bigExact.add(plain(t.slice(1))):bigStart.push(plain(t))}
+  }catch{FILTERS.size.opts=[];$('size').hidden=true}
   let h;
   try{[jobs,h]=await Promise.all([get('jobs.json'),get('health.json')])}
   catch{$('head').textContent='Couldn’t load the job list';$('sub').textContent='Refresh in a minute. Your statuses are safe.';return}
@@ -173,12 +218,16 @@ async function start(){
   const at=new Date(updated.replace('Z',':00Z')), hrs=(Date.now()-at)/36e5;
   $('sub').textContent=`Updated ${at.toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})} from ${h.ok.toLocaleString()} company boards`;
   $('warn').textContent=[hrs>26?`The tracker hasn’t updated in ${Math.round(hrs)} hours, so new jobs may be missing.`:'',...h.warnings].filter(Boolean).join(' ');
-  for(const a of [...new Set(jobs.map(j=>j.area))].sort())$('area').append(new Option(a,a));
-  for(const k of ['tier','area','term','loc','sort'])if(ui[k]!=null&&[...$(k).options].some(o=>o.value===ui[k]))$(k).value=ui[k];
+  FILTERS.area.opts=[...new Set(jobs.map(j=>j.area))].sort().map(a=>[a,a,j=>j.area===a]);
+  if(ui.sort==='fit')$('sort').value='fit';
+  Object.keys(FILTERS).forEach(build);
   if(!jobs.some(isNew))tab='all';
   draw();
 }
-for(const k of ['tier','area','term','loc','sort'])$(k).onchange=()=>{ui[k]=$(k).value;save('jt.ui',ui);shown=PAGE;draw()};
+$('sort').onchange=()=>{ui.sort=$('sort').value;save('jt.ui',ui);shown=PAGE;draw()};
+$('reset').onclick=()=>{for(const id in FILTERS){const d=FILTERS[id].first||[];picked[id]=new Set(d);delete ui[id];for(const c of $(id).querySelectorAll('input'))c.checked=d.includes(c.value);label(id)}save('jt.ui',ui);shown=PAGE;draw()};
+document.addEventListener('click',e=>{for(const d of document.querySelectorAll('.pick[open]'))if(!d.contains(e.target))d.open=false});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')for(const d of document.querySelectorAll('.pick[open]')){d.open=false;d.querySelector('summary').focus()}});
 let wait;$('q').oninput=()=>{clearTimeout(wait);wait=setTimeout(()=>{shown=PAGE;draw()},150)};
 $('more').onclick=()=>{shown+=PAGE;draw()};
 $('seen').onclick=()=>{const before=seenAt;seenAt=updated;save('jt.seen',seenAt);draw();$('warn').replaceChildren('Marked as seen. ');const u=el('button','','Undo');u.onclick=()=>{seenAt=before;save('jt.seen',before);$('warn').textContent='';draw()};$('warn').append(u)};
