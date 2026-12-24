@@ -10,7 +10,7 @@ from datetime import date
 from .fit import text_points, tier_of, title_points
 
 GRAD_YEAR = 2028  # Expected Spring 2028
-RULES = 1  # raise this when rules that read descriptions change, so that saved jobs are read again
+RULES = 2  # raise this when rules that read descriptions change, so that saved jobs are read again
 
 
 def rx(p):
@@ -51,17 +51,21 @@ SPECIFIC_EE = rx(r"\b(electrical|firmware|embedded|hardware|software|robot\w*|el
 # ---- Degree and graduation date --------------------------------------------
 GRAD_TITLE = rx(r"\b(ph\.?\s?d\.?|doctora\w+|mba|m\.?b\.?a|master'?s|msc?\b|m\.s\.|graduate(?! program)|grad|post.?doc\w*|j\.?d\.?)\b(?!\s*/?\s*undergrad)")
 UNDERGRAD = rx(r"\b(undergrad\w*|bachelor'?s?|b\.?s\.?c?|b\.?s\.?/m\.?s|bs/ms|junior|sophomore|rising senior|associate'?s)\b")
-GRAD_WORD = rx(r"\b(phd|doctora\w+|master'?s?|ms|mba|graduate[- ](degree|program|level|student|engineering)|advanced degree)\b")
-UNDER_WORD = rx(r"\b(undergrad\w*|bachelor\w*|bs|ba|bse|bsee|junior|senior|sophomore|associate'?s|four.year|4.year|college or university|any level)\b")
-SEEKING = rx(r"\b(pursuing|pursuit|enrol\w+|working towards?|studying|stud(y|ies)|students?|candidates?|completing|completion|in progress|minimum|required|must|degree level)\b")
-OPTIONAL = rx(r"\b(prefer\w*|plus|desir\w+|ideal\w*|nice to have|bonus|mentor\w*|alongside|work with|equivalent|also be considered)\b")
-GRAD_ONLY = rx(r"\b(minimum education( level)?|degree level)\W{0,4}(phd|master)|\bstrong phd students\b|\bphd students are\b|\bonly (phd|master'?s|graduate) students")
+GRAD_WORD = rx(r"\b(phd|doctora\w+|master'?s|(?<!to )master|msc?|mba|graduate[- ](degree|program|level|student|engineering)|advanced degree)\b")
+UNDER_WORD = rx(r"\b(undergrad\w*|bachelor\w*|bsc?|ba|bse|bsee|junior|senior|sophomore|associate'?s|four.year|4.year|any level)\b")
+WELCOME = rx(r"\b(welcome to apply|encouraged to apply)\b")
+SEEKING = rx(r"\b(pursu?ing|working on a (phd|master'?s)|pursuit|enrol\w+|working towards?|studying|stud(y|ies)|students?|candidates?|completing|completion|in progress|minimum|required|must|degree level)\b")
+OPTIONAL = rx(r"\b(prefer\w*|plus|desir\w+|ideal\w*|nice to have|bonus|mentor\w*|alongside|work with|equivalent (\w+ )?(experience|record)|also be considered|not required)\b")
+# A short line that starts a list of extras, or one that ends it.
+EXTRAS = rx(r"^\W*(preferred|desired|nice.to.have|bonus)\b")
+HEADING = rx(r"^\W*(required|minimum|basic|education|qualifications|requirements|responsibilities|what|who|about|must)\b")
+GRAD_ONLY = rx(r"\b(minimum education( level)?|degree level)\W{0,4}(phd|master)|\bphd students are\b(?! (also |welcome))|\bonly (phd|master'?s|graduate) students")
 # Open only to one school's students, to a company's own past interns, or to service members.
 CLOSED_TITLE = rx(r"\b(skillbridge|vettech|saudi national|intern conversion|return(ing|ee)? intern\w*|at uiuc|(drexel|northeastern|dayton|cuny|uconn|kettering|purdue|cincinnati)\b.{0,30}\b(co-?op|intern\w*|only)|ud summer|for (current|former)\b.{0,30}\binterns?)\b|\bco-?op\b.{0,12}\b(drexel|northeastern|uiuc)\b|\brising freshmen, sophomores")
 CLOSED_TEXT = re.compile(r"(?i:for|to|only) (?i:current|former|recent|prior|previous|returning)\b[^.\n]{0,40}(?i:interns? only)|(?i:transitioning) (?i:military )?(?i:service members only)"
                          r"|(?i:enrolled|student)[^.\n]{0,110}?\b(?:at|through) (?:the |The )?(?:University of (?!Texas)[A-Z]\w+|(?!The|An?\b|Accredited|American|Texas|College|Four|Any|Your)[A-Z][a-z]+(?: [A-Z][a-z]+)? University\b)")
 YEAR = re.compile(r"\b(20(?:2[5-9]|3[0-2]))\b")
-LATER = rx(r"(or later|or after|and later|onwards?|and beyond|or beyond|no earlier|not earlier|minimum|at least|\bafter\b|later than|returning|\+)")
+LATER = rx(r"(or later|or after|and later|onwards?|and beyond|or beyond|no earlier|not earlier|no sooner|not sooner|minimum|at least|\bafter\b|(?<!no )(?<!not )later than|returning|\+)")
 EARLIER = rx(r"(or earlier|or before|or sooner|no later|not later|\bbefore\b|\bby\b)")
 SENTENCE = re.compile(r"[^.\n;•]{0,260}\bgraduat[a-z]*\b[^.\n;•]{0,200}", re.I)
 
@@ -192,7 +196,9 @@ def graduation(text):
     """(ok, sentence). Only says no when the stated years clearly exclude GRAD_YEAR."""
     for m in SENTENCE.finditer(text):
         s = " ".join(m[0].split())
-        if re.search(r"high school|graduates? from|recent graduate|not eligible|ineligible|^\W*if you|graduate (degree|program|school)|graduates are|graduate students?|rising graduate|including|(will|would) not have|if (you|graduating)|are (also )?welcome|pay rate|\$\d", s, re.I):
+        if not re.search("graduat", re.sub(r"(?i)graduate( or | and |/)?(graduate)? (degree|program|school|student)", "", s), re.I):
+            continue  # "an undergraduate degree" sets no date, but "a graduate degree, graduating in 2027" does
+        if re.search(r"high school|graduates? from|recent graduate|not eligible|ineligible|^\W*if you|graduates are|rising graduate|(internship or|full-time) graduate|enrolled or recently|encouraged to apply|s rate\b|including|(will|would) not have|if (you|graduating)|are (also )?welcome|pay rate|\$\d", s, re.I):
             continue
         years = [int(y) for y in YEAR.findall(s)]
         if not years:
@@ -236,16 +242,18 @@ def area_of(title, text="", company="", locations=()):
 def graduate_only(text):
     """True when a line asks for a master's or PhD and no line asks for less."""
     text = re.sub(r"(?i)\bph\.? ?d\b\.?", "PhD", text)
-    text = re.sub(r"\b([BM])\.\s?(S|A)\b\.?(c\b\.?)?", r"\1\2", text)
+    text = re.sub(r"\b([BM])\.\s?(S|A)(c\b)?\b\.?(c\b\.?)?", r"\1\2", text)
     if GRAD_ONLY.search(text):
         return True
-    found = False
-    for line in re.split(r"[\n•;]|(?<=[a-z)])\.\s", text):
-        if len(line) > 600 or "$" in line or not SEEKING.search(line):
+    found = extras = False
+    for line in re.split(r"[\n•;]|(?<=[a-z)])(?<!e\.g)\.\s", text):
+        if len(line) < 60 and (EXTRAS.search(line) or HEADING.search(line)):
+            extras = bool(EXTRAS.search(line))
+        if len(line) > 600 or "$" in line or not (SEEKING.search(line) or WELCOME.search(line)):
             continue
         if UNDER_WORD.search(line):
             return False
-        found = found or bool(GRAD_WORD.search(line)) and not OPTIONAL.search(line)
+        found = found or not extras and bool(GRAD_WORD.search(line)) and not OPTIONAL.search(line)
     return found
 
 
@@ -255,7 +263,9 @@ def title_screen(title, locations, company=""):
         return "Outside the US"
     if any(re.search(r"\bMS\b|Mississippi", x) for x in locations):  # "Canton, MS" is no degree
         title = re.sub(r",? MS\b", " ", title)
-    if GRAD_TITLE.search(title) and not UNDERGRAD.search(title):
+    # "Internship or Graduate" and "Intern & New Graduate" are open to interns.
+    degree = re.sub(r"(?i)\b(intern(ship)?s?) ?(or|and|&|/) ?(new )?grad(uate)?s?\b(?! (student|degree))", r"\1", title)
+    if GRAD_TITLE.search(degree) and not UNDERGRAD.search(title):
         return "Graduate students only"
     if re.search(r"\bhigh school\b", title, re.I):
         return "High school program"
