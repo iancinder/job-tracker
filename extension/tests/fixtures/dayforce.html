@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- An invented company's form in the shape of Dayforce's manual application: Ant Design lists, numbered ids, a reference block. -->
+<html lang="en"><head><meta charset="utf-8"><title>Apply: Controls Intern | Harborlight Marine</title>
+<style>.ant-select{border:1px solid #888;width:280px;position:relative;min-height:24px}.ant-select input{width:120px;border:0;opacity:1}.clones{height:0;width:0;overflow:hidden;position:absolute}.ant-select-item-option{padding:3px}</style></head>
+<body><h1>Controls Intern</h1><form id="f"></form><div id="portal"></div>
+<script>
+window.submits = 0;
+const P = "jobPostingApplication_";
+const text = (id, label, type = "text", req = "") => `<div class="ant-form-item"><label for="${P}${id}">${label}</label><input type="${type}" id="${P}${id}" ${req && "aria-required=true"}></div>`;
+const list = (id, label, items, req = "") => `<div class="ant-form-item"><label for="${P}${id}">${label}</label><div class="ant-select ant-select-show-search" data-items="${items}"><div class="ant-select-selector"><span class="ant-select-selection-search"><input type="search" role="combobox" autocomplete="off" id="${P}${id}" aria-haspopup="listbox" aria-controls="${P}${id}_list" aria-owns="${P}${id}_list" aria-expanded="false" ${req && "aria-required=true"} value=""></span><span class="ant-select-selection-placeholder">Select</span></div></div></div>`;
+const check = (id, label) => `<label><input type="checkbox" id="${P}${id}"><span>${label}</span></label>`;
+const C = "United States of America|Canada", S = "Ohio|Texas";
+document.getElementById("f").innerHTML = `<h2>Personal information</h2><label for="${P}files_resume">Resume</label><input type="file" id="${P}files_resume">
+${text("personalInfo_firstName", "First name", "text", 1)}${text("personalInfo_lastName", "Last name", "text", 1)}${text("personalInfo_email", "Email", "text", 1)}${text("personalInfo_mobilePhone", "Mobile phone")}${list("personalInfo_countryCode", "Country", C, 1)}${list("personalInfo_stateCode", "State/Province", S, 1)}${text("personalInfo_city", "City")}
+<section><h2>Work history</h2><div id="workHistory-0">${text("workHistory_0_title", "Job title")}${check("workHistory_0_isCurrent", "I currently work here")}${text("workHistory_0_companyName", "Company")}${text("workHistory_0_effectiveStart", "Start date", "date")}${text("workHistory_0_effectiveEnd", "End date", "date")}${list("workHistory_0_countryCode", "Country", C)}${text("workHistory_0_city", "City")}${text("workHistory_0_supervisor", "Supervisor")}${text("workHistory_0_description", "Description")}</div></section>
+<section><h2>Education</h2><div id="education-0">${text("educationHistory_0_degreeName", "Degree")}${check("educationHistory_0_notCompleted", "Not completed")}${text("educationHistory_0_majorName", "Major")}${text("educationHistory_0_minorName", "Minor")}${text("educationHistory_0_schoolName", "School")}${text("educationHistory_0_city", "City")}</div></section>
+<section><h2>References</h2><div id="reference-0">${text("reference_0_firstName", "First name", "text", 1)}${text("reference_0_lastName", "Last name", "text", 1)}${text("reference_0_email", "Email")}${text("reference_0_mobilePhone", "Mobile phone")}</div></section>
+<button type="submit">Submit</button>`;
+for (const box of document.querySelectorAll(".ant-select")) {
+  const el = box.querySelector("input"), pop = document.createElement("div"); pop.hidden = true; document.getElementById("portal").append(pop);
+  const open = (on) => { pop.hidden = !on; el.setAttribute("aria-expanded", String(on)); if (on) draw(); };
+  const draw = () => { // the list named by aria-controls holds only hidden copies, as in Ant Design
+    const items = box.dataset.items.split("|").filter((t) => t.toLowerCase().includes(el.value.toLowerCase()));
+    pop.innerHTML = `<div class="clones" role="listbox" id="${el.id}_list">${items.map((t) => `<div role="option">${t}</div>`).join("")}</div>${items.map((t) => `<div class="ant-select-item ant-select-item-option">${t}</div>`).join("")}`;
+    pop.querySelectorAll(".ant-select-item-option").forEach((o) => { o.onclick = () => { box.querySelector(".ant-select-selection-item, .ant-select-selection-placeholder").outerHTML = `<span class="ant-select-selection-item" title="${o.textContent}">${o.textContent}</span>`; el.value = ""; open(false); }; });
+  };
+  box.addEventListener("mousedown", () => open(pop.hidden)); el.addEventListener("input", () => open(true)); el.addEventListener("blur", () => setTimeout(() => open(false), 150));
+}
+document.getElementById("f").addEventListener("submit", (e) => { e.preventDefault(); window.submits++; });
+</script></body></html>

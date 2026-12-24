@@ -1,0 +1,106 @@
+<!doctype html>
+<!-- An invented company's form in the shape of SmartRecruiters' one-click application: every box sits in nested
+     web components, and the jobs read from the resume are folded into cards. -->
+<html lang="en"><head><meta charset="utf-8"><title>Apply: Firmware Intern at Bluefin Controls</title>
+<style>oc-app,oc-personal-information,oc-experience,oc-education,oc-experience-entry,oc-education-entry,oc-edit-form,spl-input,spl-autocomplete,spl-textarea,spl-checkbox{display:block;margin:6px 0}</style></head>
+<body><oc-app><h1>Firmware Intern</h1>
+<spl-dropzone data-test="resume-upload"></spl-dropzone>
+<oc-personal-information><h2>Personal information</h2>
+<spl-input label="First name" input-id="first-name-input" required></spl-input><spl-input label="Last name" input-id="last-name-input" required></spl-input>
+<spl-input label="Email" input-id="email-input" required></spl-input><spl-input label="Confirm your email" input-id="confirm-email-input" required></spl-input>
+<spl-autocomplete data-test="personal-info-location" label="City" input-id="location-autocomplete" required list="Austin, TX, US|Austin, MN, US" strict></spl-autocomplete>
+<spl-input label="Phone number" input-id="phone-number" type="tel" required></spl-input></oc-personal-information>
+<oc-experience><span data-test="section-title">Experience</span><div class="entries"></div><spl-button data-test="add-experience">Add</spl-button></oc-experience>
+<oc-education><span data-test="section-title">Education</span><div class="entries"></div><spl-button data-test="add-education">Add</spl-button></oc-education>
+<spl-button data-test="footer-next">Next</spl-button></oc-app>
+<script>
+window.nexts = 0; window.deleted = [];
+const SR = (host, html) => { const s = host.attachShadow({ mode: "open" }); s.innerHTML = html; return s; };
+let n = 0;
+customElements.define("spl-button", class extends HTMLElement { connectedCallback() { if (!this.shadowRoot) SR(this, `<button type="button"><slot></slot></button>`); } });
+customElements.define("spl-input", class extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return;
+    const id = this.getAttribute("input-id") || `spl-form-element_${++n}`, req = this.hasAttribute("required");
+    SR(this, `<label for="${id}">${this.getAttribute("label")}${req ? "<span>*</span>" : ""}</label><div><input id="${id}" type="${this.getAttribute("type") || "text"}" ${req ? "aria-required=true" : ""} ${this.dataset.combo !== undefined ? "role=combobox aria-autocomplete=list" : ""} class="${this.dataset.date !== undefined ? "flatpickr-input" : ""}" placeholder="${this.dataset.date !== undefined ? "MM/YYYY" : ""}"></div>`);
+    const el = this.el;
+    if (this.dataset.date !== undefined) { // like flatpickr with typing allowed: text counts only after Enter
+      let kept = "";
+      el.addEventListener("keydown", (e) => { if (e.keyCode === 13) { kept = /^(0\d|1[0-2])\/\d{4}$/.test(el.value) ? el.value : ""; el.value = kept; this.dataset.kept = kept; } });
+    }
+  }
+  get el() { return this.shadowRoot.querySelector("input"); }
+  get value() { return this.dataset.date !== undefined ? this.dataset.kept || "" : this.el.value; }
+  set value(v) { this.el.value = v; if (this.dataset.date !== undefined) this.dataset.kept = v; }
+});
+customElements.define("spl-autocomplete", class extends HTMLElement {
+  connectedCallback() {
+    if (this.shadowRoot) return;
+    const s = SR(this, `<spl-input data-combo label="${this.getAttribute("label")}" ${this.hasAttribute("input-id") ? `input-id="${this.getAttribute("input-id")}"` : ""} ${this.hasAttribute("required") ? "required" : ""}></spl-input><div class="menu"></div>`), menu = s.querySelector(".menu"), el = this.el;
+    const list = (this.getAttribute("list") || "").split("|").filter(Boolean);
+    this.chosen = "";
+    el.addEventListener("input", () => { this.chosen = ""; const q = el.value.toLowerCase(); setTimeout(() => { menu.replaceChildren(...list.filter((t) => q && t.toLowerCase().includes(q.split(",")[0])).map((t) => { const o = document.createElement("spl-select-option"); o.textContent = t; o.style.display = "block"; o.addEventListener("click", () => { el.value = this.chosen = t; menu.replaceChildren(); }); return o; })); }, 80); });
+    el.addEventListener("blur", () => setTimeout(() => { if (this.hasAttribute("strict") && !this.chosen) el.value = ""; }, 50));
+  }
+  get el() { return this.shadowRoot.querySelector("spl-input").el; }
+  get value() { return this.el.value; }
+  set value(v) { this.el.value = v; }
+});
+customElements.define("spl-textarea", class extends HTMLElement {
+  connectedCallback() { if (this.shadowRoot) return; const id = `spl-form-element_${++n}`; SR(this, `<label for="${id}">${this.getAttribute("label")}</label><textarea id="${id}" maxlength="4000"></textarea>`); }
+  get value() { return this.shadowRoot.querySelector("textarea").value; } set value(v) { this.shadowRoot.querySelector("textarea").value = v; }
+});
+customElements.define("spl-checkbox", class extends HTMLElement {
+  connectedCallback() { if (this.shadowRoot) return; const id = `spl-form-element_${++n}`; SR(this, `<input type="checkbox" id="${id}"><label for="${id}">${this.getAttribute("label")}</label>`).querySelector("input").addEventListener("change", () => this.dispatchEvent(new Event("toggled"))); }
+  get value() { return this.shadowRoot.querySelector("input").checked; } set value(v) { this.shadowRoot.querySelector("input").checked = v; }
+});
+
+const KIND = {
+  experience: { list: [], parts: { title: ["spl-autocomplete", "Title", "required", "job-title-autocomplete"], org: ["spl-autocomplete", "Company", "required", "company-autocomplete"], place: ["spl-input", "Office location", "", "experience-form-location"], desc: ["spl-textarea", "Description", "", "experience-form-description"], from: ["spl-input", "From", "required data-date", "experience-date-from"], to: ["spl-input", "To", "data-date", "experience-date-to"], current: ["spl-checkbox", "I currently work here", "", "experience-current"] } },
+  education: { list: [], parts: { title: ["spl-autocomplete", "Institution", 'required list="University of Texas at Austin|Texas State University"', "institution-autocomplete"], major: ["spl-input", "Major", "", "major"], degree: ["spl-input", "Degree", "", "degree"], place: ["spl-input", "School location", "", "education-form-location"], desc: ["spl-textarea", "Description", "", "education-form-description"], from: ["spl-input", "From", "data-date", "education-date-from"], to: ["spl-input", "To", "data-date", "education-date-to"], current: ["spl-checkbox", "I currently attend", "", "education-current"] } },
+};
+window.data = { experience: KIND.experience.list, education: KIND.education.list };
+function draw(kind) {
+  const box = document.querySelector(`oc-${kind} .entries`), k = KIND[kind];
+  box.replaceChildren(...k.list.map((d, i) => {
+    const e = document.createElement(`oc-${kind}-entry`);
+    e.innerHTML = `<div data-test="${kind}-entry"><p data-test="${kind}-entry-title"></p><p data-test="${kind}-entry-company"></p><spl-button aria-label="Edit"></spl-button><spl-button aria-label="Delete"></spl-button></div>`;
+    e.querySelector("p").textContent = d.title; const when = document.createElement("span"); when.textContent = ` ${(d.from || "").slice(3)} - ${d.current ? "Present" : (d.to || "").slice(3)}`; e.querySelector("p").append(when); e.querySelectorAll("p")[1].textContent = d.org || d.major || "";
+    e.querySelector("[aria-label=Edit]").onclick = () => edit(kind, i, e);
+    e.querySelector("[aria-label=Delete]").onclick = () => { window.deleted.push(d.title); k.list.splice(i, 1); draw(kind); };
+    return e;
+  }));
+}
+function edit(kind, i, host) {
+  if (document.querySelector("oc-edit-form")) return; // one editor at a time
+  const k = KIND[kind], d = k.list[i] || {}, form = document.createElement("oc-edit-form");
+  form.innerHTML = `<div data-test="${kind}-edit-form">${Object.entries(k.parts).map(([key, [tag, label, more, test]]) => `<${tag} data-key="${key}" data-test="${test}" label="${label}" ${more}></${tag}>`).join("")}<spl-button data-test="${kind}-cancel">Cancel</spl-button><spl-button data-test="${kind}-save">Save</spl-button><p class="error" role="alert"></p></div>`;
+  if (host) host.replaceChildren(form); else document.querySelector(`oc-${kind} .entries`).append(form);
+  const part = (key) => form.querySelector(`[data-key=${key}]`);
+  for (const key in k.parts) if (d[key] !== undefined) part(key).value = d[key];
+  const lock = () => { part("to").el.disabled = part("current").value; if (part("current").value) part("to").value = ""; };
+  lock(); part("current").addEventListener("toggled", lock);
+  form.querySelector(`[data-test=${kind}-cancel]`).onclick = () => { form.remove(); draw(kind); };
+  form.querySelector(`[data-test=${kind}-save]`).onclick = () => {
+    const out = Object.fromEntries(Object.keys(k.parts).map((key) => [key, part(key).value]));
+    if (!out.title || kind === "experience" && (!out.org || !out.from || !out.current && !out.to)) { form.querySelector(".error").textContent = "Please complete the required fields"; return; }
+    if (i === undefined) k.list.push(out); else k.list[i] = out;
+    form.remove(); draw(kind);
+  };
+}
+for (const kind of ["experience", "education"]) document.querySelector(`[data-test=add-${kind}]`).onclick = () => edit(kind);
+document.querySelector("[data-test=footer-next]").onclick = () => window.nexts++;
+const drop = SR(document.querySelector("spl-dropzone"), `<label for="file-input">Resume</label><input type="file" id="file-input" accept=".pdf,.doc,.docx"><p id="done"></p>`);
+drop.querySelector("input").addEventListener("change", (e) => {
+  drop.querySelector("#done").textContent = e.target.files[0].name; window.file = e.target.files[0].name;
+  setTimeout(() => { // what a resume reader gets wrong: swapped title and company, wrong dates, a bullet read as a job
+    document.querySelector("[input-id=first-name-input]").value = "Rivera"; document.querySelector("[input-id=last-name-input]").value = "Jordan";
+    KIND.experience.list.push(
+      { title: "Longhorn Solar Racing", org: "Embedded Engineer", place: "Austin", desc: "Wrote CAN bus firmware in C for a battery management board, cutting", from: "01/2026", to: "08/2026", current: false },
+      { title: "Undergraduate Researcher, Power Systems Lab", org: "Example State University", desc: "", from: "01/2026", to: "05/2026", current: false },
+      { title: "Presented results at the spring research fair", org: "Example State University", desc: "", from: "05/2026", to: "", current: true });
+    KIND.education.list.push({ title: "Texas State University", major: "Expected Spring 2028", degree: "B.S. Electrical and Computer Engineering", desc: "", from: "", to: "08/2025", current: false });
+    draw("experience"); draw("education");
+  }, 1800);
+});
+</script></body></html>

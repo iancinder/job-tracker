@@ -106,7 +106,7 @@
   function labelOf(el, group = false) {
     const good = (t) => t && t.length < 5000 && !GENERIC.test(t) ? t : "";
     // Month, day and year boxes side by side share the first one's label.
-    const lead = el.localName === "select" && !el.labels?.length && el.parentElement?.querySelector("select");
+    const lead = el.localName === "select" && !el.labels?.length && !good(ariaLabel(el)) && el.parentElement?.querySelector("select");
     if (lead && lead !== el && visible(lead) && datePart(el) && datePart(lead) && [...el.parentElement.children].every((n) => !n.matches("input:not([type=hidden]), textarea"))) return labelOf(lead, group);
     if (!group) {
       for (const l of labelsFor(el)) {
@@ -136,7 +136,8 @@
       if (label) return words(label);
       const nodes = [...up.childNodes], prior = up.querySelector(FREE);
       if (prior && prior !== el && !el.contains(prior) && prior.name !== el.name && (prior.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) && visible(prior)) break;
-      const before = nodes.slice(0, nodes.findIndex((n) => n === box || n.contains?.(box))).map((n) => n.nodeType === 3 ? n.textContent : n.matches?.("select, input, textarea, button") ? "" : words(n)).join(" ");
+      // Tags already in the box are answers, not the question.
+      const before = nodes.slice(0, nodes.findIndex((n) => n === box || n.contains?.(box))).filter((n) => !n.matches?.("[class*='tagsinput-tag']")).map((n) => n.nodeType === 3 ? n.textContent : n.matches?.("select, input, textarea, button") ? "" : words(n)).join(" ");
       if (good(clean(before))) return clean(before);
       if (up.matches(BLOCK)) break;
       box = up;
@@ -204,6 +205,12 @@
   const forget = () => touchedIds.clear(); // another job's form can use the same ids
   const userTouched = (el) => touched.has(el) || Boolean(el.id) && touchedIds.has(el.id);
 
+  // The element around this one, stepping out of web components.
+  const up = (el) => el.parentElement || el.getRootNode().host || null;
+  const holds = (box, el) => { for (let n = el; n; n = up(n)) if (n === box) return true; return false; };
+  // A web component's inner button is often empty: its wording sits on the component around it.
+  const buttonText = (b) => clean(b.getAttribute("aria-label")) || clean(b.textContent) || clean(root(b).host?.getAttribute("aria-label") || root(b).host?.textContent);
+
   // Buttons that move an application along, in the languages career sites commonly use. The person presses these.
   const NEVER = /\b(submit|send application|(easy|quick|1-click|one-click) apply|apply (now|with|for)|finish|complete application|(save|add) (and|&) \w+|continue|proceed|next|sign (in|up)|log ?in|create account|withdraw|i (agree|accept)|accept|enviar|continuar|siguiente|solicitar|postularme|soumettre|envoyer|postuler|continuer|suivant|absenden|senden|einreichen|bewerben|weiter|invia|candidati|avanti|verzenden|solliciteren|volgende|próximo|candidatar)\b|^\s*(apply|send|done|confirm|review|sign)\s*$|^[\s→➔➜➤➡›»▶►✓✔]+$|提交|送信|応募|次へ|申请|申請|下一步|제출|지원하기|다음|отправить|далее/iu;
   const nameOf = (c) => clean([c.getAttribute("aria-label"), c.title, c.localName === "input" && /^(submit|button|image)$/.test(c.type) ? c.value || c.alt : "", c.textContent, c.querySelector?.("img[alt]")?.alt, c.dataset.automationId].filter(Boolean).join(" "));
@@ -213,6 +220,7 @@
     if (!c.matches(BUTTON)) return false;
     // A dropdown shows its value and is often labelled with the whole question ("...in the next year?"), so only short text is a name.
     if (c.matches("[aria-haspopup=listbox], [role=combobox], [aria-expanded][aria-controls]")) { const t = clean(c.textContent); return t.split(" ").length < 5 && NEVER.test(t); }
+    if (c.getRootNode().host && !clean(c.textContent) && NEVER.test(buttonText(c))) return true;
     return [nameOf(c), c.getAttribute("aria-label") || "", clean(c.textContent)].some((t) => NEVER.test(t)) || c.localName === "input" && /^(submit|image)$/.test(c.type) && !/^\W*(add|new|delete|remove|save|attach|upload)\b/i.test(nameOf(c));
   }
 
@@ -381,7 +389,7 @@
   }
 
   // Lists that belong to a dropdown, across the job sites and the common widget libraries.
-  const OPTION = "[role=option], [data-automation-id=promptOption], [data-automation-id=promptLeafNode], .select__option, .select2-results__option, .dropdown-results > div, .dropdown-location, .chosen-results li, .ui-menu-item, .pac-item, [class*='MenuItem']";
+  const OPTION = "[role=option], [data-automation-id=promptOption], [data-automation-id=promptLeafNode], .select__option, .select2-results__option, .dropdown-results > div, .dropdown-location, .chosen-results li, .ui-menu-item, .pac-item, .ant-select-item-option, .rw-list-option, spl-select-option, [class*='MenuItem']";
   function openOptions(el) {
     const outer = el.closest("[aria-owns], [aria-haspopup=listbox]");
     const ids = [el.getAttribute("aria-controls"), outer?.getAttribute("aria-owns"), outer?.getAttribute("aria-controls"), el.getAttribute("aria-owns"), el.querySelector?.("input")?.getAttribute("aria-controls")].filter(Boolean).join(" ").split(/\s+/);
@@ -395,5 +403,5 @@
   const innermost = (list) => list.filter((o) => !list.some((p) => p !== o && o.contains(p)));
   const optionText = (o) => clean(o.getAttribute("aria-label") && !clean(o.textContent) ? o.getAttribute("aria-label") : o.innerText || o.textContent);
 
-  JAF.dom = { sleep, until, all, visible, reachable, words, labelOf, labelsFor, requiredOf, starred, BLOCK, datePart, state, quiet, focus, forget, userTouched, trap, concealed, face, unfold, press, tap, acted, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, letters, norm, clean };
+  JAF.dom = { sleep, until, all, visible, reachable, words, labelOf, labelsFor, requiredOf, starred, BLOCK, datePart, state, quiet, focus, forget, userTouched, trap, concealed, face, unfold, press, tap, acted, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, up, holds, buttonText, letters, norm, clean };
 })();

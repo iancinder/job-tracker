@@ -122,7 +122,7 @@
     if (f.kind === "check") return a.yes === true;
     if (/^(text|textarea|date)$/.test(f.kind)) {
       const want = JAF.fields.asText(a);
-      return D.same(now, want, f.inputType) || /linkedin|github|website/.test(a.key) && bareUrl(now) === bareUrl(want) || Boolean(a.iso) && [a.iso, a.iso.split("-").reverse().join("/"), a.iso.replace(/^(\d+)-(\d+)-(\d+)$/, "$2/$3/$1"), a.text].includes(now);
+      return D.same(now, want, a.key === "phone" ? "tel" : f.inputType) || /linkedin|github|website/.test(a.key) && bareUrl(now) === bareUrl(want) || Boolean(a.iso) && [a.iso, a.iso.split("-").reverse().join("/"), a.iso.replace(/^(\d+)-(\d+)-(\d+)$/, "$2/$3/$1"), a.text].includes(now);
     }
     if (a.place && letters(now).startsWith(letters(a.text).split(" ")[0])) return true;
     return A.pick(a, [now]) === 0;
@@ -220,7 +220,7 @@
   // A spinner that was already turning belongs to something else, such as a sign-in button that never loaded.
   const spinners = () => all("[class*=spinner], [class*=loading], [class*=parsing], [role=progressbar], .resume-upload-working").filter((e) => visible(e) && !/progressBar/i.test(e.dataset.automationId || ""));
   async function settle(limit = 20000, before = new Set()) {
-    const snap = () => JAF.fields.collect(JAF.fields.scope(site.known)).map((f) => f.get()).join("|");
+    const snap = () => JAF.fields.collect(JAF.fields.scope(site.known)).map((f) => f.get()).concat(JAF.rows.folded()).join("|");
     const working = () => spinners().some((e) => !before.has(e)) || /(analy[sz]ing|parsing|processing|uploading|reading)( your)? (resume|cv|file)\b|autofill(ing)? in progress/i.test(document.body.innerText);
     const end = Date.now() + limit;
     let last = snap(), still = Date.now();
@@ -237,7 +237,7 @@
     if (!want.length) return;
     if (/\b(press|hit|then|and|with|use|using|by)\b.{0,12}\benter\b|\benter (to|after|key)\b|↵|⏎/i.test(f.el.placeholder || "")) { // tags: each skill is typed, then Enter. "Enter your skills" is a plain box
       state.busy++;
-      const box = f.el.parentElement?.parentElement || f.el, has = (s) => letters(box.textContent).includes(letters(s));
+      const box = f.el.parentElement?.parentElement || f.el, has = (s) => [...box.querySelectorAll("*")].some((n) => letters([...n.childNodes].filter((c) => c.nodeType === 3).map((c) => c.textContent).join("")) === letters(s));
       let n = 0;
       try { for (const s of want.slice(0, 20)) { if (has(s)) continue; D.focus(f.el); D.rawSet(f.el, s); await sleep(60); D.key(f.el, "Enter"); D.key(f.el, "Enter", "keyup"); await sleep(120); if (f.el.value) { D.rawSet(f.el, ""); break; } n++; } } finally { state.busy--; }
       return put(f, n || has(want[0]) ? "filled" : "optional", { now: want.join(", "), why: "The site did not accept your skills" });
@@ -255,6 +255,13 @@
     seen.set(f.el, { want: f.get(), tries: 9 });
   }
 
+  // References and emergency contacts ask for somebody else's name and phone, never the applicant's.
+  const OTHERS = /(^|[_.\-[])(references?|emergency\w*|next_?of_?kin|recommenders?|guardian)([_.\-\]\d]|$)/i;
+  function aboutOther(f) {
+    if (OTHERS.test(f.el.id) || OTHERS.test(f.el.name)) return true;
+    const box = f.el.closest("section, fieldset, form, [role=group]"), head = box && [...box.querySelectorAll("legend, h1, h2, h3, h4, h5")].filter((h) => h.compareDocumentPosition(f.el) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
+    return Boolean(head && /^(professional |personal |your |add )*(references?|emergency contacts?)( \d+| information)?$/i.test(clean(head.textContent)));
+  }
   // The federal disability form asks only "Please check one of the boxes below"; its choices say what it is about.
   const topic = (f) => f.els && !/disabilit/i.test(f.label) && f.els.some((e) => /have a disability/i.test([...(e.labels || [])].map((l) => l.textContent).join())) ? "Disability status" : f.label;
   // A name typed under "I certify..." is a signature, whatever the box is called.
@@ -267,6 +274,7 @@
     return false;
   }
   function answer(f) {
+    if (aboutOther(f)) return { ask: "About someone else, so I leave it to you" };
     const a = answered(f);
     return /^(fullName|firstName|lastName|preferredName|date)$/.test(a.key) && signs(f) ? { ask: "This is a signature, so I leave it to you" } : a;
   }
