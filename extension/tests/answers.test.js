@@ -92,6 +92,13 @@ typed("What city and state is the college/university located in?", "ASK");
 typed("Take this builder's quiz: https://example.github.io/quiz/", "ASK");
 eq("Which U.S. State or Canadian Province do you reside in?", ["Ontario", "Texas"], "Texas");
 
+// Veteran status and the date beside a signature
+const SIGNED_VET = ["I identify as a veteran, just not a protected veteran", "I identify as one or more of the classifications of protected veterans", "I am not a veteran", "I do not wish to self-identify"];
+eq("Veteran Status", SIGNED_VET, "I am not a veteran", { ...profile, answers: { ...profile.answers, veteran: false } });
+eq("Veteran Status", SIGNED_VET, "I identify as one or more of the classifications of protected veterans", { ...profile, answers: { ...profile.answers, veteran: true } });
+is(answerFor("Date signed*", profile, {}).key, "today", "date signed");
+eq("Are you able to work on site at this location?", YN, "No", { ...profile, answers: { ...profile.answers, onsite: false } });
+
 // The common answers set, every yes and then every no. "a / b" below is what the yes and the no profile give.
 const common = (b) => ({ ...profile, person: { ...profile.person }, answers: { ...profile.answers, hispanic: b, veteran: b, disability: b, over18: b, previousEmployee: b, relocate: b, onsite: b, sms: b, heardAbout: "LinkedIn", clearance: "None", startDate: "05/18/2027", salary: "$30 per hour", pronouns: "He/Him" }, education: [{ ...profile.education[0], gpa: "3.71" }] });
 const YES = common(true), NO = common(false);

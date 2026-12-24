@@ -41,7 +41,7 @@
   // Some date boxes ignore typing and only take a click in a small month calendar (react-datepicker).
   async function pickMonth(el, iso) {
     const { year, month } = monthYear(iso);
-    el.focus({ preventScroll: true });
+    D.focus(el);
     D.tap(el);
     const near = () => el.closest(".react-datepicker-wrapper")?.parentElement?.querySelector(".react-datepicker") || document.querySelector(".react-datepicker");
     if (!month || !await until(() => near()?.querySelector(".react-datepicker__monthPicker"), 600)) return false;
@@ -68,7 +68,7 @@
       get: () => clean(el.value),
       set: async (a) => {
         let v = asText(a);
-        if (a.iso) {
+        if (a.iso && a.key !== "today") {
           if (el.type === "month") v = a.iso;
           else if (wantsDay(el)) v = null;
           else if ((a.key === "gradDate" || a.key === "date") && /\byear$/i.test(clean(label).replace(/\W+$/, "")) && !/month/i.test(label)) v = monthYear(a.iso)?.year || "";
@@ -77,6 +77,7 @@
         }
         if (el.type === "number" && !/^\d+(\.\d+)?$/.test(v)) return fail("The form wants a number");
         if (a.key === "phone" && /^\+1$/.test(clean(el.value))) v = `+1${v}`;
+        if (a.key === "today" && el.type === "date") v = a.iso;
         if (!v) return fail("Not in your profile yet");
         if (wantsDay(el) && !/^\d{1,2}\/\d{1,2}\/\d{4}$|^\d{4}-\d\d-\d\d$/.test(v)) return fail("The form wants an exact day");
         if (el.maxLength > 0 && v.length > el.maxLength) {
@@ -119,7 +120,7 @@
           return { ok: Boolean(get()), shown: texts[i], options: texts };
         };
         const nothing = () => all("[class*='no-options'], [class*='noOptions'], [class*='no-results']").some(visible);
-        el.focus({ preventScroll: true });
+        D.focus(el);
         let options = await D.unfold(el, box) || [];
         let seen = options.map(optionText);
         let done = options.length && await take(options);
@@ -184,7 +185,7 @@
     const get = () => pills().map(pillText).join(", ");
     async function choose(a, term) {
       const count = pills().length;
-      el.focus({ preventScroll: true });
+      D.focus(el);
       press(el);
       D.rawSet(el, term);
       key(el, "Enter"); key(el, "Enter", "keyup");
@@ -205,6 +206,26 @@
       return { ok: false, options: (options || []).map(optionText) };
     }
     const shut = async () => { if (el.value) D.rawSet(el, ""); key(el, "Escape"); document.body.click(); el.blur(); await sleep(80); };
+    // Some lists cannot be searched, only opened group by group ("Job Board", then "LinkedIn").
+    async function browse(a) {
+      const count = pills().length, isGroup = (o) => !o.querySelector("input[type=checkbox], input[type=radio]") && !o.matches("[data-automation-id=promptLeafNode]");
+      const open = async () => { await shut(); el.focus({ preventScroll: true }); press(el); D.rawSet(el, ""); key(el, "Enter"); key(el, "Enter", "keyup"); return await until(() => { const o = openOptions(el); return o.length ? o : null; }, 2000) || []; };
+      const top = await open(), groups = top.filter(isGroup).map(optionText).slice(0, 15);
+      if (groups.length < top.length) return { ok: false }; // a plain list, already searched
+      for (const g of groups) {
+        const options = g === groups[0] ? top : await open(), at = options.find((o) => optionText(o) === g);
+        if (!at) continue;
+        press(at);
+        const inner = await until(() => { if (pills().length > count) return []; const o = openOptions(el); return o.length && optionText(o[0]) !== groups[0] ? o : null; }, 1500);
+        if (pills().length > count) { await remove(pills().at(-1)); return { ok: false }; } // it was a choice, not a group
+        const texts = (inner || []).map(optionText), i = texts.length ? pick(a, texts) : -1;
+        if (i < 0) continue;
+        press(inner[i].querySelector("input[type=checkbox], input[type=radio]") || inner[i]);
+        if (await until(() => pills().length > count, 1500)) return { ok: true, shown: texts[i], options: texts };
+      }
+      return { ok: false };
+    }
+    const remove = async (p) => { D.tap(p.querySelector("[data-automation-id=DELETE_charm]") || p); await sleep(80); };
     return {
       kind: "prompt", el, box, label, required: requiredOf(el, label), get, pills,
       set: async (a) => {
@@ -214,10 +235,11 @@
           await shut();
           if (r.ok) return r;
         }
+        if (a.key === "heardAbout") { const r = await browse(a); await shut(); if (r.ok) return r; }
         return fail("None of the choices clearly matches");
       },
       add: async (text) => { const r = await choose({ key: "skill", text, aliases: [`${text} (Programming Language)`] }, text); await shut(); return r.ok; },
-      remove: async (p) => { D.tap(p.querySelector("[data-automation-id=DELETE_charm]") || p); await sleep(80); },
+      remove,
     };
   }
 
@@ -280,17 +302,18 @@
     // Its own heading, before anything a surrounding section says.
     const own = [...wrap.querySelectorAll("legend, label")].map(words).find((t) => t && !/^(month|year|day)$/i.test(t));
     const label = own || labelOf(wrap.querySelector("[data-automation-id=dateInputWrapper]") || el, true);
-    const get = () => { const m = part("Month")?.value, y = part("Year")?.value; return part("Month") ? (m && y ? `${m.padStart(2, "0")}/${y}` : "") : y || ""; };
+    const two = (n) => part(n) && (part(n).value ? part(n).value.padStart(2, "0") : "");
+    const get = () => { const parts = [two("Month"), two("Day"), part("Year")?.value].filter((x) => x !== null && x !== undefined); return parts.every(Boolean) ? parts.join("/") : ""; };
     async function type(name, value) {
       const box = part(name);
       if (!box || Number(box.value) === Number(value)) return;
-      box.focus({ preventScroll: true });
+      D.focus(box);
       D.rawSet(box, String(value));
       box.dispatchEvent(new Event("change", { bubbles: true }));
       await sleep(40);
       if (Number(part(name).value) !== Number(value)) { // some versions listen for each digit instead
         const b = part(name);
-        b.focus({ preventScroll: true }); b.select?.();
+        D.focus(b); b.select?.();
         for (const c of String(value)) { key(b, c); if (!b.value.endsWith(c)) document.execCommand("insertText", false, c); key(b, c, "keyup"); }
         await sleep(40);
       }
@@ -299,15 +322,17 @@
       await sleep(60);
     }
     return {
-      kind: "dateparts", el, box: wrap, label, required: requiredOf(el, label), get,
+      kind: "dateparts", el, els: ["Month", "Day", "Year"].map(part).filter(Boolean), box: wrap, label, required: requiredOf(el, label), get,
       set: async (a) => {
         const d = monthYear(a.iso);
         if (!d) return fail("Not in your profile yet");
-        if (part("Day")) return fail("The form wants an exact day");
+        const day = /^\d{4}-\d\d-(\d\d)$/.exec(a.iso)?.[1];
+        if (part("Day") && !day) return fail("The form wants an exact day");
         // Year first: setting the month first is wiped when the page redraws.
         await type("Year", d.year);
         if (part("Month")) await type("Month", d.month);
-        const want = part("Month") ? `${String(d.month).padStart(2, "0")}/${d.year}` : d.year;
+        if (part("Day")) await type("Day", Number(day));
+        const want = part("Month") ? [String(d.month).padStart(2, "0"), part("Day") && day, d.year].filter(Boolean).join("/") : d.year;
         return get() === want ? { ok: true, shown: want } : fail("The site did not accept the date");
       },
       clear: async () => { await type("Year", ""); if (part("Month")) await type("Month", ""); },

@@ -16,6 +16,15 @@ chrome.runtime.onInstalled.addListener(({ reason }) => { if (reason === "install
 // Only the extension's own pages may read storage; content scripts ask for the profile when they fill.
 chrome.storage.local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" });
 
+// A profile edited by hand or cut short can lack parts the rest relies on. Null means it cannot be used at all.
+function usable(p) {
+  const object = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  const list = (v) => Array.isArray(v) ? v.filter(Boolean) : [];
+  if (!object(p).person || !Object.keys(object(p.person)).length) return null;
+  const entries = (v) => list(v).filter((e) => typeof e === "object").map((e) => ({ ...e, bullets: list(e.bullets) }));
+  return { ...p, answers: object(p.answers), saved: object(p.saved), experience: entries(p.experience), education: entries(p.education), skills: list(p.skills).map(String), resumeText: String(p.resumeText || "") };
+}
+
 // A site is named by where the message came from, never by what the message says.
 const hostOf = (sender) => { try { return new URL(sender.url).hostname; } catch { return ""; } };
 // Anyone can put a form on these hosts, so agreeing to one form there says nothing about the next.
@@ -27,10 +36,10 @@ async function handle(msg, sender) {
     case "settings": {
       const { profile, sites = {}, paused = false } = await chrome.storage.local.get(["profile", "sites", "paused"]);
       const host = hostOf(sender);
-      return { ready: Boolean(profile), auto: sites[host] === true && !SHARED.test(host), off: sites[host] === false, once: SHARED.test(host), paused };
+      return { ready: Boolean(usable(profile)), auto: sites[host] === true && !SHARED.test(host), off: sites[host] === false, once: SHARED.test(host), paused };
     }
     case "profile":
-      return (await chrome.storage.local.get("profile")).profile || null;
+      return usable((await chrome.storage.local.get("profile")).profile);
     case "site": { // true: fill without asking; false: stay off
       const { sites = {} } = await chrome.storage.local.get("sites");
       const host = hostOf(sender);

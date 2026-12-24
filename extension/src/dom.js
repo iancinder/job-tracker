@@ -15,8 +15,21 @@
 
   const shadow = (el) => { try { return chrome.dom?.openOrClosedShadowRoot?.(el) || el.shadowRoot; } catch { return el.shadowRoot; } };
 
+  // Most pages have no web components, so remember that instead of walking every element on each search.
+  let parts = { size: -1, at: 0, any: false };
+  function hasParts() {
+    const every = document.getElementsByTagName("*"), size = every.length;
+    if (size !== parts.size || Date.now() - parts.at > 1000) {
+      let any = false;
+      for (const el of document.querySelectorAll("*")) if (el.localName.includes("-") && shadow(el)) { any = true; break; }
+      parts = { size, at: Date.now(), any };
+    }
+    return parts.any;
+  }
+
   // querySelectorAll that also looks inside web components, in document order.
   function all(selector, from = document) {
+    if (from.getRootNode() === document && !hasParts()) return [...from.querySelectorAll(selector)];
     const out = [];
     const visit = (node) => {
       for (const el of node.querySelectorAll("*")) {
@@ -37,6 +50,15 @@
   }
   // Styled radios and checkboxes often hide the real input, so accept a visible label or parent.
   const reachable = (el) => visible(el) || [...(el.labels || [])].some(visible) || visible(el.parentElement);
+
+  // A window in the background moves focus without telling the page, so tell it: dropdowns open on that event.
+  function focus(el) {
+    const had = el.getRootNode().activeElement === el;
+    el.focus({ preventScroll: true });
+    if (had || document.hasFocus()) return;
+    el.dispatchEvent(new FocusEvent("focus", { composed: true }));
+    el.dispatchEvent(new FocusEvent("focusin", { bubbles: true, composed: true }));
+  }
 
   const root = (el) => el.getRootNode();
   const byId = (el, id) => { try { return root(el).getElementById?.(id) || document.getElementById(id); } catch { return null; } };
@@ -70,7 +92,7 @@
 
   // The wording a person would read as this control's question.
   function labelOf(el, group = false) {
-    const good = (t) => t && t.length < 1500 && !GENERIC.test(t) ? t : "";
+    const good = (t) => t && t.length < 5000 && !GENERIC.test(t) ? t : "";
     // Month, day and year boxes side by side share the first one's label.
     const lead = el.localName === "select" && !el.labels?.length && el.parentElement?.querySelector("select");
     if (lead && lead !== el && visible(lead) && datePart(el) && datePart(lead) && [...el.parentElement.children].every((n) => !n.matches("input:not([type=hidden]), textarea"))) return labelOf(lead, group);
@@ -144,9 +166,29 @@
       if (e.isTrusted && !state.busy) { const t = e.composedPath()[0]; touched.add(t); if (t.id) touchedIds.add(t.id); const b = t.closest?.(BLOCK); if (b) touched.add(b); }
     }, true);
   }
+  const claim = (el) => { if (!el) return; touched.add(el); if (el.id) touchedIds.add(el.id); };
+  // Picking from a drawn dropdown changes no input, so remember which dropdown was opened and claim it when a choice is pressed.
+  let opened = null;
+  const dropdown = (t) => { const c = t.closest?.("[aria-haspopup=listbox], [role=combobox], [data-automation-id=multiSelectContainer], .select__control"); return c && (c.matches("button, input") ? c : c.querySelector("input:not([type=hidden])") || c); };
+  document.addEventListener("pointerdown", (e) => {
+    const t = e.composedPath()[0];
+    if (!e.isTrusted || state.busy || !t.closest) return;
+    const pill = t.closest("[data-automation-id=selectedItem], [data-automation-id=DELETE_charm]");
+    if (pill) claim(dropdown(pill) || pill.closest(BLOCK)?.querySelector("input"));
+    else if (t.closest(OPTION)) claim(opened);
+    else opened = dropdown(t) || opened;
+  }, true);
+  document.addEventListener("keydown", (e) => {
+    const t = e.composedPath()[0];
+    if (!e.isTrusted || state.busy || !t.closest || !/^(Enter| |ArrowDown|ArrowUp)$/.test(e.key)) return;
+    const own = dropdown(t);
+    if (/^(Enter| )$/.test(e.key) && opened && (t.closest(OPTION) || own === opened && openOptions(opened).length)) claim(opened);
+    if (own) opened = own;
+  }, true);
   let lastKey = 0;
   document.addEventListener("keydown", (e) => { if (e.isTrusted && !state.busy) lastKey = Date.now(); }, true);
   const quiet = () => until(() => Date.now() - lastKey > 1200, 20000, 200); // do not move the cursor while the person types
+  const forget = () => touchedIds.clear(); // another job's form can use the same ids
   const userTouched = (el) => touched.has(el) || Boolean(el.id) && touchedIds.has(el.id);
 
   // Buttons that move an application along, in the languages career sites commonly use. The person presses these.
@@ -229,9 +271,10 @@
   // Open a dropdown. Libraries differ in what opens one, so try a click, then the keyboard, then a bare click.
   async function unfold(el, target = el) {
     const before = new Set(openOptions(el)); // another dropdown may still be closing
-    if (before.size && el.getAttribute("aria-expanded") === "true") return [...before];
+    const mine = byId(el, el.getAttribute("aria-controls") || ""); // some lists open as soon as the box has focus
+    if (before.size && (el.getAttribute("aria-expanded") === "true" || mine && [...before].every((o) => mine.contains(o)))) return [...before];
     const list = () => { const o = openOptions(el); return o.some((x) => !before.has(x)) || o.length && el.getAttribute("aria-expanded") === "true" ? o : null; };
-    const tries = [() => press(target), () => { el.focus({ preventScroll: true }); key(el, "ArrowDown"); }, () => tap(target), () => { if (!el.matches("input, textarea")) key(el, " "); }]; // not Enter: pages submit on it
+    const tries = [() => press(target), () => { focus(el); key(el, "ArrowDown"); }, () => tap(target), () => { if (!el.matches("input, textarea")) key(el, " "); }]; // not Enter: pages submit on it
     for (const t of tries) { t(); const o = await until(list, 700); if (o) return o; }
     return null;
   }
@@ -256,12 +299,12 @@
 
   async function setText(el, value) {
     if (el.disabled || el.readOnly) return false;
-    el.focus({ preventScroll: true });
+    focus(el);
     rawSet(el, value);
     el.dispatchEvent(new Event("change", { bubbles: true }));
     await sleep(20);
     if (!same(el.value, value, el.type)) { // some masked inputs only accept typing
-      el.focus({ preventScroll: true });
+      focus(el);
       el.select?.();
       document.execCommand("insertText", false, value);
       el.dispatchEvent(new Event("change", { bubbles: true }));
@@ -339,5 +382,5 @@
   const innermost = (list) => list.filter((o) => !list.some((p) => p !== o && o.contains(p)));
   const optionText = (o) => clean(o.getAttribute("aria-label") && !clean(o.textContent) ? o.getAttribute("aria-label") : o.innerText || o.textContent);
 
-  JAF.dom = { sleep, until, all, visible, reachable, words, labelOf, requiredOf, starred, BLOCK, datePart, state, quiet, userTouched, trap, concealed, face, unfold, press, tap, acted, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, letters, norm, clean };
+  JAF.dom = { sleep, until, all, visible, reachable, words, labelOf, requiredOf, starred, BLOCK, datePart, state, quiet, focus, forget, userTouched, trap, concealed, face, unfold, press, tap, acted, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, letters, norm, clean };
 })();
