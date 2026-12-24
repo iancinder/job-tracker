@@ -42,6 +42,12 @@
     return k;
   }
   const avature = new WeakMap();
+  // Some Avature sites leave the section's name off, so tell it by what its boxes ask for.
+  function datasetType(n) {
+    const asks = all(`[id^="${n}-"]`).filter((el) => /-label$/.test(el.id)).map((el) => norm(words(el)));
+    const has = (re) => asks.some((q) => re.test(q));
+    return has(/^(company|employer)\b/) && has(/title/) ? "exp" : has(/^(university|school|college|institution)\b/) ? "edu" : null;
+  }
   function rawKey(f) {
     const id = `${f.el.id || ""} ${f.box?.dataset?.fkitId || ""}`;
     const wd = /(workExperience|education)-(\d+)--([A-Za-z]+)/.exec(id);
@@ -66,7 +72,7 @@
     // Avature numbers its repeating rows dataset-field-row, and names the section on each row's remove link.
     const av = /^(\d+)-\d+-(\d+)$/.exec(f.el.id || f.source?.id || "");
     if (av) {
-      if (!avature.has(f.el)) { const t = f.el.closest("[id^=multipleDatasetEntry_]")?.querySelector(".removeDatasetRow")?.getAttribute("aria-label") || ""; avature.set(f.el, SECTION.edu.test(t) ? "edu" : SECTION.exp.test(t) ? "exp" : sectionOf(f.el)); }
+      if (!avature.has(f.el)) { const t = f.el.closest("[id^=multipleDatasetEntry_]")?.querySelector(".removeDatasetRow")?.getAttribute("aria-label") || ""; avature.set(f.el, SECTION.edu.test(t) ? "edu" : SECTION.exp.test(t) ? "exp" : datasetType(av[1]) || sectionOf(f.el)); }
       const type = avature.get(f.el), q = norm(f.label);
       if (type) return { type, group: `av${av[1]}-${av[2]}`, key: /^highest (level of education|degree)/.test(q) ? "level" : LABELS.find(([, re]) => re.test(q))?.[0] };
     }
@@ -176,7 +182,8 @@
       if (!/^[+\s]*(add|new)\b/i.test(t) || t.length > 60 || /file|attach|skill|language|website|link|certif|upload/i.test(t)) continue;
       if (SECTION[type].test(t)) return b;
       if (SECTION[other].test(t)) continue;
-      if (sectionOf(b) === type) return b;
+      const n = /^addRowFor_(\d+)$/.exec(b.id)?.[1];
+      if ((n && datasetType(n) || sectionOf(b)) === type) return b;
     }
     return null;
   }
