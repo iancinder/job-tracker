@@ -201,6 +201,13 @@ def workday(board, name, term="intern"):
     return count, list(found.values())
 
 
+def workday_detail(job):
+    """Description address for a Workday job saved by an earlier run."""
+    tenant = job["b"].split(":", 1)[1].split("/")[0]
+    base, path = job["url"].split("myworkdayjobs.com", 1)
+    return f"{base}myworkdayjobs.com/wday/cxs/{tenant}{path}"
+
+
 BOARDS = dict(greenhouse=greenhouse, lever=lever, ashby=ashby, smartrecruiters=smartrecruiters, workday=workday)
 
 

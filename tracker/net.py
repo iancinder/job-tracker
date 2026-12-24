@@ -79,7 +79,8 @@ workday_pace = Pace()
 
 
 class Gone(Exception):
-    """The server clearly says this does not exist (404/410)."""
+    """The server clearly says this does not exist (404/410, or Workday's S22 for a
+    posting that was taken down)."""
 
 
 def fetch(url, body=None, timeout=40, tries=3):
@@ -112,6 +113,8 @@ def fetch(url, body=None, timeout=40, tries=3):
                 workday_pace.refuse()
             if e.code in (404, 410):
                 raise Gone(f"HTTP {e.code}") from None
+            if paced and e.code == 403 and b'"S22"' in e.read():
+                raise Gone("HTTP 403 S22") from None
             if e.code not in (429, 500, 502, 503, 504) or attempt == tries - 1:
                 raise RuntimeError(f"HTTP {e.code}") from None
             retry_after = e.headers.get("Retry-After", "")
