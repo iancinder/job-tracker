@@ -1,19 +1,26 @@
 // The card in the corner of the page: what was corrected, what was filled, and what still needs the person.
 (function () {
-  let host, root, open = true, closed = false, last = null, send = () => {};
-  const CSS = `
+  let host, root, live, ui = null, closed = false, aside = "", last = null, drawn = "", send = () => {};
+  const unfolded = new Set(), notes = {}; // which lists are open, and what a button last said
+  const CORNERS = ["bottom-right", "bottom-left", "top-left", "top-right"];
+  const STYLE = `
     :host { all: initial; }
     * { box-sizing: border-box; font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
     .card { --bg:#fff; --ink:#1c2126; --soft:#5d6873; --line:#dde2e7; --tint:#f4f6f8; --go:#17614b; --go-ink:#fff; --need:#8a4b00; --need-bg:#fff4e0; --fix:#1d4f91;
-      position: fixed; right: 16px; bottom: 16px; width: 340px; max-width: calc(100vw - 32px); max-height: min(560px, calc(100vh - 32px)); display: flex; flex-direction: column;
+      position: fixed; width: 340px; max-width: calc(100vw - 32px); max-height: min(560px, calc(100vh - 32px)); display: flex; flex-direction: column;
       background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 28px rgb(20 30 40 / .18); overflow: hidden; z-index: 2147483647; }
+    .bottom-right { right: 16px; bottom: 16px; } .bottom-left { left: 16px; bottom: 16px; } .top-left { left: 16px; top: 16px; } .top-right { right: 16px; top: 16px; }
+    .small { width: auto; min-width: 200px; }
+    @media (max-width: 600px) { .card { max-height: 45vh; } }
     @media (prefers-color-scheme: dark) { .card { --bg:#1d2226; --ink:#eef1f3; --soft:#a5b0ba; --line:#3a434b; --tint:#272e33; --go:#7fd1b4; --go-ink:#10251d; --need:#ffc67a; --need-bg:#3a2c14; --fix:#9cc3f5; } }
-    header { display: flex; align-items: center; gap: 8px; padding: 10px 8px 10px 14px; border-bottom: 1px solid var(--line); }
-    header b { font-weight: 650; flex: 1; }
-    .icon { border: 0; background: none; color: var(--soft); width: 28px; height: 28px; border-radius: 6px; cursor: pointer; font-size: 16px; line-height: 1; }
+    header { display: flex; align-items: center; gap: 2px; padding: 8px 8px 8px 14px; cursor: grab; touch-action: none; user-select: none; flex: none; }
+    .body { border-top: 1px solid var(--line); }
+    header b { font-weight: 650; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-right: 6px; }
+    .icon { border: 0; background: none; color: var(--soft); width: 28px; height: 28px; border-radius: 6px; cursor: pointer; display: grid; place-items: center; flex: none; }
     .icon:hover { background: var(--tint); }
-    .body { overflow: auto; padding: 12px 14px; display: grid; gap: 12px; }
-    p { margin: 0; } .soft { color: var(--soft); }
+    .icon svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+    .body { overflow: auto; padding: 12px 14px; display: grid; gap: 12px; align-content: start; }
+    p { margin: 0; overflow-wrap: anywhere; } .soft { color: var(--soft); }
     h2 { margin: 0 0 4px; font-weight: 650; } .need h2 { color: var(--need); } .fix h2 { color: var(--fix); }
     ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
     li button { width: 100%; text-align: left; border: 0; background: none; color: inherit; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
@@ -21,48 +28,119 @@
     li span { display: block; overflow-wrap: anywhere; } s { color: var(--soft); }
     summary { cursor: pointer; font-weight: 650; }
     details ul { margin-top: 4px; }
-    footer { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--line); }
+    footer { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--line); flex: none; }
     .btn { border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+    .btn:hover { background: var(--tint); }
     .btn.main { background: var(--go); border-color: var(--go); color: var(--go-ink); font-weight: 600; }
-    button:focus-visible, summary:focus-visible { outline: 2px solid var(--fix); outline-offset: 1px; }
-    label { display: flex; gap: 6px; align-items: center; }
+    .link { border: 0; background: none; color: var(--soft); padding: 2px 0; cursor: pointer; text-decoration: underline; text-align: left; overflow-wrap: anywhere; }
+    button:focus-visible, summary:focus-visible { outline: 2px solid var(--fix); outline-offset: -2px; }
+    .live { position: fixed; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   `;
+  const ICONS = { small: "M3 8h10", big: "M3 10l5-5 5 5", move: "M2 5h11M10 2l3 3-3 3M14 11H3M6 8l-3 3 3 3", close: "M4 4l8 8M12 4l-8 8" };
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter((k) => k !== null && k !== undefined)); return n; };
   const short = (s, n = 110) => (s = String(s || ""), s.length > n ? s.slice(0, n - 1) + "…" : s);
+  const keyed = (n, k) => { n.dataset.k = k; return n; }; // lets a redraw give the focus back
 
+  function icon(shape, name, act) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("aria-hidden", "true"); path.setAttribute("d", ICONS[shape]); svg.append(path);
+    const b = keyed(el("button", { type: "button", className: "icon", title: name, onclick: act }, svg), `icon-${shape === "big" ? "small" : shape}`);
+    b.setAttribute("aria-label", name);
+    return b;
+  }
   function row(item, text) {
-    const b = el("button", { type: "button", title: "Show on the page" }, el("span", { textContent: short(item.label) }), text);
-    b.onclick = () => send({ do: "show", id: item.id });
+    const b = keyed(el("button", { type: "button", title: "Show on the page" }, el("span", { textContent: short(item.label) }), text), item.id);
+    b.onclick = async () => stepAside(await send({ do: "show", id: item.id }));
     return el("li", {}, b);
   }
   const section = (cls, title, items, text) => items.length ? el("section", { className: cls }, el("h2", { textContent: `${title} (${items.length})` }), el("ul", {}, ...items.map((i) => row(i, text(i))))) : null;
-  const fold = (title, items, text) => items.length ? el("details", {}, el("summary", { textContent: `${title} (${items.length})` }), el("ul", {}, ...items.map((i) => row(i, text(i))))) : null;
-  const button = (label, act, main) => { const b = el("button", { type: "button", className: main ? "btn main" : "btn", textContent: label }); b.onclick = act; return b; };
+  function fold(title, items, text) {
+    if (!items.length) return null;
+    const d = el("details", { open: unfolded.has(title) }, keyed(el("summary", { textContent: `${title} (${items.length})` }), title), el("ul", {}, ...items.map((i) => row(i, text(i)))));
+    d.ontoggle = () => { if (d.open) unfolded.add(title); else unfolded.delete(title); };
+    return d;
+  }
+  const button = (label, act, main) => { const b = keyed(el("button", { type: "button", className: main ? "btn main" : "btn", textContent: notes[label] || label }), label); b.onclick = act; return b; };
+  // Says what happened on the button itself for a moment, also if the card is redrawn meanwhile.
+  function answer(label, text) {
+    notes[label] = text; live.textContent = text; draw(true);
+    setTimeout(() => { delete notes[label]; draw(true); }, 2500);
+  }
 
-  function draw() {
+  function remember(change) { ui = { ...ui, ...change }; chrome.runtime.sendMessage({ type: "ui", set: ui }).catch(() => null); draw(true); }
+  const corner = () => CORNERS.includes(ui.corner) ? ui.corner : CORNERS[0];
+
+  // Move for now if the card covers the field the person asked to see.
+  function stepAside(field) {
+    if (!field) return;
+    const card = root.querySelector(".card"), gap = 6;
+    const covers = () => { const c = card.getBoundingClientRect(); return c.left < field.right + gap && c.right > field.left - gap && c.top < field.bottom + gap && c.bottom > field.top - gap; };
+    for (const place of [aside || corner(), ...CORNERS]) { card.className = `card ${place}`; if (!covers()) { aside = place === corner() ? "" : place; return; } }
+    // No corner is free, as on a narrow window: fold up in whichever corner is.
+    aside = "small";
+    draw(true);
+    const folded = root.querySelector(".card");
+    for (const place of CORNERS) { folded.className = `card small ${place}`; const c = folded.getBoundingClientRect(); if (c.top > field.bottom || c.bottom < field.top || c.left > field.right || c.right < field.left) return; }
+  }
+
+  function drag(head) {
+    head.onpointerdown = (e) => {
+      if (e.button || e.target.closest("button")) return;
+      const card = head.parentElement, box = card.getBoundingClientRect(), x = e.clientX, y = e.clientY;
+      head.setPointerCapture(e.pointerId);
+      let moved = false;
+      head.onpointermove = (m) => { if (Math.hypot(m.clientX - x, m.clientY - y) > 4) moved = true; if (moved) card.style.transform = `translate(${m.clientX - x}px, ${m.clientY - y}px)`; };
+      head.onpointerup = head.onpointercancel = (u) => {
+        head.onpointermove = null; card.style.transform = "";
+        if (!moved) return;
+        aside = "";
+        const cx = box.left + box.width / 2 + u.clientX - x, cy = box.top + box.height / 2 + u.clientY - y;
+        remember({ corner: `${cy < innerHeight / 2 ? "top" : "bottom"}-${cx < innerWidth / 2 ? "left" : "right"}` });
+      };
+    };
+  }
+
+  function draw(force) {
     const s = last;
-    if (!host?.isConnected) {
+    if (!s || closed || !ui) return;
+    const same = JSON.stringify(s);
+    if (!force && same === drawn && host?.isConnected) return;
+    drawn = same;
+    if (!root) {
       host = el("div", { id: "jaf-panel" });
       root = host.attachShadow({ mode: "closed" });
-      document.documentElement.append(host);
+      live = el("div", { className: "live" });
+      live.setAttribute("role", "status");
+      root.append(el("style", { textContent: STYLE }), live);
+      for (const t of ["keydown", "keyup", "keypress"]) host.addEventListener(t, (e) => e.stopPropagation()); // the page's shortcuts are not for this card
     }
+    if (!host.isConnected) document.documentElement.append(host);
+    const open = !ui.small && aside !== "small";
     const of = (state) => (s.items || []).filter((i) => i.state === state);
     const need = of("ask"), fixed = of("fixed"), check = of("check"), filled = of("filled"), blank = of("optional");
-    const top = el("header", {}, el("b", { textContent: `Autofill: ${s.site}` }),
-      Object.assign(el("button", { type: "button", className: "icon", textContent: open ? "–" : "+" }), { ariaLabel: open ? "Minimize" : "Expand", onclick: () => { open = !open; draw(); } }),
-      Object.assign(el("button", { type: "button", className: "icon", textContent: "×" }), { ariaLabel: "Close", onclick: () => { closed = true; host.remove(); } }));
+    const title = `Autofill: ${s.site}`;
+    const top = el("header", {}, el("b", { textContent: open || !need.length ? title : `Autofill: ${need.length} left for you`, title }),
+      icon("move", "Move to another corner", () => { const next = CORNERS[(CORNERS.indexOf(corner()) + 1) % 4]; aside = ""; remember({ corner: next }); }),
+      icon(open ? "small" : "big", open ? "Minimize" : "Expand", () => { aside = ""; remember({ small: open }); }),
+      icon("close", "Close. The toolbar icon brings it back", () => { closed = true; host.remove(); }));
+    drag(top);
     const body = el("div", { className: "body" }), foot = el("footer");
+    const off = () => keyed(el("button", { type: "button", className: "link", textContent: `Turn off on ${s.host}`, onclick: async () => { await send({ do: "off" }); last = null; host.remove(); } }), "off");
+    let say = s.message || "";
     if (s.phase === "setup") {
-      body.append(el("p", { textContent: "Load your profile file once, and I can fill in applications like this one." }));
+      say = "Load your profile file once in the settings, and I can fill in applications like this one.";
+      body.append(el("p", { textContent: say }));
       foot.append(button("Open settings", () => chrome.runtime.sendMessage({ type: "options" }), true));
     } else if (s.phase === "offer") {
-      body.append(el("p", { textContent: "This looks like a job application on a site I have not filled in before." }), el("p", { className: "soft", textContent: "Filling it in sends your resume and details to this page." }));
+      say = "This looks like a job application on a site I have not filled in before.";
+      body.append(el("p", { textContent: say }), el("p", { className: "soft", textContent: `Filling it in gives your resume and details to this page. After this, I start by myself on ${s.host}.` }), off());
       foot.append(button("Fill this application", () => send({ do: "fill", always: true }), true));
     } else if (s.phase === "waiting") {
-      body.append(el("p", { textContent: "I found the application form. I start when you scroll to it." }));
+      say = "I found the application form. I start when you scroll to it.";
+      body.append(el("p", { textContent: say }), off());
       foot.append(button("Fill now", () => send({ do: "fill" }), true));
     } else {
-      body.append(el("p", { role: "status", textContent: s.message || "" }));
+      body.append(el("p", { textContent: say }));
       const parts = [
         section("need", "Needs you", need, (i) => el("span", { className: "soft", textContent: i.why || "" })),
         section("fix", "Corrected", fixed, (i) => el("span", {}, el("s", { textContent: short(i.was, 60) }), ` ${short(i.now, 90)}`)),
@@ -72,25 +150,51 @@
       ];
       body.append(...parts.filter(Boolean));
       if (s.phase === "done") {
-        foot.append(button("Fill again", () => send({ do: "fill" })));
-        const keep = button("Remember my answers", async () => { const n = await send({ do: "remember" }); keep.textContent = n ? `Saved ${n}` : "Nothing new to save"; });
-        const copy = button("Copy report", async () => { const t = await send({ do: "report" }); try { await navigator.clipboard.writeText(t); copy.textContent = "Copied"; } catch { copy.textContent = "Copy failed"; } });
-        foot.append(keep, copy);
+        body.append(off());
+        foot.append(button("Fill again", () => send({ do: "fill" })),
+          button("Remember my answers", async () => { const n = await send({ do: "remember" }); answer("Remember my answers", n ? `Saved ${n} ${n === 1 ? "answer" : "answers"}` : "Nothing new to save"); }),
+          button("Copy report", async () => { const t = await send({ do: "report" }); try { await navigator.clipboard.writeText(t); answer("Copy report", "Copied"); } catch { answer("Copy report", "Copy failed"); } }));
       }
     }
-    const card = el("div", { className: "card" }, top, ...(open ? [body, ...(foot.childNodes.length ? [foot] : [])] : []));
+    if (live.textContent !== say && !Object.keys(notes).length) live.textContent = say;
+    const place = CORNERS.includes(aside) ? aside : corner();
+    const card = el("div", { className: `card ${open ? "" : "small "}${place}` }, top, ...(open ? [body, ...(foot.childNodes.length ? [foot] : [])] : []));
     card.setAttribute("role", "region"); card.setAttribute("aria-label", "Application Autofill");
-    const scroll = root.querySelector(".body")?.scrollTop || 0;
-    root.replaceChildren(el("style", { textContent: CSS }), card);
+    const old = root.querySelector(".card"), scroll = old?.querySelector(".body")?.scrollTop || 0, focus = root.activeElement?.dataset.k;
+    if (old) old.replaceWith(card); else root.append(card);
     if (open) body.scrollTop = scroll;
+    if (focus) root.querySelector(`[data-k="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
+  }
+
+
+  // A field inside a frame reports its place within that frame. Frames say hello with their id, which shows which one is which.
+  const windows = new Map();
+  window.addEventListener("message", (e) => { if (typeof e.data?.autofillFrame === "string" && windows.size < 50) windows.set(e.data.autofillFrame, e.source); });
+  function shift(rect, status) {
+    if (!rect || !status.frameId) return rect;
+    const from = windows.get(status.frame), inner = from && JAF.dom.all("iframe, frame").find((f) => f.contentWindow === from);
+    if (!inner) return null;
+    const o = inner.getBoundingClientRect();
+    return { left: rect.left + o.left, right: rect.right + o.left, top: rect.top + o.top, bottom: rect.bottom + o.top };
   }
 
   JAF.panel = {
     last: () => last,
-    show(status, sender) {
-      if (closed) return;
+    root: () => root,
+    async show(status, sender) {
       if (last && last.frame !== status.frame && (last.items?.length || 0) > (status.items?.length || 0) && last.phase !== "offer") return;
-      last = status; send = sender; draw();
+      last = status;
+      send = async (c) => { const r = await sender(c); return c.do === "show" ? shift(r, status) : r; };
+      ui ||= await chrome.runtime.sendMessage({ type: "ui" }).catch(() => null) || {};
+      draw();
+    },
+    // From the toolbar icon. False when there is nothing to show here.
+    reopen() {
+      if (!last) return false;
+      closed = false; aside = "";
+      if (ui?.small) remember({ small: false }); else draw(true);
+      root?.querySelector("button")?.focus({ preventScroll: true });
+      return true;
     },
   };
 })();
