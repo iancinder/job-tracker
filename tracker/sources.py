@@ -166,7 +166,7 @@ def read_detail(job):
         locs = [i.get("location")] + (i.get("additionalLocations") or [])
         country = (i.get("country") or {}).get("descriptor") or ""
         locs = [x for x in locs if x]
-        if country and locs and len(locs) == 1:
+        if country and locs:  # it describes the first, main location
             locs[0] = locs[0] if country.lower() in locs[0].lower() else f"{locs[0]}, {country}"
         return i.get("jobDescription") or "", locs, day(i.get("startDate"))
     if "jobAd" in d:

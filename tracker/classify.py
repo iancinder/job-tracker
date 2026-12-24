@@ -58,10 +58,53 @@ SENTENCE = re.compile(r"[^.\n;•]{0,260}\bgraduat[a-z]*\b[^.\n;•]{0,200}", re
 # ---- Location ---------------------------------------------------------------
 STATES = "Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming|District of Columbia|Puerto Rico"
 ABBR = "AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC"
-US_NAME = rx(rf"\b(united states|u\.s\.a?|usa|us|{STATES})\b|\b(bay area|silicon valley|nyc|los angeles|san francisco|san jose|san diego|austin|seattle|boston|chicago|houston|dallas|denver|atlanta|phoenix|palo alto|mountain view|sunnyvale|santa clara|pittsburgh|philadelphia|detroit)\b")
-US_ABBR = re.compile(rf"(?:^|[\s,\-(])({ABBR})(?=$|[\s,\-)\d])")
-COUNTRY = rx(r"(?<!new )\bmexico\b|\b(canada|can|india|china|prc|united kingdom|uk|england|scotland|wales|ireland|germany|deutschland|france|spain|portugal|italy|netherlands|belgium|switzerland|austria|poland|czech\w*|slovakia|slovenia|hungary|romania|bulgaria|serbia|croatia|greece|turkey|t[uü]rkiye|israel|egypt|south africa|nigeria|kenya|morocco|uae|united arab emirates|saudi arabia|qatar|pakistan|bangladesh|sri lanka|singapore|malaysia|indonesia|thailand|vietnam|philippines|japan|(south )?korea|taiwan|hong kong|australia|new zealand|brazil|argentina|chile|colombia|peru|costa rica|sweden|norway|denmark|finland|estonia|latvia|lithuania|ukraine|armenia|luxembourg|emea|apac|europe)\b")
-FOREIGN_CITY = rx(r"\b(toronto|vancouver|montr[eé]al|ottawa|waterloo|calgary|edmonton|mississauga|markham|london|dublin|paris|berlin|munich|m[uü]nchen|hamburg|stuttgart|amsterdam|eindhoven|zurich|z[uü]rich|geneva|madrid|barcelona|lisbon|milan|warsaw|krakow|wroclaw|prague|budapest|bucharest|stockholm|copenhagen|oslo|helsinki|tampere|tel aviv|haifa|bengaluru|bangalore|hyderabad|pune|chennai|mumbai|delhi|gurgaon|gurugram|noida|shanghai|beijing|shenzhen|suzhou|hsinchu|taipei|tokyo|yokohama|seoul|penang|kuala lumpur|manila|jakarta|bangkok|hanoi|ho chi minh|sydney|melbourne|s[aã]o paulo|guadalajara|monterrey|tijuana|mexico city|bogot[aá])\b")
+US_NAME = rx(rf"\b(united states|u\.s\.a?|usa|us|{STATES})\b|\b(bay area|silicon valley|nyc|sf|los angeles|san francisco|san jose|san diego|austin|seattle|boston|chicago|houston|dallas|denver|atlanta|phoenix|palo alto|mountain view|sunnyvale|santa clara|pittsburgh|philadelphia|detroit"
+             r"|long beach|culver city|redwood city|pleasanton|irvine|el segundo|sacramento|oakland|bellevue|hillsboro|boise|lehi|salt lake city|las vegas|honolulu|minneapolis|milwaukee|indianapolis|cincinnati|cleveland|columbus|dayton|akron|des moines|omaha|st\.? louis|kansas city|tulsa|oklahoma city|lubbock|louisville|nashville|charlotte|raleigh|tampa|orlando|miami|huntsville|macon|peachtree city|baltimore|waltham|tarrytown|poughkeepsie|fishkill|schenectady|niskayuna|binghamton|utica|buffalo|mehoopany|spacex site)\b")
+US_ABBR = re.compile(rf"(?:^|[\s,\-(])({ABBR})(?=$|[\s,\-)\d])(?! LTD)")
+US_EXPLICIT = rx(r"\b(united states|usa)\b|\bu\.s\.")
+COUNTRY = rx(r"(?<!new )\b(mexico|england)\b|\b(canada|can|india|china|prc|united kingdom|uk|scotland|ireland|germany|deutschland|france|spain|portugal|italy|netherlands|switzerland|austria|czech\w*|slovakia|slovenia|hungary|romania|bulgaria|serbia|croatia|turkey|t[uü]rkiye|israel|egypt|south africa|nigeria|kenya|morocco|uae|united arab emirates|saudi arabia|qatar|pakistan|bangladesh|sri lanka|singapore|malaysia|indonesia|thailand|viet ?nam|philippines|japan|(south )?korea|taiwan|hong kong|australia|new zealand|brazil|argentina|chile|colombia|costa rica|sweden|denmark|finland|estonia|latvia|lithuania|ukraine|armenia|luxembourg|emea|apac|europe"
+             r"|russian? federation|russia|kazakhstan|azerbaijan|tunisia|algeria|ethiopia|ghana|oman|kuwait|bahrain|guyana|ecuador|uruguay|guatemala|honduras|el salvador|dominican republic|trinidad|bahamas|iceland|cyprus|macau|cambodia|nepal|venezuela|bolivia|paraguay|nicaragua|uzbekistan|belarus|moldova|albania|bosnia\w*|montenegro|kosovo|liechtenstein|andorra|iraq|libya|yemen|laos|myanmar|mongolia|brunei|mauritius|rwanda|senegal|uganda|tanzania|zambia|zimbabwe|mozambique|cameroon|namibia|botswana|madagascar|papua new guinea|fiji|tbilisi|baja california|british columbia|alberta|manitoba|saskatchewan|nova scotia|qu[eé]bec)\b")
+# Countries that are also U.S. towns (Lebanon, NH; Lake Wales, FL): a state wins,
+# unless the country comes last after a place, as in "PA - Panama City, Panama".
+TOWNISH = "angola|macedonia|monaco|lebanon|jordan|panama|peru|poland|norway|greece|belgium|wales|malta|cuba|jamaica"
+COUNTRY_OR_TOWN = rx(rf"(?<!lake )\b({TOWNISH})\b(?! city)")
+ENDS_ABROAD = rx(rf"[^\W\d_]{{3,}}[^,]*,\s*({TOWNISH})$")
+# Codes some employers put first or last: "CHN - WUHAN", "Treviso,ITA", "SG.50 Cuscaden Road", "Emmen, NL".
+# Two-letter codes that are also states (IN, DE, CO...) are left out; FOREIGN_CITY settles those.
+ISO3 = "ARE|ARG|AUS|AUT|BEL|BGR|BRA|CAN|CHE|CHL|CHN|COL|CRI|CZE|DEU|DNK|EGY|ESP|EST|FIN|FRA|GBR|GRC|HKG|HUN|IDN|IND|IRL|ISR|ITA|JPN|KOR|LTU|LUX|LVA|MEX|MYS|NLD|NOR|NZL|PHL|POL|PRT|QAT|ROU|SAU|SGP|SRB|SVK|SVN|SWE|THA|TUN|TUR|TWN|UKR|VNM|ZAF"
+ISO2 = "AE|AT|AU|BE|BG|BR|CH|CL|CN|CR|CZ|DK|EG|ES|ET|FI|FR|GB|GR|GY|HK|HU|IE|IT|JP|KR|LU|MX|MY|NL|NZ|PH|PK|PL|PT|QA|RO|RS|SA|SG|SK|TH|TR|TW|UA|UK|VN|ZA"
+PROVINCE = "ON|BC|QC|AB|MB|SK|NS|NB|NL|PE|YT"
+FOREIGN_CODE = re.compile(rf"^({ISO3})\s*[-.,|:]|[,(]\s*({ISO3})\)?$|^({ISO2})-[A-Z]{{2,3}}-|^CN |[a-z]{{2}}, ?(ON|Ontario)$|^Ontario$"
+                          rf"|^CA\W+({PROVINCE})\b|, ?({PROVINCE})$|[A-Za-z]{{3}} (BC|QC|AB)$")
+MAYBE_CODE = re.compile(rf"^({ISO2})\s*[-.,|:]|, ?({ISO2}|SE|NO)$")  # "IT - Austin" is a department
+# Grouped by country code, because "Bengaluru, IN" is abroad while "Warsaw, IN" and "Geneva, IL" are not.
+CITIES = {
+    "CA": "toronto|vancouver|montr[eé]al|ottawa|waterloo|calgary|edmonton|mississauga|markham|kitchener|brampton|sarnia|scotford|london",
+    "GB": "london|edinburgh|glasgow|stevenage|bristol|wolverhampton|stansted",
+    "IE": "dublin|cork",
+    "FR": "paris|toulouse|cesson sevigne",
+    "DE": "berlin|munich|m[uü]nchen|hamburg|stuttgart|frankfurt|bremen|ulm|donauw[oö]rth|wiesbaden|celle",
+    "NL": "amsterdam|eindhoven|rotterdam|the hague|nijmegen|terneuzen|pernis|hengelo|veghel",
+    "BE": "brussels|seneffe",
+    "CH": "zurich|z[uü]rich|geneva|basel|meyrin|schaffhausen|rotkreuz|adliswil",
+    "ES": "madrid|barcelona|valladolid|sant cugat|martos|jijona|mequinenza",
+    "PT": "lisbon|moscavide", "IT": "milan|treviso|pozzuoli|rubano|pomezia|gattatico|agrate",
+    "PL": "warsaw|krakow|wroclaw|gda[nń]sk|k[eę]trzyn", "CZ": "prague|praha|rakovnik",
+    "HU": "budapest", "RO": "bucharest|slatina|prejmer", "BG": "sofia", "RU": "novomoskovsk",
+    "SE": "stockholm", "DK": "copenhagen|aalborg", "NO": "oslo", "FI": "helsinki|tampere",
+    "IL": "tel aviv|haifa|petah.?tikva|yokneam", "TR": "istanbul|ankara|bal[ıi]kesir",
+    "AE": "dubai|abu dhabi", "OM": "muscat", "SA": "riyadh", "AZ": "baku", "AM": "yerevan",
+    "EG": "cairo|6th of october", "MA": "casablanca", "TN": "enfidha|ariana",
+    "IN": "bengaluru|bangalore|hyderabad|pune|chennai|mumbai|delhi|gurgaon|gurugram|noida|pallavaram",
+    "CN": "shanghai|beijing|shenzhen|suzhou|nanjing|wuxi|wuhan|dalian|chengdu|nantong",
+    "TW": "hsinchu|taipei", "JP": "tokyo|yokohama|kanagawa", "KR": "seoul", "SG": "seletar|tukang",
+    "MY": "penang|kuala lumpur|petaling jaya|selangor", "PH": "manila|makati|taguig", "ID": "jakarta",
+    "TH": "bangkok", "VN": "hanoi|ho chi minh|tan uyen", "AU": "sydney|melbourne",
+    "BR": "s[aã]o paulo|rio de janeiro|belo horizonte|sorocaba|po[cç]os de caldas|nova lima",
+    "MX": "guadalajara|monterrey|tijuana|mexico city|irapuato|cuautitlan|san juan del r[ií]o",
+    "CO": "bogot[aá]|medell[ií]n", "AR": "buenos aires", "CL": "santiago", "CR": "alajuela", "PA": "ciudad de panam[aá]",
+}
+FOREIGN_CITY = {code: rx(rf"\b({names})\b") for code, names in CITIES.items()}
 
 
 def is_intern(title, kind=""):
@@ -79,16 +122,19 @@ def strip_html(text):
 
 def place(one):
     """'us', 'foreign' or 'unknown' for a single location string."""
-    abbr = US_ABBR.search(one)
-    if COUNTRY.search(one) and not re.search(r"\b(united states|usa|u\.s\.)", one, re.I):
-        return "foreign"
-    city = FOREIGN_CITY.search(one)
-    if city and (not abbr or abbr[1] in ("DE", "IN", "IL", "CO", "CA")) and not re.search(
-            rf"\b(united states|usa|{STATES})\b", one, re.I):
-        return "foreign"
-    if abbr or US_NAME.search(one):
+    one = one.replace("_", " ").strip()
+    if US_EXPLICIT.search(one):
         return "us"
-    return "unknown"
+    if COUNTRY.search(one) or ENDS_ABROAD.search(one) or FOREIGN_CODE.search(one) or re.search(r"[\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]", one):
+        return "foreign"
+    codes = [code for code, names in FOREIGN_CITY.items() if names.search(one)]
+    # Next to a foreign city, "OR" and "DE LA" are words, not states ("London OR Brussels").
+    abbr = US_ABBR.search(re.sub(r"(?<=[a-z]) OR (?=[A-Z])| DE LA ", " / ", one) if codes else one)
+    if US_NAME.search(one) or abbr and abbr[1] not in codes:
+        return "us"
+    if codes or COUNTRY_OR_TOWN.search(one) or MAYBE_CODE.search(one):
+        return "foreign"
+    return "us" if abbr else "unknown"
 
 
 def region(locations):
