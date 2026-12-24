@@ -26,21 +26,29 @@
     return /resume|résumé|\bcv\b|curriculum/.test(near);
   };
 
+  // Some forms say "Resume" only on a heading or button a few levels up.
+  const underResume = (el) => {
+    for (let up = el.parentElement, i = 0; up && up !== document.body && i < 10; up = up.parentElement, i++) { const m = /resume|résumé|\bcv\b|cover letter/i.exec(up.innerText || ""); if (m) return !/cover/i.test(m[0]); }
+    return false;
+  };
+
   function detect() {
     const drawn = known ? null : MARKUP.find(([, css]) => document.querySelector(css));
     const name = known?.[0] || drawn?.[0] || "";
     if (known?.[2] && !known[2]()) return null;
     if (name === "Workday") return { name, known: true };
+    // The order matters: this runs on every page, so the cheapest reason to stop comes first.
     const fields = all("input, select, textarea").filter((el) => el.type !== "hidden");
     if (!fields.length) return null;
     if (name === "SuccessFactors" && document.querySelector(".rcmFormSection input")) return { name, known: Boolean(known) }; // its sections start closed, so nothing shows yet
     const files = fields.filter((el) => el.type === "file");
     const shown = fields.filter((el) => el.type !== "file" && reachable(el));
+    if (!known && !drawn && !files.length && shown.length < 3) return null;
     if (shown.some((el) => el.type === "password") && !files.length && !known && !drawn) return null;
     const labels = shown.slice(0, 120).map((el) => norm(labelOf(el)));
     const has = (re) => labels.some((l) => re.test(l));
     let score = 0;
-    if (files.some(isResumeInput)) score += 3;
+    if (files.some((el) => isResumeInput(el) || known && underResume(el))) score += 3;
     if (has(/(first|last|full|legal) ?name|^name$/)) score += 1;
     if (has(/e-?mail/)) score += 1;
     if (has(/phone/)) score += 1;
@@ -51,5 +59,5 @@
     return score >= (known || drawn ? 3 : 5) ? { name: name || here.replace(/^www\./, ""), known: Boolean(known) } : null;
   }
 
-  JAF.sites = { detect, isResumeInput, known: known?.[0] || "", visible };
+  JAF.sites = { detect, isResumeInput, underResume, known: known?.[0] || "", visible };
 })();
