@@ -87,6 +87,10 @@ async function until(test, ms = 25000) { const end = Date.now() + ms; for (;;) {
       assert.deepStrictEqual([s?.phase, s?.host, s?.framed], ["offer", "ads.tracker.example", true], "the offer names the frame's own site");
       const frameId = s.frameId;
       assert(frameId > 0);
+      // The toolbar icon goes to every frame. It must not start one the person has not agreed to.
+      await worker.evaluate(async () => { const [tab] = await chrome.tabs.query({ active: true, currentWindow: true }); return chrome.tabs.sendMessage(tab.id, { type: "toolbar" }); });
+      await large.waitForTimeout(1500);
+      assert(await ad.evaluate(EMPTY), "the toolbar icon does not fill an ad");
       // The press was meant for a page that has since gone from this frame.
       await command(large, frameId, { do: "fill", always: true, frame: "an-earlier-page" }).catch(() => null);
       await large.waitForTimeout(1500);
@@ -163,7 +167,7 @@ async function until(test, ms = 25000) { const end = Date.now() + ms; for (;;) {
       await page.waitForFunction(() => /Profile loaded/.test(document.getElementById("status").textContent));
       await page.waitForTimeout(300);
       assert.deepStrictEqual(await page.evaluate(() => [document.images.length, window.pwned]), [0, undefined], "markup in a file stays text");
-      await page.locator(".saved", { hasText: "careers.approved.example" }).getByRole("button").click();
+      await page.getByRole("button", { name: "Forget careers.approved.example" }).click();
       assert(await until(async () => !(await sites())["careers.approved.example"], 5000), "an approval can be removed");
     }
     console.log("privacy: ok");

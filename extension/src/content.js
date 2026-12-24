@@ -7,23 +7,40 @@
   const frame = Math.random().toString(36).slice(2);
   const ask = (msg) => chrome.runtime.sendMessage(msg).catch(() => null);
 
-  let site = null, profile = null, running = false, again = false, started = false, attached = false, phase = "", message = "", once = false;
+  let site = null, profile = null, stale = false, running = false, again = false, started = false, attached = false, phase = "", message = "", once = false, approved = false;
   let items = new Map(), seen = new WeakMap(), rowsDone = new Set(), step = "", ids = 0;
 
   function report() {
-    const status = { type: "status", frame, host: location.hostname, framed: !isTop, once, site: site?.name || "", phase, message, items: [...items.values()].map(({ id, label, state, was, now, why }) => ({ id, label, state, was, now, why })) };
+    const status = { type: "status", frame, site: site?.name || "", host: location.hostname, framed: !isTop, once, phase, message, items: [...items.values()].map(({ id, label, state, was, now, why }) => ({ id, label, state, was, now, why })) };
     if (isTop) JAF.panel.show(status, async (c) => command(c)); else ask(status);
   }
 
   async function command(c) {
     if (c.do === "fill") {
       if (!(site ||= JAF.sites.detect())) return false;
-      if (c.always) await ask({ type: "always" });
-      seen = new WeakMap(); rowsDone = new Set(); items.clear(); started = true;
+      if (c.always) await ask({ type: "site", on: true });
+      seen = new WeakMap(); rowsDone = new Set(); started = true;
+      // Corrections still in place stay on the list; everything else is looked at afresh.
+      for (const [k, i] of items) if (i.state !== "fixed" || !i.field.el?.isConnected || userTouched(i.field.el)) { mark(i.field, ""); items.delete(k); }
       run();
       return true;
     }
-    if (c.do === "show") { const i = [...items.values()].find((x) => x.id === c.id); const el = i?.field?.box; if (el?.isConnected) { el.scrollIntoView({ block: "center", behavior: "smooth" }); (i.field.el.focus || (() => {})).call(i.field.el, { preventScroll: true }); } return true; }
+    if (c.do === "off") {
+      await ask({ type: "site", on: false });
+      for (const i of items.values()) mark(i.field, "");
+      items.clear(); started = false; phase = "off";
+      return true;
+    }
+    if (c.do === "show") {
+      const f = [...items.values()].find((x) => x.id === c.id)?.field, el = f?.box;
+      if (!el?.isConnected) return null;
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      window.focus();
+      f.el.focus?.({ preventScroll: true });
+      if (!isTop) window.top.postMessage({ autofillFrame: frame }, "*");
+      const { left, top, right, bottom } = el.getBoundingClientRect();
+      return { left, top, right, bottom }; // so the panel can get out of the way
+    }
     if (c.do === "remember") return remember();
     if (c.do === "report") return diagnostics();
   }
@@ -31,6 +48,15 @@
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (sender.id !== chrome.runtime.id) return;
     if (msg.type === "status" && isTop) JAF.panel.show(msg, (c) => ask({ type: "command", frameId: msg.frameId, frame: msg.frame, ...c }));
+    if (msg.type === "profile-changed") { stale = true; if (phase === "setup") { phase = ""; look(); } }
+    if (msg.type === "toolbar") {
+      if (isTop && JAF.panel.reopen()) return reply(true);
+      // The icon reaches every frame, and the person cannot tell from it which sites those are. An unknown one, such as an ad, still has to ask.
+      if (site && !isTop && !site.known && !approved && !started) { reply(true); phase = "offer"; report(); }
+      else if (site && !started) { reply(true); command({ do: "fill" }); }
+      else if (site) { reply(true); report(); }
+      return;
+    }
     // The frame may have moved to another site since the panel drew the button the person pressed.
     if (msg.type === "command" && msg.frame === frame) { command(msg).then(reply); return true; }
   });
@@ -234,7 +260,7 @@
   function summary() {
     const n = [...items.values()].filter((i) => i.state === "ask").length;
     if (!items.size) return site.name === "Workday" ? "Nothing to fill in on this step." : "Nothing to fill in here.";
-    const then = document.querySelector("[data-automation-id=pageFooterNextButton]") ? "press Save and Continue. I fill in the next page too." : "submit it yourself.";
+    const then = document.querySelector("[data-automation-id=pageFooterNextButton], [data-automation-id=bottom-navigation-next-button]") ? "press Save and Continue. I fill in the next page too." : "submit it yourself.";
     return n ? `Done, except for ${n} ${n === 1 ? "item" : "items"} below. Check it over, then ${then}` : `Done. Check it over, then ${then}`;
   }
 
@@ -242,7 +268,7 @@
     if (running) { again = true; return; }
     running = true;
     try {
-      profile ||= await ask({ type: "profile" });
+      if (!profile || stale) { profile = await ask({ type: "profile" }); stale = false; }
       if (!profile) { phase = "setup"; report(); return; }
       newStep();
       phase = "working"; message = "Filling in the application…"; report();
@@ -279,6 +305,7 @@
   }
 
   async function remember() {
+    if (!profile) return 0;
     const answers = {};
     for (const f of JAF.fields.collect(JAF.fields.scope(site.known))) {
       const now = f.get();
@@ -314,8 +341,9 @@
     site = found;
     if (!started) {
       const s = await ask({ type: "settings" });
-      if (!s || s.paused) return;
-      once = s.once;
+      if (!s) return;
+      once = s.once; approved = s.auto;
+      if (s.paused || s.off) return;
       // Ads and trackers sit in small frames; an application never does.
       if (!isTop && !site.known && !s.auto && (innerWidth < 240 || innerHeight < 150)) return;
       if (!s.ready) { phase = "setup"; report(); return; }
