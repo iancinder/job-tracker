@@ -7,6 +7,8 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from .classify import is_intern
 from .net import fetch, fetch_json
+from .systems import OFF_LIMITS, SYSTEMS
+from .util import day, split_locs
 
 SIMPLIFY = "https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json"
 CORNELL = "https://raw.githubusercontent.com/IEEEAtCornell/2026-ECE-Internships/main/README.md"
@@ -26,15 +28,17 @@ def parse_link(url):
         return "greenhouse", board and board.lower(), jid
     if "gh_jid" in q:
         return "greenhouse", None, q["gh_jid"][0]
-    if host.endswith("lever.co") and parts:
-        if "eu." in host:
-            return None
+    if host.endswith("lever.co") and "eu." not in host and parts:
         return "lever", parts[0], parts[1] if len(parts) > 1 else None
     if host == "jobs.ashbyhq.com" and parts:
         return "ashby", parts[0], parts[1] if len(parts) > 1 else None
     if host.endswith("smartrecruiters.com") and parts and host.startswith(("jobs.", "careers.")):
         jid = re.match(r"\d+", parts[1]) if len(parts) > 1 else None
         return "smartrecruiters", parts[0], jid and jid[0]
+    if re.fullmatch(r"wd\d+\.myworkdaysite\.com", host) and "recruiting" in parts[:2] and len(parts) > parts.index("recruiting") + 2:
+        # wd1.myworkdaysite.com/recruiting/<tenant>/<site> is the same site as <tenant>.wd1.myworkdayjobs.com/<site>
+        at = parts.index("recruiting")
+        host, parts = f"{parts[at + 1].lower().replace('_', '-')}.{host.split('.')[0]}.myworkdayjobs.com", parts[at + 2:]
     m = re.match(r"([\w-]+)\.(wd\d+)\.myworkdayjobs\.com$", host)
     if m and parts:
         if re.fullmatch(r"[a-z]{2}(-[A-Za-z]{2})?", parts[0]):
@@ -45,6 +49,12 @@ def parse_link(url):
             return None
         jid = f"{m[1]}/{req_id(parts[-1])}" if "job" in parts[1:] else None
         return "workday", f"{m[1]}/{m[2]}/{parts[0]}", jid
+    if host in OFF_LIMITS:
+        return None
+    for system, module in SYSTEMS.items():
+        link = module.parse(host, parts, q, url)
+        if link:
+            return system, *link
     return None
 
 
@@ -52,14 +62,6 @@ def req_id(slug):
     """'GPU-Compiler-Intern_JR2029779-1' -> 'JR2029779' (the suffix marks reposts)."""
     tail = slug.rsplit("_", 1)[-1] if "_" in slug else slug
     return re.sub(r"-\d{1,2}$", "", tail)
-
-
-def day(v):
-    return v[:10] if isinstance(v, str) and re.match(r"\d{4}-\d\d-\d\d", v) else ""
-
-
-def split_locs(s):
-    return [x.strip() for x in re.split(r"[;|•]", s or "") if x.strip()]
 
 
 # --- Company job systems -----------------------------------------------------
@@ -158,7 +160,7 @@ def workday(board, name, term="intern"):
     and otherwise narrow the search to next summer when the first page has no internships."""
     tenant, wd, site = board.split("/")
     base = f"https://{tenant}.{wd}.myworkdayjobs.com"
-    api = f"{base}/wday/cxs/{tenant}/{site}"
+    api = f"{base}/wday/cxs/{tenant.replace('-', '_')}/{site}"  # host names can't hold a tenant's underscore
     found = {}
 
     def page_of(text, facets, page):
@@ -206,16 +208,22 @@ def workday(board, name, term="intern"):
 def workday_detail(job):
     """Description address for a Workday job saved by an earlier run."""
     tenant = job["b"].split(":", 1)[1].split("/")[0]
-    base, path = job["url"].split("?")[0].split("myworkdayjobs.com", 1)
+    # wd1.myworkdaysite.com/[en-US/]recruiting/<tenant>/<site>/job/... is the same page at a second address
+    url = re.sub(r"//(wd\d+)\.myworkdaysite\.com(/[\w-]+)?/recruiting/[^/]+", rf"//{tenant}.\1.myworkdayjobs.com", job["url"].split("?")[0])
+    base, path = url.split("myworkdayjobs.com", 1)
     path = re.sub(r"^/[a-z]{2}(-[A-Za-z]{2})?/|/apply(/.*)?$", lambda m: "/" if m.start() == 0 else "", path)  # student lists' links vary
-    return f"{base}myworkdayjobs.com/wday/cxs/{tenant}{path}"
+    return f"{base}myworkdayjobs.com/wday/cxs/{tenant.replace('-', '_')}{path}"
 
 
-BOARDS = dict(greenhouse=greenhouse, lever=lever, ashby=ashby, smartrecruiters=smartrecruiters, workday=workday)
+BOARDS = dict(greenhouse=greenhouse, lever=lever, ashby=ashby, smartrecruiters=smartrecruiters, workday=workday,
+              **{system: module.poll for system, module in SYSTEMS.items()})
 
 
 def read_detail(job):
     """Fetch the description for sources whose list view lacks it."""
+    module = SYSTEMS.get((job.get("b") or "").split(":")[0])
+    if module:
+        return module.read(job)
     d = fetch_json(job["detail"])
     if "jobPostingInfo" in d:
         i = d["jobPostingInfo"]

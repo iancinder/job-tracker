@@ -18,6 +18,7 @@ from pathlib import Path
 from . import net, sources as S
 from .classify import RULES, classify, region, rank, strip_html, title_screen
 from .net import Gone, Skipped, workday_pace
+from .systems import complete
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "docs" / "data"
@@ -118,6 +119,21 @@ def read_description(j):
     return text
 
 
+def canonical(old):
+    """Jobs first saved from a student list keep that id for good, since saved statuses hang on it, even
+    after their site gets a collector. During a run they go by the collector's id.
+    Returns the jobs by that id, and {collector's id: saved id}."""
+    jobs, saved = dict(old), {}
+    for i in old:
+        if i.startswith("url:"):
+            link = S.parse_link(old[i]["url"])
+            jid = link and link[2] and f"{link[0]}:{link[2]}"
+            if jid and jid not in jobs:
+                jobs[jid] = {**jobs.pop(i), "id": jid}
+                saved[jid] = i
+    return jobs, saved
+
+
 def find_boards(listings):
     """Company boards from companies.txt plus every one ever seen on Simplify."""
     boards, bad = {}, []
@@ -141,6 +157,13 @@ def find_boards(listings):
     for key, (board, names) in votes.items():
         boards.setdefault(key, (key[0], board, names.most_common(1)[0][0]))
     return boards, bad
+
+
+def spread(fn, jobs):
+    """Run fn on every job, in order. Workday jobs wait their turn on threads of their own, so they hold up no other site."""
+    slow = [(j.get("b") or "").startswith("workday:") for j in jobs]
+    with ThreadPoolExecutor(WORKERS) as pool, ThreadPoolExecutor(16) as paced:
+        return [f.result() for f in [(paced if s else pool).submit(fn, j) for s, j in zip(slow, jobs)]]
 
 
 def collect(boards, known, active):
@@ -169,6 +192,7 @@ def collect(boards, known, active):
             return key, 0, [], f"{type(e).__name__}: {e}"[:120]
     slow = sorted((b for b in boards.items() if b[0][0] == "workday"), key=urgency)
     fast = [b for b in boards.items() if b[0][0] != "workday"]
+    random.shuffle(fast)  # so a site that stops answering partway does not always miss the same companies
     groups = defaultdict(list)  # threads per job system, so one that hangs can't hold up the others
     for b in fast + slow:
         groups[b[0][0]].append(b)
@@ -191,6 +215,7 @@ def main():
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
     DATA.mkdir(parents=True, exist_ok=True)
     old = {j["id"]: j for name in ("jobs.json", "filtered.json") for j in load(name, [])}
+    old, saved_ids = canonical(old)
     health = load("health.json", {"boards": {}})
     first_run, warnings = not old, []
 
@@ -220,13 +245,13 @@ def main():
     net.stage_end = time.monotonic() + max(600, args.workday_seconds)
     print(f"polling {len(boards)} boards")
 
-    found, okay, debut = {}, set(), set()
+    found, okay, debut, dead = {}, set(), set(), set()
     status = {k: v for k, v in health["boards"].items() if (k.split(":")[0], k.split(":", 1)[1].lower()) not in boards}
     for (system, board), count, jobs, err in collect(boards, health["boards"], active):
         real, name = boards[(system, board)][1:]
         k = f"{system}:{real}"
         prev = health["boards"].get(k, {})
-        if not err and count == 0 and prev.get("n", 0) >= 10:
+        if not err and count == 0 and prev.get("n", 0) >= 10 and prev.get("fails", 0) < 3:
             err = "returned nothing"
         if err == "skipped":
             if prev:
@@ -234,6 +259,8 @@ def main():
             continue
         if err:
             status[k] = dict(name=name, n=prev.get("n", 0), fails=prev.get("fails", 0) + 1, err=err, at=prev.get("at", 0))
+            if err.startswith("gone") and status[k]["fails"] >= 3:
+                dead.add((system, board))  # the company took its whole board down
         else:
             okay.add((system, board))
             status[k] = dict(name=name, n=count, fails=0, at=int(time.time()), hits=len(jobs), polls=prev.get("polls", 0) + 1)
@@ -241,6 +268,7 @@ def main():
                 debut.add(k)
         for j in jobs:
             j["b"] = k
+            j["title"] = " ".join(j["title"].split())  # some sites use spaces that the rules don't match
             found.setdefault(j["id"], j)
     broken = [h["name"] or k for k, h in status.items() if h["fails"] >= 3 and h["n"] > 0]
     if broken:
@@ -255,7 +283,7 @@ def main():
     # Student lists fill in companies we cannot poll directly.
     have = defaultdict(list)
     for j in found.values():
-        have[norm(j["title"])].append(norm(j["company"]))
+        have[norm(j["title"])].append((norm(j["company"]), j))
     extra = S.simplify_jobs(listings)
     try:
         cornell = S.cornell_jobs()
@@ -266,30 +294,41 @@ def main():
         cornell = []
         warnings.append(f"Cornell list failed ({e})")
     src_ok = {"Simplify": lists_ok, "Cornell ECE": bool(cornell)}
+    renamed = set(saved_ids.values())
     for j in extra:
         link = S.parse_link(j["url"])
         jid = f"{link[0]}:{link[2]}" if link and link[2] else "url:" + re.sub(r"^https?://(www\.)?", "", j["url"]).rstrip("/")
-        if jid in found or (link and link[1] and (link[0], link[1].lower()) in okay and link[0] != "workday"):
+        if jid in found or jid in renamed or (link and link[1] and (link[0], link[1].lower()) in okay and link[0] != "workday" and complete(link[0])):
             continue  # already have it, or the company's own board no longer lists it
         saved = old.get(jid, {})
         system, _, board = (saved.get("b") or "").partition(":")
         if system and system != "workday" and (system, board.lower()) in okay:
             continue
         firm, role = norm(j["company"]), norm(j["title"])
-        if any(same_firm(firm, x) for x in have[role]):
+        twins = [x for f, x in have[role] if same_firm(firm, f)]
+        if twins:
+            # The company's own copy takes over the list's row, with its id, so a saved status stays on an open job.
+            twins = [x for x in twins if x["id"] not in old]
+            twins = [x for x in twins if place_words(x) & place_words(j)] or twins
+            if len(twins) == 1 and twins[0].get("b") and jid in old and not saved.get("b") and not saved.get("closed"):
+                i = twins[0]["id"]
+                old[i], saved_ids[i] = {**old.pop(jid), "id": i}, saved_ids.get(jid, jid)
+                renamed.add(jid)
             continue
-        have[role].append(firm)
         j = found[jid] = {**j, "id": jid}
+        have[role].append((firm, j))
         # Keep the company board, so the job is still read and checked like the board's own. Keep the
         # board's title too: a different one would look like a changed posting on every other run.
         if system:
             j.update({k: saved[k] for k in ("b", "title", "company")})
-        elif link and link[0] == "workday" and link[2] and (link[0], link[1].lower()) in boards:
-            j["b"] = "workday:" + boards[(link[0], link[1].lower())][1]
+        elif link and link[1] and link[2] and (link[0], link[1].lower()) in boards and (link[0] == "workday" or not complete(link[0])):
+            j["b"] = f"{link[0]}:{boards[(link[0], link[1].lower())][1]}"
         if j.get("b"):
             j.pop("list_terms", None)  # the company's own words are better than the list's guess
             if j["b"].startswith("workday:"):
                 j["detail"] = S.workday_detail(j)
+            elif not complete(j["b"].split(":")[0]):
+                j["detail"] = True
 
     # Read descriptions once per posting, only for those that pass the title check.
     def enrich(j):
@@ -320,9 +359,8 @@ def main():
         if not known and not j.get("closed"):
             j["nodesc"] = 1
         return j, None if same else text  # keep what an earlier run read, and try again next time
-    with ThreadPoolExecutor(WORKERS) as pool:
-        # Time can run out, so jobs never read before go first.
-        ready = list(pool.map(enrich, sorted(found.values(), key=lambda j: j["id"] in old and not old[j["id"]].get("nodesc"))))
+    # Time can run out, so jobs never read before go first.
+    ready = spread(enrich, sorted(found.values(), key=lambda j: j["id"] in old and not old[j["id"]].get("nodesc")))
 
     out, unasked = {}, []
     fortnight = (today - timedelta(days=14)).isoformat()
@@ -358,15 +396,20 @@ def main():
     def gone(j):
         system, _, board = (j.get("b") or "").partition(":")
         if j.get("b"):
+            if (system, board.lower()) in dead and system != "workday":
+                return True
             if system != "workday" and (system, board.lower()) not in okay:
                 return False
-            if system == "workday":  # search results can be cut short, so ask directly
+            if system == "workday" or not complete(system):  # search results can be cut short, so ask directly
                 try:
-                    j["detail"] = S.workday_detail(j)
+                    if system == "workday":
+                        j["detail"] = S.workday_detail(j)
                     if j.get("nodesc") or stale(j):  # not read yet, or not by the current rules
                         j["text"] = read_description(j)
-                    else:
+                    elif system == "workday":
                         S.fetch_json(j["detail"])
+                    else:
+                        S.read_detail(j)
                     return False
                 except Gone:
                     return True
@@ -378,8 +421,7 @@ def main():
     # all get their turn. A student list can keep showing a Workday job after it closed, so ask about those too.
     missing = sorted([j for i, j in old.items() if i not in out] + unasked,
                      key=lambda j: (not j.get("nodesc"), not stale(j), bool(j.get("why")), random.random()))
-    with ThreadPoolExecutor(WORKERS) as pool:
-        verdicts = list(pool.map(lambda j: bool(j.get("closed")) or gone(j), missing))
+    verdicts = spread(lambda j: bool(j.get("closed")) or gone(j), missing)
     cutoff = (today - timedelta(days=KEEP_CLOSED_DAYS)).isoformat()
     for j, is_gone in zip(missing, verdicts):
         j.pop("detail", None)
@@ -398,6 +440,8 @@ def main():
             rescreen(j, dict(j), today)
         out[j["id"]] = j
 
+    for j in out.values():
+        j["id"] = saved_ids.get(j["id"], j["id"])
     rows = sorted(out.values(), key=lambda j: j["id"])
     drop = [j for j in rows if j.get("why")]
     keep = sorted(drop_repeats([j for j in rows if not j.get("why")]), key=lambda j: j["id"])

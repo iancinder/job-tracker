@@ -100,8 +100,8 @@ class Gone(Exception):
     posting that was taken down)."""
 
 
-def fetch(url, body=None, timeout=40, tries=3):
-    headers = dict(HEADERS)
+def fetch(url, body=None, timeout=40, tries=3, headers=None):
+    headers = {**HEADERS, **(headers or {})}
     data = None
     if body is not None:
         data = json.dumps(body).encode()

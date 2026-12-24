@@ -149,5 +149,73 @@ class Repeats(unittest.TestCase):
         self.assertEqual(self.ids(job(1), listed | {"title": "Power Intern"}), ["1", "2"])
 
 
+class Boards(unittest.TestCase):
+    """Runs a whole update with one Oracle board standing in for every system whose list can be cut short.
+    A second, empty board always answers, because nothing is saved when most boards fail."""
+    URL = "https://acme.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/"
+
+    def listed(self, n, **more):
+        return dict(id=f"oracle:acme/{n}", title="Firmware Intern", company="Acme", loc=["Austin, TX"], url=self.URL + str(n), posted="2026-12-01", detail=True) | more
+
+    def saved(self, i, n, **more):
+        return job(n, id=i, url=self.URL + str(n)) | more
+
+    def update(self, saved, listed, read=None, simplify=(), health=None):
+        def poll(board, name):
+            if isinstance(listed, Exception):
+                raise listed
+            return len(listed), [dict(j) for j in listed]
+        listing = dict(url=self.URL + "0", company_name="Acme", active=False)
+        other = dict(url="https://jobs.lever.co/other/1", company_name="Other", active=False)
+        module = M.S.SYSTEMS["oracle"]
+        with tempfile.TemporaryDirectory() as d, patch.object(M, "DATA", Path(d)), patch.object(M, "COMPANIES", Path(d) / "none"), \
+                patch.object(M.S, "simplify", lambda: [listing, other, *simplify]), patch.object(M.S, "cornell_jobs", lambda: []), \
+                patch.dict(M.S.BOARDS, oracle=poll, lever=lambda *a: (0, [])), patch.object(module, "read", read or (lambda j: ("Work", None, ""))), \
+                patch("sys.argv", ["main"]), redirect_stdout(StringIO()):
+            M.dump("jobs.json", saved)
+            (Path(d) / "health.json").write_text(json.dumps({"boards": health or {}}))
+            self.assertEqual(M.main(), 0)
+            return {j["id"]: j for name in ("jobs.json", "filtered.json") for j in M.load(name, [])}
+
+    def board(self):
+        return "oracle:" + M.S.parse_link(self.URL + "1")[1]
+
+    def test_link_ids_match(self):
+        self.assertEqual("oracle:" + M.S.parse_link(self.URL + "1")[2], self.listed(1)["id"])
+
+    def test_a_job_keeps_the_id_it_was_saved_under(self):
+        i = "url:" + (self.URL + "1").removeprefix("https://")
+        first = self.update([self.saved(i, 1, b=None, src="Simplify")], [self.listed(1)])
+        self.assertEqual(list(first), [i])
+        self.assertEqual((first[i]["b"], first[i]["seen"]), (self.board(), "2026-12-01T00:00Z"))
+        again = self.update(list(first.values()), [self.listed(1)])
+        self.assertEqual((list(again), again[i].get("closed"), again[i]["seen"]), ([i], None, "2026-12-01T00:00Z"))
+
+    def test_company_copy_takes_over_a_list_row(self):
+        i, link = "url:linkedin.com/jobs/view/5", "https://www.linkedin.com/jobs/view/5"
+        row = dict(url=link, company_name="Acme", title="Firmware Intern", active=True, terms=["Summer 2027"], locations=["Austin, TX"], date_posted=1796000000)
+        out = self.update([self.saved(i, 5, b=None, src="Simplify", url=link)], [self.listed(1)], simplify=[row])
+        self.assertEqual((list(out), out[i].get("closed"), out[i]["url"]), ([i], None, self.URL + "1"))
+        again = self.update(list(out.values()), [self.listed(1)], simplify=[row])
+        self.assertEqual((list(again), again[i].get("closed")), ([i], None))
+
+    def test_missing_job_closes_only_when_its_page_says_so(self):
+        def read(j):
+            if j["id"].endswith("2"):
+                raise Gone("taken down")
+            if j["id"].endswith("3"):
+                raise RuntimeError("HTTP 500")
+            return "", None, ""
+        out = self.update([self.saved(f"oracle:acme/{n}", n, b=self.board(), tx=9) for n in (1, 2, 3)], [self.listed(4)], read)
+        self.assertEqual({i[-1]: "closed" in j for i, j in out.items()}, {"1": False, "2": True, "3": False, "4": False})
+        self.assertEqual(out["oracle:acme/1"]["tx"], 9)
+
+    def test_jobs_close_when_the_whole_board_stays_gone(self):
+        saved = [self.saved("oracle:acme/1", 1, b=self.board())]
+        for fails, closed in ((0, False), (2, True)):
+            out = self.update([dict(saved[0])], Gone("HTTP 404"), health={self.board(): dict(name="Acme", n=5, fails=fails, at=1)})
+            self.assertEqual("closed" in out["oracle:acme/1"], closed)
+
+
 if __name__ == "__main__":
     unittest.main()
