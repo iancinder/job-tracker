@@ -314,8 +314,8 @@ def main():
                 old[i], saved_ids[i] = {**old.pop(jid), "id": i}, saved_ids.get(jid, jid)
                 renamed.add(jid)
             continue
-        have[role].append((firm, j))
         j = found[jid] = {**j, "id": jid}
+        have[role].append((firm, j))
         # Keep the company board, so the job is still read and checked like the board's own. Keep the
         # board's title too: a different one would look like a changed posting on every other run.
         if system:
