@@ -117,7 +117,7 @@
     if (/\brace\b|^race(?=[a-z])|\bracial\b|\bethnic/.test(q)) {
       if (!known(a.race)) return ask("Not in your profile yet");
       if (a.hispanic === true) return ask("Depends on how this form combines race and ethnicity");
-      return { key: "race", text: a.race, prefer: [new RegExp(`^${esc(a.race)}\\b(?! and\\b)`, "i"), new RegExp(`^(i am |i identify as )?${esc(a.race)}\\b`, "i")], check: a.hispanic === null || a.hispanic === undefined };
+      return { key: "race", text: a.race, prefer: [new RegExp(`^(i am |i identify as )?${esc(a.race)}\\b(?! and\\b)`, "i")], check: a.hispanic === null || a.hispanic === undefined };
     }
     if (/veteran|military service|armed forces|served in the/.test(q)) {
       if (typeof a.veteran !== "boolean") return ask("Not in your profile yet");
