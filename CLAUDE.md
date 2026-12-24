@@ -50,7 +50,12 @@ clear mismatches and rank the rest; do not narrow it to one specialty.
   over 60 days old by default (`STALE_DAYS` in `docs/index.html`); the data keeps them.
 - A Workday job that search misses but Simplify lists keeps its board (`b`), so it is still read and checked.
   Simplify's term and degree labels are only used while the description is unread.
-- Statuses live in each browser's local storage and do not sync.
+- Statuses live in each browser's local storage and do not sync. The comment above `isObj` in `docs/index.html` lists
+  every key. Never change what an existing key or backup field means; add optional ones. Older copies of the page
+  rewrite `jt.status` entries, so extras (applied date, notes, follow-up) live in `jt.track`.
+- "Mark these as seen" moves `jt.seen` forward and keeps jobs the filters hid in `jt.left`, so they stay new.
+- The page folds postings alike in title, company, term, tier, role and flags into one row. Each keeps its own status.
+- The page reuses unchanged rows between draws. Anything new a row shows must go into its signature in `group()`.
 
 - Points in `fit.py` were fitted to 1,900 postings read and graded one by one, then checked on 1,200 others: 63% of
   strong fits were graded "apply first" (40% before) and 2% weak (22% before). Recheck on fresh postings after big edits.
