@@ -111,6 +111,21 @@ def read_description(j):
     return text
 
 
+def canonical(old):
+    """Jobs first saved from a student list keep that id for good, since saved statuses hang on it, even
+    after their site gets a collector. During a run they go by the collector's id.
+    Returns the jobs by that id, and {collector's id: saved id}."""
+    jobs, saved = dict(old), {}
+    for i in old:
+        if i.startswith("url:"):
+            link = S.parse_link("https://" + i[4:]) or S.parse_link("https://www." + i[4:])
+            jid = link and link[2] and f"{link[0]}:{link[2]}"
+            if jid and jid not in jobs:
+                jobs[jid] = {**jobs.pop(i), "id": jid}
+                saved[jid] = i
+    return jobs, saved
+
+
 def find_boards(listings):
     """Company boards from companies.txt plus every one ever seen on Simplify."""
     boards, bad = {}, []
@@ -178,6 +193,7 @@ def main():
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
     DATA.mkdir(parents=True, exist_ok=True)
     old = {j["id"]: j for name in ("jobs.json", "filtered.json") for j in load(name, [])}
+    old, saved_ids = canonical(old)
     health = load("health.json", {"boards": {}})
     first_run, warnings = not old, []
 
@@ -352,6 +368,8 @@ def main():
             rescreen(j, dict(j), today)
         out[j["id"]] = j
 
+    for j in out.values():
+        j["id"] = saved_ids.get(j["id"], j["id"])
     rows = sorted(out.values(), key=lambda j: j["id"])
     drop = [j for j in rows if j.get("why")]
     keep = sorted(drop_repeats([j for j in rows if not j.get("why")]), key=lambda j: j["id"])

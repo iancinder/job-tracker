@@ -28,15 +28,17 @@ def parse_link(url):
         return "greenhouse", board and board.lower(), jid
     if "gh_jid" in q:
         return "greenhouse", None, q["gh_jid"][0]
-    if host.endswith("lever.co") and parts:
-        if "eu." in host:
-            return None
+    if host.endswith("lever.co") and "eu." not in host and parts:
         return "lever", parts[0], parts[1] if len(parts) > 1 else None
     if host == "jobs.ashbyhq.com" and parts:
         return "ashby", parts[0], parts[1] if len(parts) > 1 else None
     if host.endswith("smartrecruiters.com") and parts and host.startswith(("jobs.", "careers.")):
         jid = re.match(r"\d+", parts[1]) if len(parts) > 1 else None
         return "smartrecruiters", parts[0], jid and jid[0]
+    if re.fullmatch(r"wd\d+\.myworkdaysite\.com", host) and "recruiting" in parts[:2] and len(parts) > parts.index("recruiting") + 2:
+        # wd1.myworkdaysite.com/recruiting/<tenant>/<site> is the same site as <tenant>.wd1.myworkdayjobs.com/<site>
+        at = parts.index("recruiting")
+        host, parts = f"{parts[at + 1].lower().replace('_', '-')}.{host.split('.')[0]}.myworkdayjobs.com", parts[at + 2:]
     m = re.match(r"([\w-]+)\.(wd\d+)\.myworkdayjobs\.com$", host)
     if m and parts:
         if re.fullmatch(r"[a-z]{2}(-[A-Za-z]{2})?", parts[0]):
@@ -154,7 +156,7 @@ def workday(board, name, term="intern"):
     and otherwise narrow the search to next summer when the first page has no internships."""
     tenant, wd, site = board.split("/")
     base = f"https://{tenant}.{wd}.myworkdayjobs.com"
-    api = f"{base}/wday/cxs/{tenant}/{site}"
+    api = f"{base}/wday/cxs/{tenant.replace('-', '_')}/{site}"  # host names can't hold a tenant's underscore
     found = {}
 
     def page_of(text, facets, page):
@@ -203,7 +205,7 @@ def workday_detail(job):
     """Description address for a Workday job saved by an earlier run."""
     tenant = job["b"].split(":", 1)[1].split("/")[0]
     base, path = job["url"].split("myworkdayjobs.com", 1)
-    return f"{base}myworkdayjobs.com/wday/cxs/{tenant}{path}"
+    return f"{base}myworkdayjobs.com/wday/cxs/{tenant.replace('-', '_')}{path}"
 
 
 BOARDS = dict(greenhouse=greenhouse, lever=lever, ashby=ashby, smartrecruiters=smartrecruiters, workday=workday,
