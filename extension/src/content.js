@@ -19,7 +19,8 @@
 
   function report() {
     const status = { type: "status", frame, site: site?.name || "", host: location.hostname, phase, message, items: [...items.values()].map(({ id, label, state, was, now, why }) => ({ id, label, state, was, now, why })) };
-    if (isTop) JAF.panel.show(status, async (c) => command(c)); else ask(status);
+    if (isTop) JAF.panel.show(status, async (c) => command(c));
+    else { window.top.postMessage({ autofillFrame: frame }, "*"); ask(status); } // the hello tells the panel which frame this is
   }
 
   async function command(c) {
@@ -44,7 +45,6 @@
       el.scrollIntoView({ block: "center", behavior: "instant" });
       window.focus();
       f.el.focus?.({ preventScroll: true });
-      if (!isTop) window.top.postMessage({ autofillFrame: frame }, "*");
       const { left, top, right, bottom } = el.getBoundingClientRect();
       return { left, top, right, bottom }; // so the panel can get out of the way
     }
@@ -82,7 +82,7 @@
     // A later pass that finds our own value in place must not hide that it was corrected earlier.
     if (old?.was && stateName === "filled" && old.state === "ask") { stateName = "fixed"; extra = { ...extra, was: old.was }; } // took a second try
     if (old && stateName === "filled" && old.state !== "ask" && old.state !== "optional") { mark(field, old.state); return; }
-    items.set(key, { id: old?.id || `f${++ids}`, field, label: clean(field.label).replace(/^[*✱]\s*|\s*[*✱]+\s*(required)?\s*$/gi, ""), kind: field.kind, state: stateName, ...extra });
+    items.set(key, { id: old?.id || `f${++ids}`, field, label: clean(field.label).replace(/^[*✱]\s*|\s*[*✱]+\s*(required)?\s*$/gi, ""), kind: field.kind, state: stateName, had: stateName === "ask" ? field.get?.() : "", ...extra });
     mark(field, stateName);
   }
   const note = {
@@ -129,10 +129,17 @@
     }
   }
 
-  const resumeWords = () => new Set(letters(`${profile.resumeText || ""} ${JSON.stringify([profile.person, profile.experience, profile.education])}`).split(" "));
-  function fromResume(text) {
-    const have = resumeWords(), w = letters(text).split(" ").filter((x) => x.length > 2);
-    return w.length > 0 && w.filter((x) => have.has(x)).length / w.length >= 0.7;
+  // Whether text on the page came from the resume, even when the site ran words together, split them or broke characters.
+  function fromResume(text, whole = false) {
+    const mine = letters(`${profile.resumeText || ""} ${JSON.stringify([profile.person, profile.experience, profile.education, profile.skills])}`.normalize("NFKC"));
+    const have = new Set(mine.split(" ")), run = mine.replace(/ /g, "");
+    let known = 0, sum = 0;
+    for (const w of letters(text.normalize("NFKC")).split(" ")) {
+      if (w.length < 3) continue;
+      sum += w.length;
+      if (have.has(w) || !whole && w.length > 3 && run.includes(w)) known += w.length;
+    }
+    return sum > 0 && known / sum >= 0.7;
   }
 
   function resumeInput() {
@@ -208,7 +215,7 @@
     state.busy++;
     try {
       const removed = [], mine = (t) => want.some((s) => [letters(s), letters(`${s} programming language`)].includes(letters(t)));
-      for (const p of f.pills()) { const t = JAF.fields.pillText(p); if (!mine(t) && !fromResume(t)) { await f.remove(p); removed.push(t); } }
+      for (const p of f.pills()) { const t = JAF.fields.pillText(p); if (!mine(t) && !fromResume(t, true)) { await f.remove(p); removed.push(t); } }
       const have = () => f.pills().map((p) => letters(JAF.fields.pillText(p)));
       let added = 0;
       for (const s of want.slice(0, 20)) if (!have().some((h) => h === letters(s) || h === letters(`${s} programming language`)) && await f.add(s)) added++;
@@ -307,7 +314,7 @@
   function recheck() {
     let changed = false;
     for (const [k, i] of items) {
-      if ((i.state === "ask" || i.state === "optional") && i.field?.get && i.field.el?.isConnected && i.field.get()) { items.delete(k); mark(i.field, ""); changed = true; }
+      if ((i.state === "ask" || i.state === "optional") && i.field?.get && i.field.el?.isConnected && i.field.get() && i.field.get() !== i.had) { items.delete(k); mark(i.field, ""); changed = true; }
     }
     if (changed && phase === "done") { message = summary(); report(); }
   }
