@@ -42,11 +42,14 @@
     el.style.setProperty("outline", `2px solid ${COLORS[kind]}`, "important");
     el.style.setProperty("outline-offset", "1px", "important");
   }
+  const keyFor = (el) => el?.id ? `#${el.id}` : el; // survives a site rebuilding the same box
   function put(field, stateName, extra = {}) {
-    const key = field.el || `x${++ids}`;
+    const key = keyFor(field.el) || `x${++ids}`;
     const old = items.get(key);
+    if (old) old.field = field;
     // A later pass that finds our own value in place must not hide that it was corrected earlier.
-    if (old && stateName === "filled" && old.state !== "ask" && old.state !== "optional") return;
+    if (old?.was && stateName === "filled" && old.state === "ask") { stateName = "fixed"; extra = { ...extra, was: old.was }; } // took a second try
+    if (old && stateName === "filled" && old.state !== "ask" && old.state !== "optional") { mark(field, old.state); return; }
     items.set(key, { id: old?.id || `f${++ids}`, field, label: clean(field.label).replace(/\s*[*✱]+\s*$/, ""), kind: field.kind, state: stateName, ...extra });
     mark(field, stateName);
   }
@@ -85,7 +88,7 @@
       put(f, was ? "fixed" : a.check || loose ? "check" : "filled", { was, now: r.shown });
       seen.set(f.el, { want: f.get(), tries: (seen.get(f.el)?.tries || 0) + 1, a });
     } else {
-      put(f, f.required || was ? "ask" : "optional", { why: r.why, options: r.options });
+      put(f, f.required || was ? "ask" : "optional", { was, why: r.why, options: r.options });
       seen.set(f.el, { want: null, tries: 9 });
     }
   }
@@ -155,11 +158,11 @@
     if (f.kind !== "prompt") return use(f, { key: "skills", text: want.join(", ") });
     state.busy++;
     try {
-      const removed = [];
-      for (const p of f.pills()) { const t = clean(p.textContent); if (!fromResume(t)) { await f.remove(p); removed.push(t); } }
-      const have = () => f.pills().map((p) => letters(p.textContent));
+      const removed = [], mine = (t) => want.some((s) => [letters(s), letters(`${s} programming language`)].includes(letters(t)));
+      for (const p of f.pills()) { const t = JAF.fields.pillText(p); if (!mine(t) && !fromResume(t)) { await f.remove(p); removed.push(t); } }
+      const have = () => f.pills().map((p) => letters(JAF.fields.pillText(p)));
       let added = 0;
-      for (const s of want.slice(0, 20)) if (!have().includes(letters(s)) && await f.add(s)) added++;
+      for (const s of want.slice(0, 20)) if (!have().some((h) => h === letters(s) || h === letters(`${s} programming language`)) && await f.add(s)) added++;
       if (removed.length) put(f, "fixed", { was: removed.join(", "), now: f.get() }); else if (added || f.get()) put(f, "filled", { now: f.get() }); else put(f, f.required ? "ask" : "optional", { why: "None of your skills are in this site's list" });
     } finally { state.busy--; }
     seen.set(f.el, { want: f.get(), tries: 9 });
@@ -168,11 +171,12 @@
   function answer(f) { return A.answerFor(f.label, profile, { kind: f.kind, inputType: f.inputType, required: f.required }); }
 
   async function pass() {
+    newStep(); // the next step can arrive while the last one is still finishing
     const from = JAF.fields.scope(site.known);
     const handled = await JAF.rows.fillRows({ from, profile, use, note, fromResume, done: rowsDone });
     let count = 0;
     for (const f of JAF.fields.collect(from)) {
-      if (!f.el.isConnected || handled.has(f.el)) { if (!seen.has(f.el)) seen.set(f.el, { want: null, tries: 9 }); continue; }
+      if (!f.el.isConnected || handled.has(f.el) || JAF.rows.inBlock(f)) { if (!seen.has(f.el)) seen.set(f.el, { want: null, tries: 9 }); continue; }
       const past = seen.get(f.el);
       if (past) { // the site's resume reader can finish late and overwrite an answer
         if (past.a && past.want && f.get() !== past.want && past.tries < 3 && !userTouched(f.el)) { await use(f, past.a); count++; }
@@ -192,19 +196,27 @@
       report();
     }
     for (const el of all("input[type=file]")) {
-      if (seen.has(el) || items.has(el) || hasFile(el)) continue;
+      if (seen.has(el) || items.has(keyFor(el)) || hasFile(el)) continue;
       const label = D.labelOf(el);
       if (D.requiredOf(el, label) && !JAF.sites.isResumeInput(el)) { put({ el, box: el.parentElement, label, kind: "file", required: true }, "ask", { why: "This form also wants another file" }); seen.set(el, {}); }
     }
     return count;
   }
 
-  const stepName = () => location.pathname + clean(document.querySelector("[data-automation-id=progressBarActiveStep]")?.textContent);
+  // Workday draws each step into the same page, sometimes well after the address changes.
+  const stepName = () => location.pathname + clean(document.querySelector("[data-automation-id=progressBarActiveStep]")?.textContent) +
+    ["autofillWithResume", "signInContent", "file-upload-input-ref"].filter((id) => document.querySelector(`[data-automation-id=${id}]`)).join();
+
+  function newStep() {
+    if (stepName() === step) return;
+    step = stepName(); items.clear(); rowsDone = new Set(); attached = attached && site.name !== "Workday";
+  }
 
   function summary() {
     const n = [...items.values()].filter((i) => i.state === "ask").length;
     if (!items.size) return site.name === "Workday" ? "Nothing to fill in on this step." : "Nothing to fill in here.";
-    return n ? `Done, except for ${n} ${n === 1 ? "item" : "items"} below. Check it over, then submit it yourself.` : "Done. Check it over, then submit it yourself.";
+    const then = document.querySelector("[data-automation-id=pageFooterNextButton]") ? "press Save and Continue. I fill in the next page too." : "submit it yourself.";
+    return n ? `Done, except for ${n} ${n === 1 ? "item" : "items"} below. Check it over, then ${then}` : `Done. Check it over, then ${then}`;
   }
 
   async function run() {
@@ -213,7 +225,7 @@
     try {
       profile ||= await ask({ type: "profile" });
       if (!profile) { phase = "setup"; report(); return; }
-      if (stepName() !== step) { step = stepName(); items.clear(); rowsDone = new Set(); attached = attached && site.name !== "Workday"; }
+      newStep();
       phase = "working"; message = "Filling in the application…"; report();
       if (site.name === "Workday") {
         const link = document.querySelector("a[data-automation-id=autofillWithResume]");
@@ -261,7 +273,7 @@
 
   // For fixing problems: the questions and what happened to each, without any of the person's answers.
   function diagnostics() {
-    const fields = JAF.fields.collect(JAF.fields.scope(site.known)).map((f) => { const i = items.get(f.el); return { label: f.label.slice(0, 160), kind: f.kind, required: f.required, id: (f.el.closest("[data-automation-id^=formField]")?.dataset.automationId || f.el.id || f.el.name || "").slice(0, 60), state: i?.state || "none", why: i?.why, options: i?.state === "ask" ? i.options?.slice(0, 15) : undefined }; });
+    const fields = JAF.fields.collect(JAF.fields.scope(site.known)).map((f) => { const i = items.get(keyFor(f.el)); return { label: f.label.slice(0, 160), kind: f.kind, required: f.required, id: (f.el.closest("[data-automation-id^=formField]")?.dataset.automationId || f.el.id || f.el.name || "").slice(0, 60), state: i?.state || "none", why: i?.why, options: i?.state === "ask" ? i.options?.slice(0, 15) : undefined }; });
     return JSON.stringify({ version: chrome.runtime.getManifest().version, site: site.name, host: location.hostname, step: clean(document.querySelector("[data-automation-id=progressBarActiveStep]")?.textContent), fields }, null, 1);
   }
 

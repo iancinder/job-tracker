@@ -123,13 +123,16 @@
     };
   }
 
+  // A pill's own words, without its remove icon.
+  const pillText = (p) => { const copy = p.cloneNode(true); copy.querySelectorAll("[data-automation-id=DELETE_charm]").forEach((x) => x.remove()); return clean(copy.textContent); };
+
   // Workday's search box with pills: school, field of study, skills, how did you hear.
   function promptField(box) {
     const el = box.querySelector("input:not([type=hidden])") || box;
     const wrap = box.closest("[data-automation-id^=formField]") || box;
     const label = labelOf(el) || words(wrap.querySelector("label"));
     const pills = () => D.all("[data-automation-id=selectedItem]", wrap);
-    const get = () => pills().map((p) => clean(p.textContent)).join(", ");
+    const get = () => pills().map(pillText).join(", ");
     async function choose(a, term) {
       const count = pills().length;
       el.focus({ preventScroll: true });
@@ -139,7 +142,7 @@
       const tried = new Set();
       const ready = () => { if (pills().length > count) return []; const o = openOptions(el).filter((x) => !/^(no items|search results|loading)/i.test(optionText(x))); return o.length ? o : null; };
       const options = await until(ready, 3500);
-      if (pills().length > count) return { ok: true, shown: clean(pills().at(-1).textContent) };
+      if (pills().length > count) return { ok: true, shown: pillText(pills().at(-1)) };
       await sleep(200);
       for (let level = 0; level < 3; level++) {
         const now = openOptions(el), texts = now.map(optionText), i = now.length ? pick(a, texts) : -1;
@@ -162,7 +165,7 @@
         }
         return fail("None of the choices clearly matches");
       },
-      add: async (text) => { const r = await choose({ key: "skill", text }, text); await shut(); return r.ok; },
+      add: async (text) => { const r = await choose({ key: "skill", text, aliases: [`${text} (Programming Language)`] }, text); await shut(); return r.ok; },
       remove: async (p) => { (p.querySelector("[data-automation-id=DELETE_charm]") || p).click(); await sleep(80); },
     };
   }
@@ -278,7 +281,7 @@
         continue;
       }
       if (/^(radio|checkbox)$/.test(el.type)) {
-        if (!reachable(el)) continue;
+        if (!reachable(el) || el.closest("[role=option], [role=listbox]")) continue;
         const wrap = el.closest("fieldset, [role=radiogroup], [role=group], [class*=fieldEntry], [data-automation-id^=formField], .application-question") ;
         const id = el.type === "radio" && el.name ? `r:${el.name}` : wrap && el.type === "checkbox" ? wrap : el.name ? `c:${el.name}` : el;
         if (!groups.has(id)) { groups.set(id, []); out.push({ slot: id }); }
@@ -306,5 +309,5 @@
     return list.sort((a, b) => a === b ? 0 : place(a).compareDocumentPosition(place(b)) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
   }
 
-  JAF.fields = { collect, scope, asText };
+  JAF.fields = { collect, scope, asText, pillText };
 })();

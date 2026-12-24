@@ -90,16 +90,16 @@
 
   // Set while the extension is typing, so its own events are not mistaken for the person's.
   const state = { busy: 0 };
-  const touched = new WeakSet();
+  const touched = new WeakSet(), touchedIds = new Set(); // ids too, because some sites rebuild a box after an edit
   for (const type of ["input", "change"]) {
     document.addEventListener(type, (e) => {
-      if (e.isTrusted && !state.busy) { const t = e.composedPath()[0]; touched.add(t); const b = t.closest?.(BLOCK); if (b) touched.add(b); }
+      if (e.isTrusted && !state.busy) { const t = e.composedPath()[0]; touched.add(t); if (t.id) touchedIds.add(t.id); const b = t.closest?.(BLOCK); if (b) touched.add(b); }
     }, true);
   }
   let lastKey = 0;
   document.addEventListener("keydown", (e) => { if (e.isTrusted && !state.busy) lastKey = Date.now(); }, true);
   const quiet = () => until(() => Date.now() - lastKey > 1200, 20000, 200); // do not move the cursor while the person types
-  const userTouched = (el) => touched.has(el);
+  const userTouched = (el) => touched.has(el) || Boolean(el.id) && touchedIds.has(el.id);
   // Belt and braces: a native submit cannot go through while the extension is acting.
   window.addEventListener("submit", (e) => { if (state.busy) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
@@ -122,9 +122,8 @@
   function key(el, name, type = "keydown") {
     const codes = { Enter: 13, Escape: 27, ArrowDown: 40, Tab: 9 };
     const code = codes[name] ?? name.charCodeAt(0);
-    const e = new KeyboardEvent(type, { key: name, code: codes[name] ? name : `Digit${name}`, bubbles: true, cancelable: true, composed: true });
-    // Workday reads keyCode, which the constructor always leaves at 0.
-    for (const k of ["keyCode", "which"]) Object.defineProperty(e, k, { get: () => code });
+    // Workday reads keyCode. It must go in here: a property defined on the event would be visible only to the extension.
+    const e = new KeyboardEvent(type, { key: name, code: codes[name] ? name : `Digit${name}`, keyCode: code, which: code, bubbles: true, cancelable: true, composed: true });
     el.dispatchEvent(e);
   }
 

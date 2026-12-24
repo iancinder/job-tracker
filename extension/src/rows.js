@@ -174,13 +174,14 @@
       for (const e of missing) {
         const b = adder();
         if (!b) break;
-        const old = new Set(read(type).map(anchor));
+        const same = (el) => el.id || el; // adding a block can rebuild the others
+        const old = new Set(read(type).map((r) => same(anchor(r))));
         press(b);
-        const fresh = await until(() => read(type).find((r) => !old.has(anchor(r))), 2500);
+        const fresh = await until(() => read(type).find((r) => !old.has(same(anchor(r)))), 2500);
         if (!fresh) { note.info(`I could not add ${e.title || e.school}. Please add it by hand.`); break; }
         await sleep(60);
         await write(anchor(fresh), e);
-        const row = read(type).find((r) => anchor(r) === anchor(fresh));
+        const row = read(type).find((r) => same(anchor(r)) === same(anchor(fresh)));
         const save = row && findIn(container(row, read(type)), /^(save|update|done|add)$/i);
         if (save && save !== adder()) { press(save); await sleep(300); }
       }
@@ -189,5 +190,6 @@
     return handled;
   }
 
-  JAF.rows = { gather, fillRows };
+  // Fields a site numbers as part of a block belong here even if the page redraws them mid-way.
+  JAF.rows = { gather, fillRows, inBlock: (f) => Boolean(keyOf(f).group) };
 })();
