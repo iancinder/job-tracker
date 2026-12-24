@@ -8,6 +8,7 @@ Google
 =Apple
 =Meta
 Amazon
+Amazon.com
 Annapurna Labs
 Microsoft
 NVIDIA
@@ -55,6 +56,7 @@ Robinhood
 Cloudflare
 Dell
 =HP
+=HP IQ
 HP Inc
 Hewlett Packard Enterprise
 Lenovo
@@ -223,6 +225,7 @@ Baker Hughes
 Philips
 Procter & Gamble
 =Dow
+Dow Chemical
 DuPont
 Corning
 
@@ -253,6 +256,7 @@ Point72
 Tower Research
 Goldman Sachs
 JPMorgan
+JP Morgan
 Morgan Stanley
 Bank of America
 Capital One
