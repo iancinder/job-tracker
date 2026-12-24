@@ -118,8 +118,15 @@ eq("SMS", ["Yes - I consent to receiving SMS text messages", "No - I do not cons
 eq("Check Yes or No to indicate your agreement to receive text message updates from Example regarding your job application. Frequency may vary. Message and data rates may apply. Reply STOP to opt out of future messaging.", ["Yes - I consent to receiving text messages", "No - I do not consent to receiving text messages"], "Yes - I consent to receiving text messages", all, "radio");
 eq("WhatsApp", ["Yes - I consent", "No - I do not consent"], "ASK", all, "radio");
 typed("Date", "ASK", {}, all); typed("Date", "ASK", { disabilityForm: true });
-is(/^\d\d\/\d\d\/\d{4}$/.test(type("Date", { disabilityForm: true }, all)), true, "today on the disability form");
+is(answerFor("Date", all, { disabilityForm: true }).key, "today", "the date on the disability form");
 for (const [d, iso] of [["5/17/2027", "2027-05-17"], ["May 17, 2027", "2027-05-17"], ["2027-05-17", "2027-05-17"], ["May 2027", undefined], ["Immediately", undefined]]) is(answerFor("Available start date", set({ startDate: d }), { kind: "text" }).iso, iso, d);
+
+// Veteran status and the date beside a signature
+const SIGNED_VET = ["I identify as a veteran, just not a protected veteran", "I identify as one or more of the classifications of protected veterans", "I am not a veteran", "I do not wish to self-identify"];
+eq("Veteran Status", SIGNED_VET, "I am not a veteran", { ...profile, answers: { ...profile.answers, veteran: false } });
+eq("Veteran Status", SIGNED_VET, "I identify as one or more of the classifications of protected veterans", { ...profile, answers: { ...profile.answers, veteran: true } });
+is(answerFor("Date signed*", profile, {}).key, "today", "date signed");
+eq("Are you able to work on site at this location?", YN, "No", { ...profile, answers: { ...profile.answers, onsite: false } });
 
 // The common answers set, every yes and then every no. "a / b" below is what the yes and the no profile give.
 const common = (b) => ({ ...profile, person: { ...profile.person }, answers: { ...profile.answers, hispanic: b, veteran: b, disability: b, over18: b, previousEmployee: b, relocate: b, onsite: b, sms: b, heardAbout: "LinkedIn", clearance: "None", startDate: "05/18/2027", salary: "$30 per hour", pronouns: "He/Him" }, education: [{ ...profile.education[0], gpa: "3.71" }] });

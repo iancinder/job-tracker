@@ -48,7 +48,7 @@
     if (/\bexperience\b/.test(s)) return "Asks about experience, so please answer it";
     if (/\b(have|has|were|was|did)\b.{0,30}\bever\b/.test(s) && !/^(previousEmployee|veteran)$/.test(a.key)) return "Asks about the past, so please answer it";
     if (/\band (are|do|have|will|would|can) you\b|\band (also )?(able|willing|comfortable|open|available) to\b/.test(s) || (a.key !== "sponsorship" && /\bor do you have\b/.test(s)) || (/^(authorized|over18)$/.test(a.key) && EXTRA.test(s))) return "Two questions in one, so please answer it";
-    if (/^(over18|previousEmployee|relocate|onsite|sms)$/.test(a.key) && (/^(when|where|which|what|how|why|who)\b|\bnumber of\b/.test(s) || /\b(list|specify|describe|provide|enter|indicate|state) (?!(if|whether|below)\b)/.test(s) && !/\?/.test(s))) return "Needs more than a yes or no";
+    if (/^(over18|previousEmployee|relocate|onsite|sms)$/.test(a.key) && (/^(when|where|which|what|how|why|who)\b|\bnumber of\b/.test(s) || /\b(list|specify|describe|provide|enter|indicate|state) (?!(if|whether|below)\b)/.test(s) && !/\?/.test(s) && !(a.key === "sms" && choice(field)))) return "Needs more than a yes or no";
     if (a.yes && field.kind && !choice(field) && field.kind !== "check" && /\bif (so|yes)\b|please (list|explain|provide|describe)/.test(q) && a.key !== "sms") return "Asks for details, so please answer it";
     return "";
   }
@@ -138,6 +138,9 @@
     if (!/^if (you('re| are)? )?((selected|hired)( for\b|,)|(hired|offered)\b)/.test(q) && /^(if|when|should)\b.{0,160}\bnon-?u\.?s|^(if|when|should)\b.{0,60}\b(other|yes|no|neither|nor|referred|selected|answered|so|not|applicable|above|employee referral|under 18|non-?u\.?s|sponsorship|currently hold)\b/.test(q) && !/consent|text message|sms/.test(q)) return { skip: true };
     if (/^other\b/.test(q) || /^(please )?(specify|explain|elaborate)\b/.test(q) && !/\b(your|the)\b/.test(q) || /additional details|if different/.test(q)) return { skip: true };
 
+    // The date beside a signature. The page decides when it may be filled in.
+    if (/^(date signed|date of signature|signature date|today'?s date)( \(.*\))?$/.test(q)) return { key: "today", check: true };
+
     // Private identifiers and promises are the person's to give.
     if (/social security|\bssn\b|date of birth|birth ?date|passport|driver'?s? licen|password|bank account|mother'?s maiden/.test(q)) return ask("Private detail, so I leave it to you");
     const texts = /\bsms\b|text messag|mobile messag/.test(q);
@@ -175,10 +178,7 @@
         ? [/^(yes\W+)?(i am|i identify as)\b(?!.*\b(just|not|but|disabled|recently|active|medal)\b).*(protected veteran|classification)/i, /^(i am a |i identify as a )?(protected )?veteran$/i]
         : [/^(no\W+)?(i am |i'm )?not a protected veteran/i, /^(no\W+)?(i am |i'm )?not a veteran/i, /^no\b/i] };
     }
-    if (/^(today'?s )?date( signed)?$/.test(q) && field.disabilityForm) {
-      const now = new Date(), iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-      return typeof a.disability === "boolean" ? { key: "today", text: iso.replace(/(\d+)-(\d+)-(\d+)/, "$2/$3/$1"), iso, check: true } : ask("Not in your profile yet");
-    }
+    if (q === "date" && field.disabilityForm) return typeof a.disability === "boolean" ? { key: "today", check: true } : ask("Not in your profile yet");
     if (/disabilit/.test(q)) {
       if (/accommodat|adjust|perform|assist|require|support|\bfor (people|individuals|persons)|people with|person with|working with|name of|illness|^(how|what|when)\b/.test(s)) return ask("Not the same as having a disability, so please answer it");
       if (typeof a.disability !== "boolean") return ask("Not in your profile yet");
@@ -190,13 +190,13 @@
     if (/\b18\b.{0,20}(years? (of age|old)|age|older)|(least|over) (the age of )?18|legal working age|\b18\+/.test(q)) return /\b(under|younger|less|below|between|not yet|until|turn|experience)\b|18 ?(-|–|to) ?\d/.test(s) ? ask("Asks about age another way, so please answer it") : yn("over18", a.over18);
     if (/clearance/.test(q)) return clearance(q, s, a, isChoice);
     if (/how('d| did) you (first |initially )?(hear|learn|find) ?(out )?(about|of|us|this|the)\b|hear about (us|this)|^(referral )?source$|where did you (first )?(hear|find|learn)/.test(q) && !yesNo(s) && !/^(have|do|did) you/.test(q) && !/learn(ed)? (to|about) (program|embedded|engineer|electr|cod)|\b(bug|experience|process|project|class|course|last|previous|and what)\b/.test(q)) return text("heardAbout", a.heardAbout);
-    if ((/\b(previously|ever|currently|formerly|past|before|former|current|now|prior|never)\b.{0,60}(work|employ|intern|applied|interview|contractor)\w*.{0,30}\b(at|by|for|with|of|here)\b/.test(q) || /\b(work|employ|intern)(ed)\b.{0,30}\b(at|by|for|with|here)\b.*\b(before|previously|prior|past)\b/.test(q)) && !/relocat|on-?site|commut|work (well|from|in)\b/.test(s) && !/^(please |list |current(ly)? (or|\/|employer)|most recent)/.test(q) && !/authori|eligib|years|student|industry/.test(q)) {
+    if ((/\b(previously|ever|currently|formerly|past|before|former|current|now|prior|never)\b.{0,60}(work|employ|intern|applied|interview|contractor)\w*.{0,30}\b(at|by|for|with|of|here)\b/.test(q) || /\b(work|employ|intern)(ed)\b.{0,30}\b(at|by|for|with|here)\b.*\b(before|previously|prior|past)\b/.test(q)) && !/relocat|on[- ]?site|commut|work (well|from|in)\b/.test(s) && !/^(please |list |current(ly)? (or|\/|employer)|most recent)/.test(q) && !/authori|eligib|years|student|industry/.test(q)) {
       if (/^if\b/.test(q) && !/\?/.test(q)) return { skip: true };
       if (/appl(y|ied)\b|interview/.test(q)) return ask("Depends on the company");
       return workedHere(q, s, a);
     }
     if (/relocat|\bmove to\b/.test(q)) return relocate(q, s, a, p);
-    if (/on-?site|in[- ]person|in[- ]office|(in|from|out of) (the|our) ([\w,]+ ){0,4}office|hybrid|\bcommut/.test(q) && /\b(able|willing|comfortable|open|available|can you)\b/.test(q)) return onsite(q, s, a, p);
+    if (!/^i (am|can|will)\b/.test(q) && /on[- ]?site|in[- ]person|in[- ]office|(in|from|out of) (the|our) ([\w,]+ ){0,4}office|hybrid|\bcommut/.test(q) && /\b(able|willing|comfortable|open|available|can you)\b/.test(q)) return onsite(q, s, a, p);
     if (/salary|compensation|pay (rate|range|expect)|hourly rate|hourly pay|desired pay/.test(q)) return salary(q, s, a);
     if (/(available|able|earliest|ideal|preferred|desired|possible|anticipated|potential|practical).{0,30}\b(start|begin)|start date|date available|^available date$|when (can|could|would|will) you.{0,30}(start|begin)|how soon.{0,30}start/.test(q)) return startDate(q, s, a, long);
 
@@ -236,7 +236,7 @@
     if (typeof a.relocate !== "boolean") return ask("Not in your profile yet");
     // "Do you live nearby, or would you relocate?" is still a yes for someone who lives there.
     if (!a.relocate && (atHome(q, p) || /\b(live|living|local|located|based|reside|commut\w*|within|currently|able to work|already|meet)\b/.test(s))) return ask("Depends on where you live, so please answer it");
-    if (a.relocate && a.onsite === false && /on-?site|in[- ]person|in[- ]office|commut/.test(q)) return ask("Two questions in one, so please answer it");
+    if (a.relocate && a.onsite === false && /on[- ]?site|in[- ]person|in[- ]office|commut/.test(q)) return ask("Two questions in one, so please answer it");
     return { key: "relocate", yes: a.relocate, prefer: a.relocate && !atHome(q, p) ? [/^(yes\b\W*)?(i('m| am| would be| will)? )?(be )?((willing|open|able) to )?relocat(e|ing|ion)\b(?!.*\b(assist|support|if|but)\w*)/i] : [] };
   }
 
@@ -246,7 +246,7 @@
     if (/\b(are|do) you\b.{0,20}\b(local|located|live|reside|based)\b|\bliv(e|ing) (in|near|within|around)\b|^are located|\breliabl|currently able to commut/.test(s)) return ask("Depends on where you live, so please answer it");
     if (typeof a.onsite !== "boolean") return ask("Not in your profile yet");
     // Working on site somewhere else means moving there.
-    const place = /\b(in|at|to|from|near|our)\b/.test(q.replace(/\bin[- ]?(the |an? |our )?(person|office)\b|\bin an? (on-?site|hybrid|in-office|in-person)\b/g, " "));
+    const place = /\b(in|at|to|from|near|our)\b/.test(q.replace(/\bin[- ]?(the |an? |our )?(person|office)\b|\bin an? (on[- ]?site|hybrid|in-office|in-person)\b/g, " "));
     if (a.onsite && !here && (a.relocate === false && place || /commut/.test(q) && a.relocate !== true)) return ask("Depends on where you live, so please answer it");
     return yn("onsite", a.onsite, { check: place && !here });
   }
@@ -297,7 +297,7 @@
     const q = own && subject.test(own) ? own : whole;
     const s = asked(whole);
     // "We are ITAR regulated. Will you relocate?" asks about moving.
-    if (s !== whole && !subject.test(s) && /relocat|on-?site|in[- ]person|commut|travel|experience|\b18\b|salary|\b(start|begin)\b|clearance/.test(s)) return null;
+    if (s !== whole && !subject.test(s) && /relocat|on[- ]?site|in[- ]person|commut|travel|experience|\b18\b|salary|\b(start|begin)\b|clearance/.test(s)) return null;
     const visa = /sponsor(?!ing an?\b)|\bvisa\b(?! (credit )?card)|h-?1-?b|\bcpt\b|\bopt\b(?! (in|out)\b)|\bf-?1\b|work permit|immigration/;
     const auth = /(authori[sz]ed|eligible|entitled|permitted|right to|legally (able|allowed)|legal authori\w+|proof of authori\w+|eligibility).{0,60}\bwork\b(?! with (minors|children|vulnerable))|work authori[sz]ation|work authori[sz]ed|employment eligibility|employment authori/;
     const citizen = [CITIZEN, /^citizen \((u\.?s|united states)/i];
