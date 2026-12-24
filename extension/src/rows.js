@@ -91,13 +91,27 @@
   const list = (r) => [...Object.values(r.fields), ...r.extra];
   const textOf = (r) => list(r).map((f) => f.get()).join(" ");
   const isTouched = (r) => list(r).some((f) => userTouched(f.el) || (f.els || []).some(userTouched));
-  const bag = (s) => new Set(letters(s).split(" ").filter((w) => w.length > 2 && !/^(the|and|for|with|university|team|engineering|present)$/.test(w)));
+  // The same block after a site redraws it.
+  const sameEl = (a, b) => a === b || Boolean(a.id) && a.id === b.id;
+  const wipe = async (f) => { D.state.busy++; try { await f.clear(); } finally { D.state.busy--; } };
+  const typed = (r) => list(r).filter((f) => /^(text|textarea|prompt|combo)$/.test(f.kind)).map((f) => f.get()).join(" ");
+  const bag = (s) => new Set(letters(s.normalize("NFKC")).split(" ").filter((w) => w.length > 2 && !/^(the|and|for|with|university|team|engineering|present)$/.test(w)));
+  const squash = (s) => letters(s.normalize("NFKC")).replace(/ /g, "");
 
   const description = (e) => (e.bullets || []).map((b) => `• ${b}`).join("\n");
-  function likeness(row, e) {
-    const mine = bag(textOf(row)), title = bag(`${e.title || e.school} ${e.org || ""}`), body = bag(description(e));
-    const share = (set) => set.size ? [...set].filter((w) => mine.has(w)).length / set.size : 0;
-    return share(title) * 2 + share(body);
+  const nameOf = (e) => `${e.title || e.school} ${e.org || ""}`;
+  // How much of an entry a block holds. Words that several entries share, such as a university, count for less,
+  // and words the reader ran together or split apart still count.
+  function likeness(row, e, entries) {
+    const text = textOf(row), mine = bag(text), run = squash(text);
+    const names = entries.map((x) => bag(nameOf(x)));
+    const share = (set, weight) => { let got = 0, sum = 0; for (const w of set) { const k = weight(w); sum += k; if (mine.has(w) || w.length > 3 && run.includes(w)) got += k; } return sum ? got / sum : 0; };
+    const title = share(bag(nameOf(e)), (w) => 1 / names.filter((n) => n.has(w)).length);
+    // Something the profile would not add by itself must be clearly there to be kept.
+    if (e.add === false && title < 0.6) return 0;
+    const start = row.fields.start?.get(), d = A.monthYear(e.start);
+    const dated = start && d && start.endsWith(d.year) && (!d.month || !start.includes("/") || Number(start.split("/")[0]) === d.month);
+    return title * 2 + share(bag(description(e)), () => 1) + (dated ? 0.4 : 0) + (e.add === false ? 0 : 0.1);
   }
 
   function container(row, others) {
@@ -163,42 +177,49 @@
       if (!entries.length) continue;
 
       // Pair each block with the entry it most resembles, best pairs first.
-      const pairs = rows.flatMap((r) => entries.map((e) => [likeness(r, e), r, e])).filter(([s]) => s >= 0.7).sort((a, b) => b[0] - a[0]);
+      const pairs = rows.flatMap((r) => entries.map((e) => [likeness(r, e, entries), r, e])).filter(([s]) => s >= 0.7).sort((a, b) => b[0] - a[0]);
       const plan = new Map(), taken = new Set();
       done.at ||= new Map(); // which entry went into which block, for later passes
-      for (const r of rows) { const e = done.at.get(anchor(r)); if (e && !taken.has(e)) { plan.set(r, e); taken.add(e); } }
+      for (const r of rows) { const e = done.at.get(anchor(r).id || anchor(r)); if (e && !taken.has(e)) { plan.set(r, e); taken.add(e); } }
       for (const [, r, e] of pairs) if (!plan.has(r) && !taken.has(e)) { plan.set(r, e); taken.add(e); }
       const missing = entries.filter((e) => !taken.has(e) && e.add !== false && !done.has(e));
       const spare = rows.filter((r) => !plan.has(r) && !isTouched(r));
       const single = !adder() && rows.length <= 1; // one fixed block: it wants the most relevant entry
       for (const r of spare.slice()) {
-        const t = textOf(r);
-        const mine = !clean(t) || fromResume(t);
+        const t = typed(r);
+        const mine = !letters(t) || fromResume(t);
         if (missing.length && (mine || single)) { plan.set(r, missing.shift()); spare.splice(spare.indexOf(r), 1); }
-        else if (!mine) spare.splice(spare.indexOf(r), 1);
+        else if (!mine) { spare.splice(spare.indexOf(r), 1); note.ask({ ...(r.fields.title || r.fields.school), required: true }, "I could not match this one to your resume, so I left it alone. Please check it."); }
       }
-      for (const r of spare) { // leftovers split off from another entry
-        const box = container(r, rows), t = textOf(r).slice(0, 80), bin = box && findIn(box, /^(delete|remove)/i);
-        if (!bin) { if (clean(t)) note.ask(r.fields.title || r.fields.school, "This looks like a leftover from the resume. Please remove it."); continue; }
-        const count = rows.length;
-        press(bin);
-        if (await until(() => read(type).length < count, 2000) && clean(t)) note.fixed({ label: type === "exp" ? "Work experience" : "Education", el: null }, t, "Removed a leftover the site created");
+      for (const old of spare) { // leftovers split off from another entry
         rows = read(type);
+        const r = rows.find((x) => sameEl(anchor(x), anchor(old)));
+        if (!r) continue;
+        const box = container(r, rows), t = textOf(r).slice(0, 80), bin = box && findIn(box, /^(delete|remove)/i);
+        const gone = bin && press(bin) && await until(() => !read(type).some((x) => sameEl(anchor(x), anchor(r))), 2000);
+        if (!clean(t)) continue;
+        if (gone) note.fixed({ label: type === "exp" ? "Work experience" : "Education", el: null }, t, "Removed a leftover the site created");
+        else note.ask({ ...(r.fields.title || r.fields.school), required: true }, "This looks like a leftover from the resume. Please remove it.");
       }
 
       const write = async (at, e) => {
-        done.at.set(at, e);
+        done.at.set(at.id || at, e);
         for (const k of ORDER) {
-          const row = read(type).find((r) => anchor(r) === at || anchor(r).id && anchor(r).id === at.id);
+          const row = read(type).find((r) => sameEl(anchor(r), at));
           const f = row?.fields[k];
           if (!f) continue;
           list(row).forEach((x) => handled.add(x.el));
           const a = wanted(type, e)[k], label = `${e.title || e.school}: ${f.label}`;
           if (a) await use({ ...f, label }, a);
-          else if (k === "location" && f.kind === "text" && f.get() && !f.required) { const was = f.get(); if (!userTouched(f.el) && fromResume(was)) { await f.clear(); note.fixed({ ...f, label }, was, "Cleared: your resume gives no location here"); } }
+          else if (k === "location" && f.kind === "text" && f.get() && !f.required) { const was = f.get(); if (!userTouched(f.el) && fromResume(was)) { await wipe(f); note.fixed({ ...f, label }, was, "Cleared: your resume gives no location here"); } }
+          else if (/^(gpa|start|startYear|startMonth)$/.test(k) && f.get() && f.clear && !userTouched(f.el)) { // read from some other line of the resume
+            const was = f.get();
+            await wipe(f);
+            if (f.required) note.ask({ ...f, label }, `The site read "${was}", which your profile does not say here`); else note.fixed({ ...f, label }, was, "Cleared: your profile does not say this here");
+          } else if (/^(degree|field)$/.test(k) && f.get() && !userTouched(f.el)) note.ask({ ...f, label, required: true }, `The site read "${f.get()}", which your profile does not say here. Please correct it.`);
           else if (f.required && !f.get()) note.ask({ ...f, label }, "Not on your resume");
         }
-        const row = read(type).find((r) => anchor(r) === at);
+        const row = read(type).find((r) => sameEl(anchor(r), at));
         for (const f of row?.extra || []) if (f.required && !f.get()) note.ask({ ...f, label: `${e.title || e.school}: ${f.label}` }, "Not on your resume");
         done.add(e);
       };
