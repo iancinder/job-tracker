@@ -2,7 +2,7 @@
 //   { kind, el, box, label, required, get(), set(answer) }
 // set() returns { ok, shown, exact, why }. It never guesses: no matching choice means ok is false.
 (function () {
-  const D = JAF.dom, { pick, monthYear, MONTHS } = JAF.answers;
+  const D = JAF.dom, shown = (el) => D.visible(el) && !D.concealed(el), { pick, monthYear, MONTHS } = JAF.answers;
   const { all, visible, reachable, words, labelOf, requiredOf, press, key, setText, setChecked, openOptions, optionText, until, sleep, clean, norm } = D;
 
   const TEXT = /^(text|email|tel|url|number|month|date|)$/;
@@ -155,6 +155,7 @@
         let options = await D.unfold(el);
         if (!options) return fail("The list did not open");
         let texts = options.map(optionText), i = pick(a, texts);
+        const offered = texts; // what a search narrows the list to would give away what was searched for
         // Long lists come with their own search box.
         const search = i < 0 && a.text && all("input", el.parentElement).concat(all("input", options[0].closest("[role=listbox], ul, [id]")?.parentElement || el)).find((x) => x.type !== "hidden" && visible(x) && x !== el);
         for (const term of search ? [a.text, ...(a.search || []), ...(a.aliases || [])].slice(0, 5) : []) {
@@ -163,7 +164,7 @@
           options = openOptions(el); texts = options.map(optionText); i = pick(a, texts);
           if (i >= 0) break;
         }
-        if (i < 0) { key(el, "Escape"); if (el.getAttribute("aria-expanded") === "true") press(el); await sleep(80); return { ...fail("None of the choices clearly matches"), options: texts }; }
+        if (i < 0) { key(el, "Escape"); if (el.getAttribute("aria-expanded") === "true") press(el); await sleep(80); return { ...fail("None of the choices clearly matches"), options: offered }; }
         press(options[i]);
         await until(() => get() && norm(get()).startsWith(norm(texts[i]).slice(0, 20)), 1500);
         return { ok: Boolean(get()), shown: texts[i], options: texts };
@@ -318,10 +319,10 @@
     const add = (f, ...els) => { els.forEach((e) => used.add(e)); if (!inChrome(f.el) && !/leave (this|it) (field |box )?(blank|empty)/i.test(f.label)) out.push(f); };
     for (const w of all("[data-automation-id=dateInputWrapper]", from)) {
       const wrap = w.closest("[data-automation-id^=formField]") || w;
-      if (visible(w)) add(datePartsField(wrap), ...wrap.querySelectorAll("input"));
+      if (shown(w)) add(datePartsField(wrap), ...wrap.querySelectorAll("input"));
     }
     for (const m of all("[data-automation-id=multiSelectContainer], [data-automation-id=multiselectInputContainer]", from)) {
-      if (m.parentElement?.closest("[data-automation-id=multiSelectContainer]") || !visible(m)) continue;
+      if (m.parentElement?.closest("[data-automation-id=multiSelectContainer]") || !shown(m)) continue;
       add(promptField(m), ...m.querySelectorAll("input, button"));
     }
     const controls = all("input, select, textarea, button, [role=button][aria-controls][aria-expanded], [role=combobox]:not(input):not(select), div[aria-haspopup=listbox], span[aria-haspopup=listbox]", from);
@@ -333,19 +334,19 @@
         const list = D.byId(el, el.getAttribute("aria-controls") || "");
         const isList = el.matches("[role=combobox], [aria-haspopup=listbox]") || (list && /dropdown|select/i.test(`${el.className} ${list.className} ${el.parentElement?.className}`));
         const hidden = el.closest("[class*=select2]") && el.closest("[class*=select2]").previousElementSibling?.localName === "select";
-        if (isList && !hidden && visible(el) && !all("input", el).some((x) => x.type !== "hidden" && visible(x))) add(listField(el), el);
+        if (isList && !hidden && shown(el) && !all("input", el).some((x) => x.type !== "hidden" && visible(x))) add(listField(el), el);
         continue;
       }
       if (el.localName === "button") {
-        if (el.getAttribute("aria-haspopup") === "listbox" && visible(el) && !el.closest(".iti") && (!/utility|settings|language/i.test(el.dataset.automationId || "") || el.closest("[data-automation-id^=formField]"))) add(listField(el), el);
-        else if (/^yes$/i.test(clean(el.textContent)) && visible(el)) {
+        if (el.getAttribute("aria-haspopup") === "listbox" && shown(el) && !el.closest(".iti") && (!/utility|settings|language/i.test(el.dataset.automationId || "") || el.closest("[data-automation-id^=formField]"))) add(listField(el), el);
+        else if (/^yes$/i.test(clean(el.textContent)) && shown(el)) {
           const no = el.nextElementSibling;
           if (no?.localName === "button" && /^no$/i.test(clean(no.textContent))) add(buttonsField(el, no), el, no, ...el.parentElement.querySelectorAll("input"));
         }
         continue;
       }
       if (/^(radio|checkbox)$/.test(el.type)) {
-        if (!reachable(el) || el.closest("[role=option], [role=listbox]")) continue;
+        if (!reachable(el) || D.concealed(D.face(el)) || el.closest("[role=option], [role=listbox]")) continue;
         const wrap = el.closest("fieldset, [role=radiogroup], [role=group], [class*=fieldEntry], [data-automation-id^=formField], .application-question") ;
         const id = el.type === "radio" && el.name ? `r:${el.name}` : wrap && el.type === "checkbox" ? wrap : el.name ? `c:${el.name}` : el;
         if (!groups.has(id)) { groups.set(id, []); out.push({ slot: id }); }
@@ -353,8 +354,9 @@
         continue;
       }
       // Once a choice is made, react-select hides its text box but the question is still there.
-      const chosen = isTypeahead(el) && boxOf(el) !== el && visible(boxOf(el));
+      const chosen = isTypeahead(el) && boxOf(el) !== el && shown(boxOf(el));
       if ((!visible(el) && !chosen) || el.type === "password") { if (!(el.localName === "select" && reachable(el))) continue; }
+      if (el.localName === "select" && D.concealed(D.face(el))) continue;
       if (el.localName !== "select" && (!chosen && D.trap(el) || (/^search\b/i.test(el.placeholder) && !el.labels?.length && !isTypeahead(el)))) continue;
       // A list the page hides and redraws as its own box is one question, not two.
       if (el.localName === "select" && !visible(el) && all("[role=combobox]", el.parentElement).some((c) => visible(c) && (c.previousElementSibling === el || el.id && c.id.startsWith(el.id)))) continue;
