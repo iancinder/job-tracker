@@ -117,6 +117,12 @@ class Descriptions(unittest.TestCase):
         self.assertIn("closed", self.update([job(1, closed="2026-12-20")], [], {}, simplify=self.simplify())["1"])
         self.assertEqual(self.update([], [], {}, simplify=self.simplify()), {})  # new to us, but already gone
 
+    def test_closed_hidden_job_is_remembered_while_listed(self):
+        hidden = job(1, why="Graduation date doesn't fit", h="x", v=M.RULES)
+        out = self.update([hidden], [], {}, simplify=self.simplify())
+        self.assertEqual((out["1"]["why"], "closed" in out["1"]), ("Graduation date doesn't fit", True))
+        self.assertEqual(self.update([hidden], [], {}), {})
+
     def test_unhidden_job_gets_read(self):
         hidden = job(2, title="Firmware Intern", why="Not an engineering role")
         out = self.update([hidden], [], {"2": "Must be graduating in 2027"})

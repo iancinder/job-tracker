@@ -65,8 +65,8 @@ def rescreen(j, prev, today):
     j.update({k: v for k, v in kept.items() if v is not None})
     j.setdefault("term", fresh["term"])
     rank(j)
-    if prev.get("why") and "why" not in j and prev.get("b") and not prev.get("h"):
-        j["nodesc"] = 1  # it was hidden by its title or place, so nobody has read it yet
+    if prev.get("why") and "why" not in j and prev.get("b"):
+        j["nodesc"] = 1  # it was hidden by its title or place, so its description was never judged
 
 
 def stale(j):
@@ -386,7 +386,8 @@ def main():
         text = j.pop("text", None)
         if is_gone:
             j.setdefault("closed", today.isoformat())
-            if j["closed"] < cutoff or j.get("why"):
+            # A hidden job is forgotten once it closes, unless a list would bring it straight back.
+            if j["closed"] < cutoff or j.get("why") and lists_ok and j["id"] not in out:
                 out.pop(j["id"], None)
                 continue
         elif text is not None:
