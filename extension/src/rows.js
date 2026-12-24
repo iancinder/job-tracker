@@ -11,7 +11,7 @@
 
   const ID_KEYS = {
     jobtitle: "title", title: "title", companyname: "org", company: "org", location: "location", currentlyworkhere: "current", startdate: "start", enddate: "end", roledescription: "desc", description: "desc",
-    schoolname: "school", school: "school", degree: "degree", fieldofstudy: "field", discipline: "field", gradeaverage: "gpa", firstyearattended: "start", lastyearattended: "end",
+    schoolname: "school", school: "school", degree: "degree", fieldofstudy: "field", discipline: "field", gradeaverage: "gpa", gpa: "gpa", "field-of-study": "field", firstyearattended: "start", lastyearattended: "end",
     "start-month": "startMonth", "start-year": "startYear", "end-month": "endMonth", "end-year": "endYear",
   };
   const LABELS = [
@@ -43,6 +43,9 @@
     const gh = /^(school|degree|discipline|start-month|start-year|end-month|end-year|company-name|title|current-role)--(\d+)/.exec(f.el.id || "");
     if (gh && ID_KEYS[gh[1]] && !/^(title)$/.test(gh[1])) return { type: f.el.closest("[class*=employment]") ? "exp" : "edu", group: `gh${gh[2]}${f.el.closest("[class*=employment]") ? "x" : "e"}`, key: ID_KEYS[gh[1]] };
     const form = f.el.closest("[data-automation-id^=formField-]")?.dataset.automationId.slice(10).toLowerCase();
+    // Older Workday pages number the block itself and name the box inside it.
+    const block = f.el.closest("[data-automation-id^=workExperience-], [data-automation-id^=education-]")?.dataset.automationId;
+    if (/-\d+$/.test(block)) return { type: block[0] === "e" ? "edu" : "exp", group: block, key: ID_KEYS[form] || ID_KEYS[(f.el.dataset.automationId || "").toLowerCase()] || LABELS.find(([, re]) => re.test(norm(f.label)))?.[0] };
     if (form && ID_KEYS[form]) return { key: ID_KEYS[form] };
     const q = norm(f.label);
     return { key: q.length < 60 ? LABELS.find(([, re]) => re.test(q))?.[0] : undefined };

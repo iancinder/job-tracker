@@ -2,7 +2,16 @@
 // The profile stays in this browser: nothing here makes a network request.
 
 const openOptions = () => chrome.runtime.openOptionsPage();
-chrome.action.onClicked.addListener(openOptions);
+// On an application page the toolbar icon brings the panel back or starts filling; anywhere else it opens settings.
+chrome.action.onClicked.addListener(async (tab) => {
+  const taken = await chrome.tabs.sendMessage(tab.id, { type: "toolbar" }).catch(() => false);
+  if (!taken) openOptions();
+});
+// Pages that are already open keep a copy of the profile, so tell them when it changes.
+chrome.storage.onChanged.addListener(async (changes) => {
+  if (!changes.profile) return;
+  for (const tab of await chrome.tabs.query({})) chrome.tabs.sendMessage(tab.id, { type: "profile-changed" }).catch(() => null);
+});
 chrome.runtime.onInstalled.addListener(({ reason }) => { if (reason === "install") openOptions(); });
 // Only the extension's own pages may read storage; content scripts ask for the profile when they fill.
 chrome.storage.local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" });
@@ -12,16 +21,19 @@ async function handle(msg, sender) {
   switch (msg.type) {
     case "settings": {
       const { profile, sites = {}, paused = false } = await chrome.storage.local.get(["profile", "sites", "paused"]);
-      return { ready: Boolean(profile), auto: Boolean(sites[msg.host]), paused };
+      return { ready: Boolean(profile), auto: sites[msg.host] === true, off: sites[msg.host] === false, paused };
     }
     case "profile":
       return (await chrome.storage.local.get("profile")).profile || null;
-    case "always": {
+    case "site": { // true: fill without asking; false: stay off
       const { sites = {} } = await chrome.storage.local.get("sites");
-      if (msg.on) sites[msg.host] = true; else delete sites[msg.host];
+      sites[msg.host] = Boolean(msg.on);
       await chrome.storage.local.set({ sites });
       return true;
     }
+    case "ui": // where the panel sits, and whether it is minimized
+      if (msg.set) await chrome.storage.local.set({ ui: msg.set });
+      return (await chrome.storage.local.get("ui")).ui || {};
     case "remember": {
       const { profile } = await chrome.storage.local.get("profile");
       if (!profile) return 0;
