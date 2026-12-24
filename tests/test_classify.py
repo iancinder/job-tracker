@@ -81,6 +81,12 @@ class Places(unittest.TestCase):
         for s in ("Remote", "Moscow", "Belleville", "Newcastle - Bank", "Beaver Valley", "7 E Redwood St", ""):
             self.assertEqual(place(s), "unknown", s)
 
+    def test_towns_after_a_foreign_main_location(self):
+        self.assertEqual(region(["Kronberg, Germany", "Crailsheim", "Euskirchen"]), "foreign")
+        self.assertEqual(region(["Kronberg, Germany", "Crailsheim", "Austin, TX"]), "us")
+        self.assertEqual(region(["London, UK", "Remote"]), "unknown")
+        self.assertEqual(region(["Batavia", "London, UK"]), "unknown")
+
     def test_city_shared_with_a_state(self):
         for s in ("Warsaw, IN", "Geneva, IL", "Dublin, CA", "Lebanon, NH", "Angola, IN", "Milan, MI", "Moscow, ID"):
             self.assertEqual(place(s), "us", s)
