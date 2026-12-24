@@ -172,7 +172,7 @@
   }
 
   // Set while the extension is typing, so its own events are not mistaken for the person's.
-  const state = { busy: 0, soft: 0 }; // soft: pressing a block's own Save or Add, which the site may handle as a submit event
+  const state = { busy: 0 };
   const touched = new WeakSet(), touchedIds = new Set(); // ids too, because some sites rebuild a box after an edit
   for (const type of ["input", "change"]) {
     document.addEventListener(type, (e) => {
@@ -203,23 +203,82 @@
   const quiet = () => until(() => Date.now() - lastKey > 1200, 20000, 200); // do not move the cursor while the person types
   const forget = () => touchedIds.clear(); // another job's form can use the same ids
   const userTouched = (el) => touched.has(el) || Boolean(el.id) && touchedIds.has(el.id);
-  // Belt and braces: a native submit cannot go through while the extension is acting.
-  window.addEventListener("submit", (e) => { if (state.busy || state.soft) e.preventDefault(); if (state.busy) e.stopImmediatePropagation(); }, true);
 
-  const NEVER = /\b(submit|send application|apply now|finish|complete application|save and continue|continue|next|sign in|log ?in|create account|withdraw)\b/i;
-  function press(el) {
+  // Buttons that move an application along, in the languages career sites commonly use. The person presses these.
+  const NEVER = /\b(submit|send application|(easy|quick|1-click|one-click) apply|apply (now|with|for)|finish|complete application|(save|add) (and|&) \w+|continue|proceed|next|sign (in|up)|log ?in|create account|withdraw|i (agree|accept)|accept|enviar|continuar|siguiente|solicitar|postularme|soumettre|envoyer|postuler|continuer|suivant|absenden|senden|einreichen|bewerben|weiter|invia|candidati|avanti|verzenden|solliciteren|volgende|próximo|candidatar)\b|^\s*(apply|send|done|confirm|review|sign)\s*$|^[\s→➔➜➤➡›»▶►✓✔]+$|提交|送信|応募|次へ|申请|申請|下一步|제출|지원하기|다음|отправить|далее/iu;
+  const nameOf = (c) => clean([c.getAttribute("aria-label"), c.title, c.localName === "input" && /^(submit|button|image)$/.test(c.type) ? c.value || c.alt : "", c.textContent, c.querySelector?.("img[alt]")?.alt, c.dataset.automationId].filter(Boolean).join(" "));
+  const BUTTON = "button, a, input[type=submit], input[type=button], input[type=image], [role=button]";
+  // True for anything that could send the application or leave the page. A link with a real address leaves it.
+  function forbidden(c) {
+    if (!c.matches(BUTTON)) return false;
+    // A dropdown shows its value and is often labelled with the whole question ("...in the next year?"), so only short text is a name.
+    if (c.matches("[aria-haspopup=listbox], [role=combobox], [aria-expanded][aria-controls]")) { const t = clean(c.textContent); return t.split(" ").length < 5 && NEVER.test(t); }
+    return [nameOf(c), c.getAttribute("aria-label") || "", clean(c.textContent)].some((t) => NEVER.test(t)) || c.localName === "input" && /^(submit|image)$/.test(c.type) && !/^\W*(add|new|delete|remove|save|attach|upload)\b/i.test(nameOf(c));
+  }
+
+  // Pages can submit by themselves when a value changes, at once or a moment later. After the extension has acted,
+  // a submit or a move to another page only goes through once the person has clicked something or pressed a key.
+  let mine = false, actedAt = 0, goAt = -1e9, openTo = 0, reloadTo = 0, pressed = null;
+  const guarded = new WeakSet([window]);
+  // These send the page to the server and back to add a block or take a file, long before anything is submitted.
+  const RELOADS = /^(Taleo|iCIMS|BrassRing|SuccessFactors|Avature)$/;
+  function acted(el, reloads = false) {
+    mine = true; actedAt = performance.now();
+    reloadTo = reloads && RELOADS.test(JAF.sites?.known) ? actedAt + 9000 : 0; // over as soon as anything else is done
+    // Submit events do not leave a web component, so listen inside each one that is used.
+    for (let r = el?.getRootNode?.(); r?.host; r = r.host.getRootNode()) if (!guarded.has(r)) { guarded.add(r); r.addEventListener("submit", stopSubmit, true); }
+  }
+  const alone = () => mine && performance.now() - goAt > 8000;
+  state.arrived = () => { goAt = -1e9; };
+  function stopSubmit(e) {
+    if (!alone() || performance.now() < reloadTo) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (!e.submitter || e.submitter !== pressed) state.stopped?.(); // an Add button that is technically a submit button is no news
+  }
+  window.addEventListener("submit", stopSubmit, true);
+  // form.submit() and location changes send no submit event, but the browser announces the navigation.
+  window.navigation?.addEventListener("navigate", (e) => {
+    if (!e.cancelable || e.navigationType === "traverse" || e.navigationType === "reload" && !e.formData || e.destination.sameDocument || e.hashChange || e.downloadRequest !== null && e.downloadRequest !== undefined) return;
+    if (!alone() || !e.formData && (performance.now() < openTo || performance.now() - actedAt > 15000)) return;
+    if (performance.now() < reloadTo && new URL(e.destination.url).origin === location.origin) return;
+    e.preventDefault();
+    state.stopped?.();
+  });
+  // Clicking into a text box is not a decision to go anywhere.
+  const gesture = (e) => {
+    if (!e.isTrusted || e.type === "keydown" && !/^(Enter| )$/.test(e.key)) return;
+    const t = e.composedPath()[0];
+    if (t?.id === "jaf-panel") return;
+    if (e.type === "keydown" ? e.key === " " && t?.matches?.("input, textarea") : t?.matches?.("textarea, input:not([type=submit]):not([type=button]):not([type=image]):not([type=radio]):not([type=checkbox])")) return;
+    mine = false;
+    const c = t?.closest?.(BUTTON);
+    if (c && forbidden(c)) goAt = performance.now(); // the site may check the form for a while before it sends
+  };
+  for (const type of ["pointerdown", "click", "keydown"]) window.addEventListener(type, gesture, true);
+
+  // Every click the extension makes ends here.
+  function tap(el, reloads = false) {
+    const c = el.closest(BUTTON);
+    const choice = el.closest("[role=option], li, label, input[type=radio], input[type=checkbox]");
+    if (c && !(choice && c.contains(choice)) && forbidden(c)) return false;
+    acted(el, reloads);
+    pressed = c;
+    try { el.click(); } finally { pressed = null; }
+    return true;
+  }
+  function press(el, { leaves = false, reloads = false } = {}) {
     if (!el) return false;
-    const control = el.closest("button, a, input[type=submit], [role=button]") || el;
-    const name = `${control.getAttribute("aria-label") || ""} ${control.value && control.matches("input[type=submit]") ? control.value : ""} ${control.children.length < 6 ? control.textContent : ""} ${control.getAttribute("data-automation-id") || ""}`;
-    if (!el.matches("[role=option], [role=radio], .cx-select__list-item, li, option, label, input[type=radio], input[type=checkbox]") && !control.dataset.jafOption && NEVER.test(name)) return false;
+    const control = el.closest(BUTTON) || el;
+    if (!el.matches("[role=option], [role=radio], .cx-select__list-item, li, option, label, input[type=radio], input[type=checkbox]") && forbidden(control)) return false;
+    acted(el);
+    if (leaves) openTo = performance.now() + 5000;
     el.scrollIntoView?.({ block: "nearest" });
     const init = { bubbles: true, cancelable: true, composed: true, button: 0, view: window };
     el.dispatchEvent(new PointerEvent("pointerdown", { ...init, pointerId: 1, isPrimary: true }));
     el.dispatchEvent(new MouseEvent("mousedown", init));
     el.dispatchEvent(new PointerEvent("pointerup", { ...init, pointerId: 1, isPrimary: true }));
     el.dispatchEvent(new MouseEvent("mouseup", init));
-    el.click();
-    return true;
+    return tap(el, reloads);
   }
 
   // Open a dropdown. Libraries differ in what opens one, so try a click, then the keyboard, then a bare click.
@@ -228,21 +287,23 @@
     const mine = byId(el, el.getAttribute("aria-controls") || ""); // some lists open as soon as the box has focus
     if (before.size && (el.getAttribute("aria-expanded") === "true" || mine && [...before].every((o) => mine.contains(o)))) return [...before];
     const list = () => { const o = openOptions(el); return o.some((x) => !before.has(x)) || o.length && el.getAttribute("aria-expanded") === "true" ? o : null; };
-    const tries = [() => press(target), () => { focus(el); key(el, "ArrowDown"); }, () => target.click(), () => key(el, "Enter")];
+    const tries = [() => press(target), () => { focus(el); key(el, "ArrowDown"); }, () => tap(target), () => { if (!el.matches("input, textarea")) key(el, " "); }]; // not Enter: pages submit on it
     for (const t of tries) { t(); const o = await until(list, 700); if (o) return o; }
     return null;
   }
 
   function key(el, name, type = "keydown") {
-    const codes = { Enter: 13, Escape: 27, ArrowDown: 40, Tab: 9 };
+    const codes = { Enter: 13, Escape: 27, ArrowDown: 40, Tab: 9, " ": 32 };
     const code = codes[name] ?? name.toUpperCase().charCodeAt(0); // a lower-case letter's own number is a function key's (s is F4)
     // Workday reads keyCode. It must go in here: a property defined on the event would be visible only to the extension.
-    const e = new KeyboardEvent(type, { key: name, code: codes[name] ? name : `${/\d/.test(name) ? "Digit" : "Key"}${name.toUpperCase()}`, keyCode: code, which: code, bubbles: true, cancelable: true, composed: true });
+    const e = new KeyboardEvent(type, { key: name, code: name === " " ? "Space" : codes[name] ? name : `${/\d/.test(name) ? "Digit" : "Key"}${name.toUpperCase()}`, keyCode: code, which: code, bubbles: true, cancelable: true, composed: true });
+    acted(el);
     el.dispatchEvent(e);
   }
 
   function rawSet(el, value) {
     const proto = el.localName === "textarea" ? HTMLTextAreaElement : el.localName === "select" ? HTMLSelectElement : HTMLInputElement;
+    acted(el);
     Object.getOwnPropertyDescriptor(proto.prototype, "value").set.call(el, value);
     el.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, inputType: "insertText", data: value }));
   }
@@ -271,9 +332,9 @@
   async function setChecked(el, on) {
     if (el.checked === on) return true;
     const label = [...(el.labels || [])].find(visible);
-    if (visible(el) || !label) el.click(); else label.click();
+    if (visible(el) || !label) tap(el); else tap(label);
     await sleep(40);
-    if (el.checked !== on) { el.click(); await sleep(40); }
+    if (el.checked !== on) { tap(el); await sleep(40); }
     return el.checked === on;
   }
 
@@ -337,5 +398,5 @@
   const innermost = (list) => list.filter((o) => !list.some((p) => p !== o && o.contains(p)));
   const optionText = (o) => clean(o.getAttribute("aria-label") && !clean(o.textContent) ? o.getAttribute("aria-label") : o.innerText || o.textContent);
 
-  JAF.dom = { sleep, until, all, visible, reachable, words, labelOf, labelsFor, requiredOf, starred, BLOCK, datePart, state, quiet, focus, forget, userTouched, trap, concealed, face, unfold, press, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, letters, norm, clean };
+  JAF.dom = { sleep, until, all, visible, reachable, words, labelOf, labelsFor, requiredOf, starred, BLOCK, datePart, state, quiet, focus, forget, userTouched, trap, concealed, face, unfold, press, tap, acted, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, letters, norm, clean };
 })();

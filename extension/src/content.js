@@ -17,6 +17,15 @@
   let site = null, profile = null, stale = false, running = false, started = false, attached = false, phase = "", message = "", once = false, approved = false;
   let items = new Map(), seen = new WeakMap(), rowsDone = new Set(), step = "", ids = 0;
 
+  // The site tried to send the form or change page because of something filled in, and was stopped.
+  let stopped = false;
+  state.stopped = () => {
+    if (stopped) return;
+    stopped = true;
+    put({ label: "This site tried to move on by itself", el: null }, "ask", { why: "I stopped it. Check everything, then press the site's own button." });
+    report();
+  };
+
   // Older sites (Taleo) reload the page when a block is added or a file attached. These notes, kept for this tab only,
   // let the work carry on after the reload instead of starting over. Some frames have no storage.
   const memo = { set: (k) => { try { sessionStorage.setItem(`jaf-${k}`, Date.now()); } catch { /* no storage here */ } }, drop: (k) => { try { sessionStorage.removeItem(`jaf-${k}`); } catch { /* same */ } },
@@ -194,13 +203,14 @@
     const before = new Set(spinners());
     state.busy++;
     try {
+      D.acted(input, true);
       input.files = dt.files;
       input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
       input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
     } finally { state.busy--; }
     // Older forms (Taleo) take the file only when their own Attach button is pressed, and may then reload.
     const button = attachButton(input);
-    if (button && !await until(named, 1500)) { memo.set(sent); put({ el: input, box, label: "Resume", kind: "file" }, "filled", { now: profile.resume.name }); press(button); }
+    if (button && !await until(named, 1500)) { memo.set(sent); put({ el: input, box, label: "Resume", kind: "file" }, "filled", { now: profile.resume.name }); press(button, { reloads: true }); }
     const shown = await until(() => !input.isConnected || input.files.length === 0 && false || named() || input.files.length > 0 && document.querySelector("[data-automation-id=file-upload-successful]"), 9000, 150);
     put({ el: input, box, label: "Resume", kind: "file" }, shown || input.files?.length ? "filled" : "ask", { now: profile.resume.name, why: "I could not tell whether the site took your resume. Please check." });
     message = "Waiting for the site to read your resume…"; report();
@@ -228,7 +238,7 @@
   async function skills(f) {
     const want = profile.skills || [];
     if (!want.length) return;
-    if (/enter/i.test(f.el.placeholder || "")) { // tags: each skill is typed, then Enter
+    if (/\b(press|hit|then|and|with|use|using|by)\b.{0,12}\benter\b|\benter (to|after|key)\b|↵|⏎/i.test(f.el.placeholder || "")) { // tags: each skill is typed, then Enter. "Enter your skills" is a plain box
       state.busy++;
       const box = f.el.parentElement?.parentElement || f.el, has = (s) => letters(box.textContent).includes(letters(s));
       let n = 0;
@@ -250,7 +260,20 @@
 
   // The federal disability form asks only "Please check one of the boxes below"; its choices say what it is about.
   const topic = (f) => f.els && !/disabilit/i.test(f.label) && f.els.some((e) => /have a disability/i.test([...(e.labels || [])].map((l) => l.textContent).join())) ? "Disability status" : f.label;
-  function answer(f) { return A.answerFor(topic(f), profile, { kind: f.kind, inputType: f.inputType, required: f.required, alone, disabilityForm: inDisabilityForm(f.el) }); }
+  // A name typed under "I certify..." is a signature, whatever the box is called.
+  function signs(f) {
+    if (!/^(text|date)$/.test(f.kind)) return false;
+    for (let up = f.el.parentElement, i = 0; up && up !== document.body && up.localName !== "form" && i < 6; up = up.parentElement, i++) {
+      if (all("input:not([type=hidden]), select, textarea", up).filter((x) => visible(x) && x !== f.el).length > 2) return false;
+      if (/signature|electronically sign|\be-?sign|sign (here|below)|\bi (hereby )?(certify|attest|affirm|declare|swear|acknowledge)\b|perjury|typ(e|ing) (my|your) (full |legal )*name/i.test(up.innerText)) return true;
+    }
+    return false;
+  }
+  function answer(f) {
+    const a = answered(f);
+    return /^(fullName|firstName|lastName|preferredName|date)$/.test(a.key) && signs(f) ? { ask: "This is a signature, so I leave it to you" } : a;
+  }
+  function answered(f) { return A.answerFor(topic(f), profile, { kind: f.kind, inputType: f.inputType, required: f.required, alone, disabilityForm: inDisabilityForm(f.el) }); }
   // The federal disability form ends with a name and a date, headed only "Name" and "Date".
   function inDisabilityForm(el) {
     if (/disabilit/i.test(`${el.name} ${el.id}`)) return true;
@@ -333,6 +356,7 @@
 
   function newStep() {
     if (stepName() === step) return;
+    state.arrived?.(); // pressing Continue on the last step was not a go-ahead for this one
     step = stepName(); for (const [k, i] of items) if (site.name === "Workday" || !i.field.el?.isConnected) items.delete(k); rowsDone = new Set(); attached = attached && site.name !== "Workday";
   }
 
@@ -355,7 +379,7 @@
       phase = "working"; message = "Filling in the application…"; report();
       if (site.name === "Workday") {
         const link = document.querySelector("a[data-automation-id=autofillWithResume]");
-        if (link && visible(link)) { message = "Opening the resume option…"; report(); press(link); return; }
+        if (link && visible(link)) { message = "Opening the resume option…"; report(); press(link, { leaves: true }); return; }
         if (document.querySelector("[data-automation-id=signInContent], [data-automation-id=createAccountSubmitButton]")) {
           const email = document.querySelector("input[data-automation-id=email]");
           if (email && !email.value) { state.busy++; await D.setText(email, profile.person.email); state.busy--; }

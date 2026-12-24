@@ -119,6 +119,9 @@
     return jobs.find((e) => e.current) || jobs[0] || {};
   }
 
+  // Wording that makes ticking a box or typing a name a promise, a consent or a signature.
+  const PROMISE = /\b(i|you) (hereby |do |also |fully |voluntarily )*(agree|acknowledge|certify|consent|confirm|understand|attest|authori[sz]e|have read|declare|affirm|swear|warrant|accept)\b|\b(and|or|to) (agree|certify|attest|affirm|swear|accept|consent)\b|\b(i|you) (give|grant) .{0,20}(permission|consent)|\b(the|our|these) terms\b|terms (and|&) conditions|terms of (service|use)|privacy (policy|notice|statement)|signature|\be-?sign\b|\bsign (here|below|this)\b|electronically sign|to sign\b|as (your |my )?acknowledg|penalty of perjury|non-disclosure|do you (agree|consent|acknowledge|certify)|\beasy apply\b/;
+
   function answerFor(label, profile, field = {}) {
     const found = find(label, profile, field);
     const why = found.key ? unfair(found, norm(label), field) : "";
@@ -132,7 +135,7 @@
     if (!q) return ask("I could not read this question");
 
     const saved = Object.hasOwn(profile.saved || {}, letters(label)) ? profile.saved[letters(label)] : null;
-    if (known(saved) && !FOLLOW_UP.test(q) && !SECRET.test(q)) return { key: "saved", text: String(saved), exact: true };
+    if (known(saved) && !FOLLOW_UP.test(q) && !SECRET.test(q) && !PROMISE.test(q)) return { key: "saved", text: String(saved), exact: true };
 
     // Follow-ups that only apply after some other answer. "If selected for the internship, when ..." is not one.
     if (!/^if (you('re| are)? )?((selected|hired)( for\b|,)|(hired|offered)\b)/.test(q) && /^(if|when|should)\b.{0,160}\bnon-?u\.?s|^(if|when|should)\b.{0,60}\b(other|yes|no|neither|nor|referred|selected|answered|so|not|applicable|above|employee referral|under 18|non-?u\.?s|sponsorship|currently hold)\b/.test(q) && !/consent|text message|sms/.test(q)) return { skip: true };
@@ -145,10 +148,10 @@
     if (/social security|\bssn\b|date of birth|birth ?date|passport|driver'?s? licen|password|bank account|mother'?s maiden/.test(q)) return ask("Private detail, so I leave it to you");
     const texts = /\bsms\b|text messag|mobile messag/.test(q);
     // A yes to texts is not a yes to calls, partners' marketing or terms bundled with them, and a phone number box is not a yes or no.
-    const textsOnly = texts && !/have read|certif|terms and conditions|privacy notice|(receive|consent|agree|contact)[^.?]{0,60}\bcalls?\b|partners|products|platform|e-?mails?,? (and|or|&) .{0,15}(sms|text)|(sms|texts?|messages?),? (and|or|&) e-?mail/.test(q)
+    const textsOnly = texts && !/have read|certif|terms and conditions|terms of (service|use)|privacy notice|(receive|consent|agree|contact)[^.?]{0,60}\bcalls?\b|partners|products|platform|e-?mails?,? (and|or|&) .{0,15}(sms|text)|(sms|texts?|messages?),? (and|or|&) e-?mail/.test(q)
       && /receiv|consent|agree|\bopt|contact|send|notif|updates|quick text|^(sms|text messag\w+)\b[^a-z]*$/.test(q) && !/(number|cell) (below|for|to)|best number|(able|capable) (to|of) receiv|(like|wish|want|prefer|choose) to opt[- ]out|\b(do not|don't|stop) (send|text|contact)|preferred|\bstop (receiv|get)|unsubscribe|future (job|opportunit|opening|role)|new (jobs|opening|role)|marketing|newsletter|^(mobile |cell )?phone number/.test(q);
     if (texts) return textsOnly ? yn("sms", a.sms) : ask("A promise or consent, so I leave it to you");
-    if (/\b(i|you) (hereby )?(agree|acknowledge|certify|consent|confirm|understand|attest|authorize|have read)\b|terms and conditions|privacy (policy|notice|statement)|signature|non-disclosure|do you (agree|consent|acknowledge|certify)/.test(q)) return ask("A promise or consent, so I leave it to you");
+    if (PROMISE.test(q)) return ask("A promise or consent, so I leave it to you");
 
     if (/^(is there )?any(thing)? (other|else)/.test(q)) return ask("Written answer");
 
@@ -462,7 +465,7 @@
     const opts = options.map(clean);
     // Declining to answer is the person's choice to make.
     const declines = /^((no|yes)\W+)?(i )?(prefer not|decline|choose not|(do not|don't) (wish|want|care) to|(would )?rather not)\b|^no (answer|response)\b/i;
-    const live = opts.map((o, i) => [o, i]).filter(([o]) => o && (answer.exact || !declines.test(o)) && !/^(select|choose|please select|--|-$|search)|\bno (results|options|matches)\b/i.test(o));
+    const live = opts.map((o, i) => [o, i]).filter(([o]) => o && (answer.exact || !declines.test(o)) && !/^(select|choose|please select|--|-$|search)|\bno (results|options|matches)\b/i.test(o) && (answer.key === "sms" || !PROMISE.test(norm(o))));
     const first = (test) => (live.find(([o]) => test(o)) || [null, -1])[1];
     if (answer.exact) return first((o) => letters(o) === letters(answer.text));
     // Choices that say more than yes or no: where the person lives, or whether they could get a clearance.
@@ -507,10 +510,10 @@
   // Questions whose answer depends on the company, so an answer given once must not be reused.
   function reusable(label) {
     const q = norm(label);
-    return q.length > 3 && !FOLLOW_UP.test(q) && !SECRET.test(q) && !PROTECTED.test(q) && !/\b(why|here|referr\w*|relatives?|related to|family|friends?|employees?|know any\w*|this (role|position|job|company|team|opportunity)|our|us|previously|ever (worked|been)|applied|interview\w*|agree|consent|certify|acknowledge|signature|salary)\b/.test(q);
+    return q.length > 3 && !FOLLOW_UP.test(q) && !SECRET.test(q) && !PROMISE.test(q) && !PROTECTED.test(q) && !/\b(why|here|referr\w*|relatives?|related to|family|friends?|employees?|know any\w*|this (role|position|job|company|team|opportunity)|our|us|previously|ever (worked|been)|applied|interview\w*|agree|consent|certify|acknowledge|signature|salary)\b/.test(q);
   }
 
-  const api = { answerFor, pick, reusable, majors, coversDate, norm, letters, clean, monthYear, dateChoices, DEGREES, MONTHS };
+  const api = { PROMISE, answerFor, pick, reusable, majors, coversDate, norm, letters, clean, monthYear, dateChoices, DEGREES, MONTHS };
   root.JAF = Object.assign(root.JAF || {}, { answers: api });
   if (typeof module !== "undefined") module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -43,17 +43,19 @@
   async function pickMonth(el, iso) {
     const { year, month } = monthYear(iso);
     D.focus(el);
-    el.click();
+    D.tap(el);
     const near = () => el.closest(".react-datepicker-wrapper")?.parentElement?.querySelector(".react-datepicker") || document.querySelector(".react-datepicker");
     if (!month || !await until(() => near()?.querySelector(".react-datepicker__monthPicker"), 600)) return false;
     for (let i = 0; i < 30; i++) {
       const shown = Number(/\d{4}/.exec(near()?.querySelector(".react-datepicker-year-header, .react-datepicker__header")?.textContent)?.[0]);
       if (!shown) return false;
       if (shown === Number(year)) break;
-      near().querySelector(`.react-datepicker__navigation--${shown > year ? "previous" : "next"}`)?.click();
+      const arrow = near().querySelector(`.react-datepicker__navigation--${shown > year ? "previous" : "next"}`);
+      if (arrow) { D.acted(arrow); arrow.click(); } // named "Next Month", which press() would refuse
       await sleep(40);
     }
-    near()?.querySelector(`.react-datepicker__month-${month - 1}`)?.click();
+    const cell = near()?.querySelector(`.react-datepicker__month-${month - 1}`);
+    if (cell) D.tap(cell);
     await sleep(80);
     const now = clean(el.value);
     el.blur();
@@ -229,11 +231,11 @@
       }
       return { ok: false };
     }
-    const remove = async (p) => { (p.querySelector("[data-automation-id=DELETE_charm]") || p).click(); await sleep(80); };
+    const remove = async (p) => { D.tap(p.querySelector("[data-automation-id=DELETE_charm]") || p); await sleep(80); };
     return {
       kind: "prompt", el, box, label, required: requiredOf(el, label), get, pills,
       set: async (a) => {
-        for (const p of pills()) { const x = p.querySelector("[data-automation-id=DELETE_charm]") || p; x.click(); await sleep(80); }
+        for (const p of pills()) { const x = p.querySelector("[data-automation-id=DELETE_charm]") || p; D.tap(x); await sleep(80); }
         for (const term of [...new Set([asText(a), ...(a.search || []), ...(a.aliases || [])].filter(Boolean))].slice(0, 5)) {
           const r = await choose(a, term);
           await shut();
@@ -297,6 +299,7 @@
         if (el.options.length < 2) await until(() => el.options.length > 1, 2500); // states arrive once a country is chosen
         const texts = [...el.options].map((o) => clean(o.text)), i = pick(a, texts);
         if (i < 0) return { ...fail("None of the choices clearly matches"), options: texts };
+        D.acted(el);
         el.selectedIndex = i;
         el.dispatchEvent(new Event("input", { bubbles: true }));
         el.dispatchEvent(new Event("change", { bubbles: true }));

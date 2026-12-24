@@ -144,8 +144,24 @@
     return box;
   }
   const buttonText = (b) => clean(b.getAttribute("aria-label") || b.textContent || b.title);
-  const tap = (b) => { D.state.soft++; try { return press(b); } finally { D.state.soft--; } };
+  const tap = (b) => press(b, { reloads: true });
   const findIn = (box, re) => all("button, a[role=button], [role=button]", box).find((b) => visible(b) && (re.test(buttonText(b)) || (re.source.includes("delete") && b.dataset.automationId === "panel-set-delete-button")));
+
+  // A Delete or Save button counts as this block's own only if nothing else sits between them: "Remove resume",
+  // "Delete my account" and the page's own Save are the person's to press.
+  const OTHERS = /account|application|profile|resume|résumé|\bcv\b|file|document|draft|letter|\ball\b|skill|job alert/i;
+  function ownButton(box, row, re, from, profile) {
+    if (!box) return null;
+    const mine = list(row).flatMap((f) => [f.el, ...(f.els || [])]);
+    const personal = JAF.fields.collect(from).filter((f) => !mine.includes(f.el) && /^(\w+Name|email|phone|linkedin|github|website|address\w*|zip|authorized|sponsorship)$/.test(A.answerFor(f.label, profile, { kind: f.kind }).key)).map((f) => f.el);
+    const hits = all("button, a[role=button], [role=button]", box).filter((b) => {
+      if (!visible(b) || OTHERS.test(buttonText(b)) || !(re.test(buttonText(b)) || (re.source.includes("delete") && b.dataset.automationId === "panel-set-delete-button"))) return false;
+      let up = b.parentElement;
+      while (up && !up.contains(mine[0])) up = up.parentElement;
+      return up && !personal.some((x) => up.contains(x)) && !all("input[type=file]", up).length;
+    });
+    return hits.length === 1 ? hits[0] : null;
+  }
 
   const SECTION = { exp: /experience|employment|work history|job history/i, edu: /education|school|academic/i };
   function addButton(type, from) {
@@ -270,7 +286,7 @@
       // Press the block's own Save. False when the site keeps it open, which means it wants something more.
       const save = async (at) => {
         const now = read(type), row = now.find((r) => sameEl(anchor(r), at));
-        const b = row && !anchor(row).closest(".rcmFormSection") && findIn(container(row, now), /^(save|update|done|add)$/i); // SuccessFactors' Save is for the whole application
+        const b = row && !anchor(row).closest(".rcmFormSection") && ownButton(container(row, now), row, /^(save|update|done|add)$/i, from, profile); // SuccessFactors' Save is for the whole application
         if (!b || b === adder()) return true;
         tap(b);
         if (await until(() => !read(type).some((r) => sameEl(anchor(r), at)), done.carded?.has(type) ? 4000 : 1200)) return true;
@@ -294,7 +310,7 @@
             const at = find(c);
             if (at) tap(findIn(at.el, /^(delete|remove)\b/i));
             const less = () => cardsOf(type, from).length < count;
-            const sure = await until(() => less() ? "gone" : all("[role=dialog] button, [role=alertdialog] button, dialog button").find((b) => visible(b) && /^(yes|ok|delete|remove|confirm)\b/i.test(buttonText(b))), 1500);
+            const sure = await until(() => less() ? "gone" : all("[role=dialog] button, [role=alertdialog] button, dialog button").find((b) => visible(b) && !OTHERS.test(b.closest("[role=dialog], [role=alertdialog], dialog").textContent) && /^(yes|ok|delete|remove|confirm)\b/i.test(buttonText(b))), 1500);
             if (sure && sure !== "gone") tap(sure);
             if (await until(less, 2000)) note.fixed({ label, el: null }, c.text.slice(0, 80), "Removed a leftover the site created");
             else note.ask({ label: `${label}: ${c.text.slice(0, 60)}`, el: null, required: true }, "This looks like a leftover from the resume. Please remove it.");
@@ -332,8 +348,9 @@
         rows = read(type);
         const r = rows.find((x) => sameEl(anchor(x), anchor(old)));
         if (!r) continue;
-        const box = container(r, rows), t = textOf(r).slice(0, 80), bin = box && findIn(box, /^(delete|remove)/i);
-        const gone = bin && tap(bin) && await until(() => !read(type).some((x) => sameEl(anchor(x), anchor(r))), 2000);
+        const box = container(r, rows), t = textOf(r).slice(0, 80), bin = !done.stay?.has(anchor(r).id || anchor(r)) && ownButton(box, r, /^\W*(delete|remove)\b/i, from, profile);
+        const gone = bin && press(bin, { reloads: true }) && await until(() => !read(type).some((x) => sameEl(anchor(x), anchor(r))), 2000);
+        if (bin && !gone) (done.stay ||= new Set()).add(anchor(r).id || anchor(r)); // it asked to confirm, or did something else: never press it twice
         if (!clean(t)) continue;
         if (gone) note.fixed({ label: type === "exp" ? "Work experience" : "Education", el: null }, t, "Removed a leftover the site created");
         else note.ask({ ...(r.fields.title || r.fields.school || list(r)[0]), required: true }, "This looks like a leftover from the resume. Please remove it.");

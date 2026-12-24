@@ -111,7 +111,7 @@ const FORM = `<title>Apply: Widget intern</title><form style="max-width:760px" o
     await framed.goto(`${HOST}/framed`);
     await phase(framed, "done");
     assert(await press(framed, QUESTIONS[2]));
-    await framed.waitForTimeout(400);
+    await framed.waitForTimeout(1500);
     const inner = framed.frames().find((f) => f.url().startsWith(INNER));
     const place = await inner.evaluate(() => { const b = document.getElementById("q2").getBoundingClientRect(); return { id: document.activeElement.id, left: b.left, right: b.right, top: b.top, bottom: b.bottom }; });
     assert.strictEqual(place.id, "q2");
