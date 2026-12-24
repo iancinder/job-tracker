@@ -184,8 +184,10 @@
       press(el);
       D.rawSet(el, term);
       key(el, "Enter"); key(el, "Enter", "keyup");
-      const tried = new Set();
-      const ready = () => { if (pills().length > count) return []; const o = openOptions(el).filter((x) => !/^(no items|search results|loading)/i.test(optionText(x))); return o.length ? o : null; };
+      const tried = new Set(), asked = Date.now();
+      // "No Items" is the final word once the search has had time to run.
+      const none = () => Date.now() - asked > 700 && all("[data-automation-id=activeListContainer], [data-automation-activepopup=true]").some((p) => visible(p) && /^no (items|results|matches)\b/i.test(clean(p.textContent)));
+      const ready = () => { if (pills().length > count || none()) return []; const o = openOptions(el).filter((x) => !/^(no items|search results|loading)/i.test(optionText(x))); return o.length ? o : null; };
       const options = await until(ready, 3500);
       if (pills().length > count) return { ok: true, shown: pillText(pills().at(-1)) };
       await sleep(200);
@@ -302,6 +304,7 @@
         const want = part("Month") ? `${String(d.month).padStart(2, "0")}/${d.year}` : d.year;
         return get() === want ? { ok: true, shown: want } : fail("The site did not accept the date");
       },
+      clear: async () => { await type("Year", ""); if (part("Month")) await type("Month", ""); },
     };
   }
 
@@ -344,8 +347,10 @@
         groups.get(id).push(el);
         continue;
       }
-      if (!visible(el) || el.type === "password") { if (!(el.localName === "select" && reachable(el))) continue; }
-      if (el.localName !== "select" && (D.trap(el) || (/^search\b/i.test(el.placeholder) && !el.labels?.length && !isTypeahead(el)))) continue;
+      // Once a choice is made, react-select hides its text box but the question is still there.
+      const chosen = isTypeahead(el) && boxOf(el) !== el && visible(boxOf(el));
+      if ((!visible(el) && !chosen) || el.type === "password") { if (!(el.localName === "select" && reachable(el))) continue; }
+      if (el.localName !== "select" && (!chosen && D.trap(el) || (/^search\b/i.test(el.placeholder) && !el.labels?.length && !isTypeahead(el)))) continue;
       if (el.localName === "select") add(selectField(el), el);
       else if (el.localName === "textarea") add(textField(el), el);
       else if (TEXT.test(el.type) && el.getAttribute("role") !== "searchbox") {
@@ -359,7 +364,8 @@
       if (inChrome(els[0])) return null;
       if (els[0].type === "radio") return groupField(els, false);
       if (els.length > 1) return groupField(els, true);
-      const el = els[0], label = choiceText(el);
+      const el = els[0], own = choiceText(el), above = /^(yes|no|i (agree|accept|acknowledge|understand|confirm|consent)|agree|accept|acknowledge(\/accept)?|confirm(ed)?|true)[.!]?$/i.test(own) ? clean(labelOf(el, true)) : "";
+      const label = above && above !== own ? `${above} (${own})` : own;
       return { kind: "check", el, box: el.labels?.[0] || el.parentElement, label, required: requiredOf(el, label), get: () => el.checked ? "Yes" : "", set: async (a) => typeof a.yes === "boolean" ? { ok: await setChecked(el, a.yes), shown: a.yes ? "Checked" : "Not checked" } : fail("Not in your profile yet") };
     }).filter(Boolean);
     const place = (f) => f.el;
