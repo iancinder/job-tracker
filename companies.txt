@@ -40,3 +40,25 @@ Whoop | https://jobs.ashbyhq.com/whoop
 Ouster | https://jobs.ashbyhq.com/ouster
 Aeva | https://jobs.lever.co/aeva
 Rocket Lab | https://boards.greenhouse.io/rocketlab
+
+# Found missing in December 2026 when checked against jobs seen elsewhere on the web.
+Kairos Power | https://job-boards.greenhouse.io/kairospower
+Olsson | https://job-boards.greenhouse.io/olsson
+DLR Group | https://job-boards.greenhouse.io/dlrgroup
+Re:Build Manufacturing | https://job-boards.greenhouse.io/rebuildmanufacturing
+Archer Aviation | https://job-boards.greenhouse.io/archer56
+Jump Trading | https://job-boards.greenhouse.io/jumptrading
+TKDA | https://jobs.lever.co/tkda
+Foth | https://jobs.lever.co/foth
+ms consultants | https://jobs.lever.co/msconsultants
+Nexus Engineering Group | https://jobs.lever.co/nexuse-group
+Spinor Energy | https://jobs.ashbyhq.com/spinorenergy
+OpenAI | https://jobs.ashbyhq.com/openai
+Associated Electric Cooperative | https://aeci.wd1.myworkdayjobs.com/AECI
+Duke Energy | https://dukeenergy.wd1.myworkdayjobs.com/Search
+Idaho Power | https://idahopowercompany.wd1.myworkdayjobs.com/External
+IMEG | https://imeg.wd1.myworkdayjobs.com/Imeg_Careers
+Silicon Labs | https://silabs.wd1.myworkdayjobs.com/SiliconLabsCareers
+Bridgestone | https://bridgestone.wd5.myworkdayjobs.com/External
+DuPont | https://dupont.wd5.myworkdayjobs.com/Jobs
+Broadcom | https://broadcom.wd1.myworkdayjobs.com/External_Career
