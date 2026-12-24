@@ -102,6 +102,18 @@
     return [...(el.labels || [])];
   }
 
+  // Some web components carry the question on the component itself, as an attribute or a slotted element.
+  function component(el, group = false) {
+    const others = (n) => all(FREE).some((x) => x !== el && !holds(el, x) && !(group && /^(radio|checkbox)$/.test(x.type)) && holds(n, x) && visible(x));
+    for (let n = el, i = 0; n && n !== document.body && i < 12; n = up(n), i++) {
+      if (!n.localName.includes("-") || /(radio|checkbox|option|button)$/.test(n.localName)) continue;
+      const text = clean(n.getAttribute("label")) || words([...n.children].find((c) => /^label(-content)?$/.test(c.slot)));
+      if (text && (GENERIC.test(text) || others(n))) return null;
+      if (text) return { text, required: n.hasAttribute("required") && n.getAttribute("required") !== "false" || n.getAttribute("aria-required") === "true" };
+    }
+    return null;
+  }
+
   // The wording a person would read as this control's question.
   function labelOf(el, group = false) {
     const good = (t) => t && t.length < 5000 && !GENERIC.test(t) ? t : "";
@@ -118,6 +130,8 @@
       const t = good(ariaLabel(el)) || good(clean(root(el).host?.getAttribute("accessible-name"))); // SAP's own date boxes
       if (t) return t;
     }
+    const part = el.getRootNode().host || el.localName.includes("-") ? component(el, group) : null;
+    if (part) return good(ariaLabel(el)) || part.text;
     const own = el.closest("[role=radiogroup],[role=group],fieldset");
     if (own) {
       const t = good(ariaLabel(own)) || good(words(own.querySelector("legend")));
@@ -162,6 +176,7 @@
     if (twin.getAttribute("i_required") === "true") return true;
     const said = [...(twin.labels || []), ...(el.getAttribute("aria-labelledby") || "").split(/\s+/).map((id) => id && byId(el, id))].filter((l) => l && !/^(radio|checkbox)$/.test(l.control?.type));
     if (said.some((l) => l.querySelector("img[alt*=mandatory i], img[alt*=required i]") || [l.previousElementSibling, l.nextElementSibling].some((n) => n && /required/i.test(n.className) && /^[*✱]/.test(clean(n.textContent))))) return true;
+    if (el.getRootNode().host && component(el)?.required) return true;
     if (el.getAttribute("aria-required") === "false" || /\(optional\)/i.test(label)) return false;
     const title = titleOf(el);
     if (title === false) return starred(label); // the heading, and its star, are another question's
@@ -180,6 +195,8 @@
       if (e.isTrusted && !state.busy) { const t = e.composedPath()[0]; touched.add(t); if (t.id) touchedIds.add(t.id); const b = t.closest?.(BLOCK); if (b) touched.add(b); }
     }, true);
   }
+  // A drawn radio is no input, so choosing one sends no change event.
+  document.addEventListener("click", (e) => { if (e.isTrusted && !state.busy) claim(e.composedPath().find((n) => n.matches?.("[role=radio]"))); }, true);
   const claim = (el) => { if (!el) return; touched.add(el); if (el.id) touchedIds.add(el.id); };
   // Picking from a drawn dropdown changes no input, so remember which dropdown was opened and claim it when a choice is pressed.
   let opened = null;

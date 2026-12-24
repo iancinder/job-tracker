@@ -8,7 +8,7 @@
     ["Greenhouse", /(^|\.)greenhouse\.io$/],
     ["Lever", /(^|\.)lever\.co$/, () => /\/apply/.test(location.pathname)],
     ["Ashby", /(^|\.)ashbyhq\.com$/],
-    ["SmartRecruiters", /(^|\.)smartrecruiters\.com$/], ["Workable", /(^|\.)workable\.com$/], ["iCIMS", /(^|\.)icims\.com$/],
+    ["SmartRecruiters", /(^|\.)(smartrecruiters\.com|smartr\.me)$/], ["Workable", /(^|\.)workable\.com$/], ["iCIMS", /(^|\.)icims\.com$/],
     ["Jobvite", /(^|\.)jobvite\.com$/], ["Oracle", /(^|\.)oraclecloud\.com$/], ["SuccessFactors", /(^|\.)(successfactors|sapsf)\.(com|eu)$/],
     ["UKG", /(^|\.)(ultipro|ukg)\.(com|net)$/], ["Paylocity", /(^|\.)paylocity\.com$/], ["Rippling", /(^|\.)rippling\.com$/],
     ["Dayforce", /(^|\.)dayforcehcm\.com$/], ["Taleo", /(^|\.)taleo\.net$/], ["BambooHR", /(^|\.)bamboohr\.com$/],
@@ -32,7 +32,31 @@
     return false;
   };
 
-  function detect() {
+  // What a site adds to the address as an application moves from step to step.
+  const STEP = /(\/[\w.-]{0,12}(apply|application|autofillwithresume|step|screening|question|section|page|personal|profile|experience|education|eeo|disclos|voluntary|review|additional|information|resume|contact|preliminary|details)[\w.-]{0,16}(\/\d{1,2})?)+\/?$/i;
+  const without = (p) => p.replace(STEP, "");
+  const sameFlow = (from, to) => from === to || from.length > 1 && to.startsWith(`${from.replace(/\/$/, "")}/`) || without(from) !== from && without(to) !== to && without(from) === without(to);
+
+  // The button that moves an application on, if this page shows one. Only for wording and noticing: it is never pressed.
+  const onward = () => all("button, a, input[type=submit], input[type=button], [role=button]").filter(visible).map((b) => (b.localName === "input" ? b.value : JAF.dom.buttonText(b)).trim())
+    .find((t) => t.length < 40 && /^((save|agree) (and|&) )?(next|continue|proceed|review|submit|send|finish)\b/i.test(t));
+
+  // A later page often holds only a few plain questions, too little to tell by itself.
+  function laterPage() {
+    const shown = all("input, select, textarea, [role=radio], [role=combobox]").filter((el) => el.type !== "hidden" && reachable(el) && !el.closest("header, nav, footer, [role=search], #onetrust-consent-sdk, [id*=cookie i]"));
+    if (shown.some((el) => el.type === "password") || /thank you for (applying|your application|your interest)|application (has been |was )?(successfully )?(submitted|received)/i.test(document.body.innerText)) return false;
+    const asks = shown.filter((el) => el.type !== "search" && !/search|keyword|filter/i.test(`${el.name || ""} ${el.id} ${el.placeholder || ""} ${labelOf(el)}`));
+    return asks.length > 2 || asks.length > 0 && Boolean(onward());
+  }
+
+  // continuing: an application was being filled here a moment ago, and this is a page of the same one.
+  function detect(continuing = false) {
+    const found = first();
+    if (found || !continuing || known?.[2] && !known[2]() || !laterPage()) return found;
+    return { name: known?.[0] || here.replace(/^www\./, ""), known: Boolean(known) };
+  }
+
+  function first() {
     const drawn = known ? null : MARKUP.find(([, css]) => document.querySelector(css));
     const name = known?.[0] || drawn?.[0] || "";
     if (known?.[2] && !known[2]()) return null;
@@ -59,5 +83,5 @@
     return score >= (known || drawn ? 3 : 5) ? { name: name || here.replace(/^www\./, ""), known: Boolean(known) } : null;
   }
 
-  JAF.sites = { detect, isResumeInput, underResume, known: known?.[0] || "", visible };
+  JAF.sites = { detect, sameFlow, onward, isResumeInput, underResume, known: known?.[0] || "", visible };
 })();

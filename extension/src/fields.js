@@ -313,15 +313,20 @@
   // Oracle draws choices as pills: buttons that act as radios, with no real radio behind them.
   function pillsField(box, pills) {
     const label = labelOf(box, true) || clean(box.getAttribute("aria-label"));
-    const on = (b) => b.getAttribute("aria-checked") === "true" || b.getAttribute("aria-pressed") === "true";
-    const text = (b) => clean(b.innerText || b.textContent) || clean(b.getAttribute("aria-label"));
+    const inner = (b) => D.shadow(b)?.querySelector("input[type=radio]");
+    const on = (b) => b.getAttribute("aria-checked") === "true" || b.getAttribute("aria-pressed") === "true" || b.matches("[role=radio][checked]:not([checked=false])") || Boolean(inner(b)?.checked);
+    const text = (b) => clean(b.innerText || b.textContent) || clean(b.getAttribute("aria-label")) || clean(b.getAttribute("label")) || words(D.shadow(b)?.querySelector("label"));
     return {
       kind: "radio", el: pills[0], els: pills, box, label, required: requiredOf(box, label), get: () => pills.filter(on).map(text).join(", "),
       set: async (a) => {
         const texts = pills.map(text), i = pick(a, texts);
         if (i < 0) return { ...fail("None of the choices clearly matches"), options: texts };
         if (!on(pills[i])) press(pills[i]); // pressing a chosen pill clears it
-        return { ok: Boolean(await until(() => on(pills[i]), 800)), shown: texts[i], options: texts };
+        // A component can listen on something inside itself instead of on itself.
+        const within = inner(pills[i]) || D.shadow(pills[i])?.querySelector("label, div, span");
+        if (within && !await until(() => on(pills[i]), 500)) press(within);
+        const ok = Boolean(await until(() => on(pills[i]), 800));
+        return { ok, why: ok ? "" : "I could not tell whether the site took this choice", shown: texts[i], options: texts };
       },
     };
   }
@@ -445,6 +450,16 @@
       const pills = all("button[role=radio], button[aria-pressed]", box).filter(visible);
       if (pills.length > 1 && !box.querySelector("input:not([type=hidden])")) add(pillsField(box, pills), ...pills);
     }
+    // Radios drawn as components or plain elements. Those built around a real radio are read through that.
+    const drawn = new Map();
+    for (const el of all("[role=radio]:not(input):not(button)", from)) {
+      if (used.has(el) || !shown(el) || el.getAttribute("aria-disabled") === "true" || el.querySelector("input[type=radio]")) continue;
+      let box = D.up(el);
+      while (box && !box.matches("[role=radiogroup], fieldset") && !/radio-?group$/.test(box.localName)) box = D.up(box);
+      box ||= el.parentElement || D.up(el);
+      drawn.set(box, [...(drawn.get(box) || []), el]);
+    }
+    for (const [box, els] of drawn) if (els.length > 1) add(pillsField(box, els), ...els, ...els.map((e) => D.shadow(e)?.querySelector("input[type=radio]")).filter(Boolean));
     for (const frame of all("iframe.tox-edit-area__iframe", from)) {
       const el = D.byId(frame, frame.id.replace(/_ifr$/, ""));
       if (el && visible(frame)) add(richField(frame, el), el);

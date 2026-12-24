@@ -31,17 +31,47 @@
   const memo = { set: (k) => { try { sessionStorage.setItem(`jaf-${k}`, Date.now()); } catch { /* no storage here */ } }, drop: (k) => { try { sessionStorage.removeItem(`jaf-${k}`); } catch { /* same */ } },
     recent: (k, ms) => { try { return Number(sessionStorage.getItem(`jaf-${k}`)) > Date.now() - ms; } catch { return false; } } };
 
+  // Which application this tab is in the middle of, so that its next page is recognised, also after a reload.
+  // It only says that a page belongs to an application. Whether a site may be filled is never read from here, since the page could write it.
+  let flow = null;
+  try { flow = JSON.parse(sessionStorage.getItem("jaf-flow")); } catch { /* none, or no storage */ }
+  const continuing = () => Boolean(Array.isArray(flow?.paths) && flow.at > Date.now() - 45 * 60000 && flow.paths.some((p) => JAF.sites.sameFlow(String(p), location.pathname)));
+  function onIt() {
+    flow = { at: Date.now(), paths: [continuing() ? flow.paths[0] : location.pathname, location.pathname], own: continuing() && Array.isArray(flow.own) ? flow.own : [] };
+    keepFlow();
+  }
+  const keepFlow = () => { try { sessionStorage.setItem("jaf-flow", JSON.stringify(flow)); } catch { /* no storage here */ } };
+
+  // Going back to an earlier page draws its boxes anew, so the person's own answers are also known by question and value.
+  // Only a short number is kept, never the answer.
+  const sum = (f) => { let h = 7; for (const c of `${letters(f.label)}|${f.get()}`) h = (h * 31 + c.codePointAt(0)) | 0; return h; };
+  let edited = false;
+  function keepEdits() {
+    if (!edited || !flow || !site || state.busy) return;
+    edited = false;
+    for (const f of JAF.fields.collect(JAF.fields.scope(site.known))) if (touchedField(f) && f.get() && !flow.own.includes(sum(f))) flow.own.push(sum(f));
+    flow.own = flow.own.slice(-200);
+    keepFlow();
+  }
+
+  // A frame can be ready before the page around it is listening, so repeat the latest news until it is heard.
+  let news = 0;
+  async function tellTop(status) {
+    const mine = ++news;
+    for (let i = 0; i < 10 && mine === news && !gone; i++) { if (await ask(status)) return; await sleep(400); }
+  }
+
   function report() {
     if (site?.known) memo[phase === "working" ? "set" : "drop"]("working");
     const status = { type: "status", frame, site: site?.name || "", host: location.hostname, framed: !isTop, once, phase, message, items: [...items.values()].map(({ id, label, state, was, now, why }) => ({ id, label, state, was, now, why })) };
     if (isTop) JAF.panel.show(status, async (c) => command(c));
-    else { window.top.postMessage({ autofillFrame: frame }, "*"); ask(status); } // the hello tells the panel which frame this is
+    else { window.top.postMessage({ autofillFrame: frame }, "*"); tellTop(status); } // the hello tells the panel which frame this is
   }
 
   async function command(c) {
     if (!chrome.runtime?.id) { retire(); return null; }
     if (c.do === "fill") {
-      if (!(site ||= JAF.sites.detect())) return false;
+      if (!(site ||= JAF.sites.detect(continuing()))) return false;
       if (c.always) await ask({ type: "site", on: true });
       seen = new WeakMap(); rowsDone = new Set(); started = true;
       // Corrections still in place stay on the list; everything else is looked at afresh.
@@ -70,7 +100,7 @@
 
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (sender.id !== chrome.runtime.id) return;
-    if (msg.type === "status" && isTop) JAF.panel.show(msg, (c) => ask({ type: "command", frameId: msg.frameId, frame: msg.frame, ...c }));
+    if (msg.type === "status" && isTop) { JAF.panel.show(msg, (c) => ask({ type: "command", frameId: msg.frameId, frame: msg.frame, ...c })); reply(true); }
     if (msg.type === "profile-changed") { stale = true; if (phase === "setup") { phase = ""; schedule(50); } }
     if (msg.type === "toolbar") {
       if (isTop && JAF.panel.reopen()) return reply(true);
@@ -113,7 +143,8 @@
     info: (text) => put({ label: text, el: null }, "ask", { why: "" }),
   };
 
-  const byHand = (f) => userTouched(f.el) || (f.els || []).some(userTouched);
+  const touchedField = (f) => userTouched(f.el) || (f.els || []).some(userTouched);
+  const byHand = (f) => touchedField(f) || Boolean(flow?.own?.length && f.get() && flow.own.includes(sum(f)));
 
   const bareUrl = (s) => clean(s).toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
   function already(f, a, now) {
@@ -362,10 +393,21 @@
   const stepName = () => location.pathname + clean(document.querySelector("[data-automation-id=progressBarActiveStep]")?.textContent) +
     ["autofillWithResume", "signInContent", "file-upload-input-ref"].filter((id) => document.querySelector(`[data-automation-id=${id}]`)).join();
 
+  // Some sites keep every step on the page and show one at a time.
+  const inSight = (f) => f.el?.isConnected && (visible(f.el) || visible(f.box));
+  function turned() {
+    if (site.name === "Workday") return false; // it names its steps, and redraws its boxes all the time
+    const on = [...items.values()].map((i) => i.field).filter((f) => f.el);
+    if (!on.length || on.some(inSight)) return false;
+    const now = JAF.fields.collect(JAF.fields.scope(site.known)); // the same questions drawn anew are the same page
+    return now.length > 0 && !on.some((f) => now.some((n) => f.el.id && f.el.id === n.el.id && letters(f.label).endsWith(letters(n.label)) || letters(f.label) === letters(n.label)));
+  }
+
   function newStep() {
-    if (stepName() === step) return;
+    if (stepName() === step && !turned()) return;
+    if (turned()) seen = new WeakMap();
     state.arrived?.(); // pressing Continue on the last step was not a go-ahead for this one
-    step = stepName(); for (const [k, i] of items) if (site.name === "Workday" || !i.field.el?.isConnected) items.delete(k); rowsDone = new Set(); attached = attached && site.name !== "Workday";
+    step = stepName(); for (const [k, i] of items) if (site.name === "Workday" || !inSight(i.field)) items.delete(k); rowsDone = new Set(); attached = attached && site.name !== "Workday";
   }
 
   function summary() {
@@ -373,7 +415,8 @@
     if (!items.size) return site.name === "Workday" ? "Nothing to fill in on this step." : "Nothing to fill in here.";
     const bad = [...items.values()].filter((i) => i.site).length;
     if (bad) return `Workday did not accept this page yet. See ${bad === 1 ? "the item" : `the ${bad} items`} it marked under Needs you.`;
-    const then = document.querySelector("[data-automation-id=pageFooterNextButton], [data-automation-id=bottom-navigation-next-button]") ? "press Save and Continue. I fill in the next page too." : "submit it yourself.";
+    const then = document.querySelector("[data-automation-id=pageFooterNextButton], [data-automation-id=bottom-navigation-next-button]") ? "press Save and Continue. I fill in the next page too." :
+      /^(next|continue|proceed|save)/i.test(JAF.sites.onward() || "") ? `press ${JAF.sites.onward()}. I fill in the next page too.` : "submit it yourself.";
     return n ? `Done, except for ${n} ${n === 1 ? "item" : "items"} below. Check it over, then ${then}` : `Done. Check it over, then ${then}`;
   }
 
@@ -383,7 +426,7 @@
     try {
       if (!profile || stale) { profile = await ask({ type: "profile" }); stale = false; }
       if (!profile) { phase = "setup"; report(); return; }
-      newStep();
+      newStep(); onIt();
       phase = "working"; message = "Filling in the application…"; report();
       if (site.name === "Workday") {
         const link = document.querySelector("a[data-automation-id=autofillWithResume]");
@@ -464,21 +507,35 @@
     await look();
   }
 
+  // Changes inside web components, and steps shown by a style, tell the observer nothing. So also check now and then for
+  // boxes that were not showing before: once filling has begun, or where an application is expected.
+  let showing = new Set();
+  async function beat() {
+    if (gone) return;
+    const began = performance.now();
+    if (!document.hidden && !running && (started || JAF.sites.known || continuing())) {
+      const now = new Set(all("input, select, textarea, [role=radio], [role=combobox], [aria-haspopup=listbox]").filter((el) => el.type !== "hidden" && visible(el)));
+      if ([...now].some((el) => !showing.has(el))) schedule(200);
+      showing = now;
+    }
+    setTimeout(beat, Math.max(1200, (performance.now() - began) * 30));
+  }
+
   // The same page can go from one job to another without reloading. Nothing carries over between them.
   const jobPath = () => location.pathname.replace(/\/(apply|application|autofillWithResume|applyManually)?\/?$/, "");
   function left() {
-    if (site && phase) { if (isTop) JAF.panel.hide(); else ask({ type: "status", frame, phase: "left" }); }
+    if (site && phase) { if (isTop) JAF.panel.hide(); else { news++; ask({ type: "status", frame, phase: "left" }); } }
     site = null;
   }
   function arrive() {
-    if (job && job !== jobPath()) { D.forget(); items.clear(); seen = new WeakMap(); rowsDone = new Set(); attached = started = false; phase = step = ""; watching = null; }
+    if (job && job !== jobPath() && !continuing()) { D.forget(); items.clear(); seen = new WeakMap(); rowsDone = new Set(); attached = started = false; phase = step = ""; watching = null; }
     else if (started && phase) report();
     job = jobPath();
   }
 
   async function look() {
     const began = performance.now();
-    const found = JAF.sites.detect();
+    const found = JAF.sites.detect(continuing());
     cost = performance.now() - began;
     if (!found) { left(); return; }
     const fresh = !site;
@@ -494,7 +551,7 @@
       if (!isTop && !site.known && !s.auto && (innerWidth < 240 || innerHeight < 150)) return;
       if (!s.ready) { phase = "setup"; report(); return; }
       if (!site.known && !s.auto) { if (phase !== "offer") { phase = "offer"; report(); } return; }
-      const resumed = site.known && memo.recent("working", 20000);
+      const resumed = continuing() || site.known && memo.recent("working", 20000);
       const boxes = resumed ? [] : all("input, select, textarea").filter((el) => el.type !== "hidden" && reachable(el)), first = boxes.find((el) => !D.concealed(el)) || boxes[0];
       if (site.name !== "Workday" && first && !await inView(first)) { if (phase !== "waiting") { phase = "waiting"; report(); } watch(first); return; }
       started = true;
@@ -503,7 +560,7 @@
     }
     const fields = JAF.fields.collect(JAF.fields.scope(site.known));
     cost = performance.now() - began;
-    if (fresh || stepName() !== step || fields.some((f) => !seen.has(f.el))) return void ((await ask({ type: "settings" }))?.paused || run());
+    if (fresh || stepName() !== step || turned() || fields.some((f) => !seen.has(f.el))) return void ((await ask({ type: "settings" }))?.paused || run());
     const before = [...items.values()].filter((i) => i.site).length;
     complaints();
     if ([...items.values()].filter((i) => i.site).length !== before) { message = summary(); report(); }
@@ -521,9 +578,17 @@
   document.addEventListener("click", (e) => { if (e.isTrusted && started && e.composedPath()[0].closest?.("[data-automation-id=pageFooterNextButton], [data-automation-id=bottom-navigation-next-button]")) { complained.clear(); schedule(1200); } }, true);
   let check = 0;
   for (const t of ["input", "change", "click"]) document.addEventListener(t, (e) => { if (e.isTrusted && items.size) { clearTimeout(check); check = setTimeout(recheck, 500); if (t === "click" && started) schedule(900); } }, true); // a click can open a folded section
+  // The next click may be Next, after which this page's boxes are gone, so note edits before the site hears of it.
+  for (const t of ["input", "change", "click"]) document.addEventListener(t, (e) => {
+    if (!e.isTrusted || state.busy) return;
+    if (t === "click") keepEdits();
+    if (t !== "click" || e.composedPath().some((n) => n.matches?.("[role=radio], [role=option], label, button[aria-pressed]"))) edited = true;
+  }, true);
+  addEventListener("pagehide", keepEdits);
   if (!isTop) addEventListener("resize", () => { if (!started) schedule(); });
   if (!isTop) addEventListener("pagehide", left); // a form in a frame can be taken away with the frame
   wake();
+  setTimeout(beat, 1200);
   // A form can also appear with no change to the page's own elements, such as inside a component or by a style.
   for (const ms of [1500, 4000]) setTimeout(() => site || running || schedule(0), ms);
 })();
