@@ -19,7 +19,7 @@ eq("Is your eligibility is based on a work visa?", YN, "No");
 eq("Will you require CPT (Curricular Practical Training) work authorization under an F-1 visa to work in this role?", YN, "No");
 eq("U.S. Work Authorization: Are you legally authorized to work in the United States without requiring current or future employer sponsorship?", YN, "Yes");
 eq("Do you currently have valid authorization to work in the United States (e.g., F-1 OPT, F-1 STEM OPT, CPT, H-1B, TN, E-3, L-2, O-1, or other work authorization)?", YN, "Yes");
-eq("Work Authorization", ["Yes, I will require sponsorship now or in the future", "No, I will not require sponsorship"], "NONE");
+eq("Work Authorization", ["Yes, I will require sponsorship now or in the future", "No, I will not require sponsorship"], ""No, I will not require sponsorship"");
 eq("Are you legally authorized to work in the United States?", ["YES: If you currently hold a valid work permit (such as OPT, CPT, or an existing H-1B transfer).", "NO: If you do not have any active, legal authorization to work in the country right now."], "NONE");
 eq("Will you require sponsorship for employment now or in the future?", ["I am a U.S. citizen or permanent resident (Green Card holder)", "I currently hold an H-1B visa and would need a transfer"], "I am a U.S. citizen or permanent resident (Green Card holder)");
 eq("Will you now or at any time in the future require sponsorship for employment visa status (e.g. H1B, OPT)?", ["OPT", "H1B", "TN", "None", "Other"], "None");
