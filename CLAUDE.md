@@ -35,6 +35,8 @@ clear mismatches and rank the rest; do not narrow it to one specialty.
 - LinkedIn bans scraping, so it is only a manual check: add the company's own careers link.
 - Using `--systems` without the four fast systems lets stale Simplify entries in until the next full run.
 - GitHub delays or skips scheduled runs, so expect a few updates a day, not exactly twelve.
+- Cornell list jobs link only to LinkedIn or Indeed, so closure can't be checked. The page hides those
+  over 60 days old by default (`STALE_DAYS` in `docs/index.html`); the data keeps them.
 - Statuses live in each browser's local storage and do not sync.
 
 ## Open items

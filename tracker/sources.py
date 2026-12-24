@@ -126,32 +126,78 @@ def workday_posted(s):
     return (date.today() - timedelta(days=n)).isoformat() if n is not None else ""
 
 
+INTERN_KIND = re.compile(r"(?<!non-)(?<!non )\bintern(ship)?s?\b|\bco-?ops?\b|\bstudents?\b", re.I)
+
+
+def intern_filter(facets):
+    """The site's own 'Intern' job type or category as (search filter, job count).
+    Prefers whichever filter covers the most jobs; ({}, 0) when there is none."""
+    found = {}
+
+    def walk(f, param):
+        for v in f.get("values") or []:
+            if "values" in v:
+                walk(v, v.get("facetParameter") or param)
+            elif v.get("id") and INTERN_KIND.search(v.get("descriptor") or ""):
+                found.setdefault(param, []).append(v)
+    for f in facets or []:
+        walk(f, f.get("facetParameter") or "")
+    found = {p: vs for p, vs in found.items() if p and not re.search(r"locat|requisition", p, re.I)}
+    size = {p: sum(v.get("count") or 0 for v in vs) for p, vs in found.items()}
+    if not size:
+        return {}, 0
+    best = max(size, key=size.get)
+    return {best: [v["id"] for v in found[best]]}, size[best]
+
+
 def workday(board, name, term="intern"):
+    """Workday's search also matches 'internal' and 'international', which can bury every
+    internship at a large company. So use the site's own intern filter where it has one,
+    and otherwise narrow the search to next summer when the first page has no internships."""
     tenant, wd, site = board.split("/")
     base = f"https://{tenant}.{wd}.myworkdayjobs.com"
     api = f"{base}/wday/cxs/{tenant}/{site}"
-    found, count = {}, 0
-    for term in (term,):
+    found = {}
+
+    def page_of(text, facets, page):
+        return fetch_json(f"{api}/jobs", {"appliedFacets": facets, "limit": 20, "offset": page * 20, "searchText": text})
+
+    def take(posts):
+        hits = 0
+        for j in posts:
+            if not j.get("title") or not j.get("externalPath") or not is_intern(j["title"]):
+                continue
+            hits += 1
+            path = j["externalPath"]
+            loc = j.get("locationsText") or ""
+            jid = f"workday:{tenant}/{req_id(path.rsplit('/', 1)[-1])}"
+            found[jid] = dict(id=jid, title=j["title"], company=name or tenant,
+                              loc=[] if re.match(r"\d+ Locations", loc) else [loc],
+                              url=f"{base}/{site}{path}", posted=workday_posted(j.get("postedOn")), detail=api + path)
+        return hits
+
+    def read(text, facets, d=None):
+        """Read result pages until they end or, when ranked by relevance, intern titles run dry."""
         total = None
         for page in range(25):
-            d = fetch_json(f"{api}/jobs", {"appliedFacets": {}, "limit": 20, "offset": page * 20, "searchText": term})
+            d = d or page_of(text, facets, page)
             posts = d.get("jobPostings") or []
             total = total or d.get("total") or 0
-            hits = 0
-            for j in posts:
-                if not j.get("title") or not j.get("externalPath") or not is_intern(j["title"]):
-                    continue
-                hits += 1
-                path = j["externalPath"]
-                loc = j.get("locationsText") or ""
-                jid = f"workday:{tenant}/{req_id(path.rsplit('/', 1)[-1])}"
-                found[jid] = dict(id=jid, title=j["title"], company=name or tenant,
-                                  loc=[] if re.match(r"\d+ Locations", loc) else [loc],
-                                  url=f"{base}/{site}{path}", posted=workday_posted(j.get("postedOn")), detail=api + path)
-            # Results are ranked by relevance: stop once intern titles run dry.
-            if len(posts) < 20 or (page + 1) * 20 >= total or (page >= 1 and not hits):
+            hits = take(posts)
+            if len(posts) < 20 or (page + 1) * 20 >= total or (not facets and not hits):
                 break
-        count += total or 0
+            d = None
+
+    first = page_of(term, {}, 0)
+    count = first.get("total") or 0
+    read(term, {}, first)
+    if count > 20:
+        facets, size = intern_filter(first.get("facets"))
+        if size > len(found):  # otherwise the search already did as well
+            read("", facets)
+        elif not found:
+            today = date.today()
+            read(f"{term} summer {today.year + (today.month >= 7)}", {})
     return count, list(found.values())
 
 
@@ -173,7 +219,7 @@ def read_detail(job):
         locs = [i.get("location")] + (i.get("additionalLocations") or [])
         country = (i.get("country") or {}).get("descriptor") or ""
         locs = [x for x in locs if x]
-        if country and locs and len(locs) == 1:
+        if country and locs:  # it describes the first, main location
             locs[0] = locs[0] if country.lower() in locs[0].lower() else f"{locs[0]}, {country}"
         return i.get("jobDescription") or "", locs, day(i.get("startDate"))
     if "jobAd" in d:
