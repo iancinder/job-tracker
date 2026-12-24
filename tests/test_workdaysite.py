@@ -34,6 +34,10 @@ class WorkdaySite(unittest.TestCase):
         self.assertEqual(S.workday_detail({**job, "b": "workday:vhr-fhlbdm/wd5/careers"}), job["detail"])
         self.assertEqual("workday:" + S.parse_link(job["url"])[2], job["id"])
 
+    def test_detail_from_the_shared_address(self):
+        job = dict(b="workday:magna/wd3/Magna", url="https://wd3.myworkdaysite.com/en-US/recruiting/magna/Magna/job/Troy/Student_R1-1?x=1")
+        self.assertEqual(S.workday_detail(job), "https://magna.wd3.myworkdayjobs.com/wday/cxs/magna/Magna/job/Troy/Student_R1-1")
+
 
 if __name__ == "__main__":
     unittest.main()

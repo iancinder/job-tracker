@@ -8,7 +8,9 @@ or co-op with a realistic chance of an interview, including ones curated boards 
 clear mismatches and rank the rest; do not narrow it to one specialty.
 
 ## How it fits together
-- `tracker/sources.py`: one collector per job system, plus the Simplify and Cornell lists.
+- `tracker/sources.py`: the five main job systems, plus the Simplify and Cornell lists.
+- `tracker/systems/`: every further job system, one module each (Oracle, SuccessFactors, Eightfold and others).
+  `__init__.py` says what a module must have, and lists the sites that are off limits.
 - `tracker/classify.py`: filters, role areas, terms, locations. Tune what is hidden here.
 - `tracker/fit.py`: the 0 to 100 `fit` points and the tiers cut from them. Tune the order here.
 - `tracker/main.py`: polls, compares with the last run, writes `docs/data/*.json`.
@@ -19,7 +21,7 @@ clear mismatches and rank the rest; do not narrow it to one specialty.
 
 ## Commands
 - Tests: `python -m unittest -q` (standard library only, nothing to install)
-- Quick refresh without Workday, about 90 seconds:
+- Quick refresh of the four original fast systems, about 90 seconds:
   `python -m tracker.main --systems greenhouse,lever,ashby,smartrecruiters --workday-seconds 1`
 - View locally: `python -m http.server 8765 --directory docs`
 - Run on GitHub: `gh workflow run update-jobs`
@@ -35,8 +37,14 @@ clear mismatches and rank the rest; do not narrow it to one specialty.
   run log keeps growing, raise it, but keep both budgets together well under the workflow's timeout.
 - Workday answers 403 with errorCode S22, not 404, for postings that were taken down. A job is marked
   closed on that answer only when its company's search no longer lists it, and reopens if it returns.
+- Check a site's robots.txt and terms before adding it. Left out for those reasons or because they block us: Amazon,
+  Apple, Meta, TikTok, Tesla, Garmin, BambooHR, Jobvite, UKG/UltiPro, Dayforce, most Radancy sites, and the hosts in
+  `OFF_LIMITS`. Student lists still bring in some of their jobs.
+- A job first saved from a student list keeps its `url:...` id after its site gets a collector, or its company copy
+  turns up, because saved statuses hang on ids (`canonical` in `main.py`).
+- iCIMS has been offline since Dec 17, 2026, by press reports. It is the biggest system still missing.
 - LinkedIn bans scraping, so it is only a manual check: add the company's own careers link.
-- Using `--systems` without the four fast systems lets stale Simplify entries in until the next full run.
+- Using `--systems` without all systems except Workday lets stale Simplify entries in until the next full run.
 - GitHub delays or skips scheduled runs, so expect a few updates a day, not exactly twelve.
 - Cornell list jobs link only to LinkedIn or Indeed, so closure can't be checked. The page hides those
   over 60 days old by default (`STALE_DAYS` in `docs/index.html`); the data keeps them.
@@ -54,4 +62,4 @@ clear mismatches and rank the rest; do not narrow it to one specialty.
 ## Open items
 - Measure how many Workday boards GitHub's servers reach per run, then adjust `--workday-seconds`.
 - Compare against 20 to 30 jobs found on LinkedIn and add the companies that were missed.
-- Possible later: status syncing between devices, a daily email, more job systems (iCIMS, Oracle).
+- Possible later: status syncing between devices, a daily email, iCIMS, USAJOBS (needs an API key).

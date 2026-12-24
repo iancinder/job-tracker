@@ -150,7 +150,8 @@ class Repeats(unittest.TestCase):
 
 
 class Boards(unittest.TestCase):
-    """Runs a whole update with one Oracle board standing in for every system whose list can be cut short."""
+    """Runs a whole update with one Oracle board standing in for every system whose list can be cut short.
+    A second, empty board always answers, because nothing is saved when most boards fail."""
     URL = "https://acme.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/job/"
 
     def listed(self, n, **more):
@@ -165,14 +166,15 @@ class Boards(unittest.TestCase):
                 raise listed
             return len(listed), [dict(j) for j in listed]
         listing = dict(url=self.URL + "0", company_name="Acme", active=False)
+        other = dict(url="https://jobs.lever.co/other/1", company_name="Other", active=False)
         module = M.S.SYSTEMS["oracle"]
         with tempfile.TemporaryDirectory() as d, patch.object(M, "DATA", Path(d)), patch.object(M, "COMPANIES", Path(d) / "none"), \
-                patch.object(M.S, "simplify", lambda: [listing, *simplify]), patch.object(M.S, "cornell_jobs", lambda: []), \
-                patch.dict(M.S.BOARDS, oracle=poll), patch.object(module, "read", read or (lambda j: ("Work", None, ""))), \
+                patch.object(M.S, "simplify", lambda: [listing, other, *simplify]), patch.object(M.S, "cornell_jobs", lambda: []), \
+                patch.dict(M.S.BOARDS, oracle=poll, lever=lambda *a: (0, [])), patch.object(module, "read", read or (lambda j: ("Work", None, ""))), \
                 patch("sys.argv", ["main"]), redirect_stdout(StringIO()):
             M.dump("jobs.json", saved)
             (Path(d) / "health.json").write_text(json.dumps({"boards": health or {}}))
-            M.main()
+            self.assertEqual(M.main(), 0)
             return {j["id"]: j for name in ("jobs.json", "filtered.json") for j in M.load(name, [])}
 
     def board(self):

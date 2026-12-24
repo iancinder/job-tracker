@@ -208,7 +208,9 @@ def workday(board, name, term="intern"):
 def workday_detail(job):
     """Description address for a Workday job saved by an earlier run."""
     tenant = job["b"].split(":", 1)[1].split("/")[0]
-    base, path = job["url"].split("?")[0].split("myworkdayjobs.com", 1)
+    # wd1.myworkdaysite.com/[en-US/]recruiting/<tenant>/<site>/job/... is the same page at a second address
+    url = re.sub(r"//(wd\d+)\.myworkdaysite\.com(/[\w-]+)?/recruiting/[^/]+", rf"//{tenant}.\1.myworkdayjobs.com", job["url"].split("?")[0])
+    base, path = url.split("myworkdayjobs.com", 1)
     path = re.sub(r"^/[a-z]{2}(-[A-Za-z]{2})?/|/apply(/.*)?$", lambda m: "/" if m.start() == 0 else "", path)  # student lists' links vary
     return f"{base}myworkdayjobs.com/wday/cxs/{tenant.replace('-', '_')}{path}"
 
