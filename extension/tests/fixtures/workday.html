@@ -121,6 +121,13 @@ function parse() {
   const v = m.values, bul = "\u2022 ";
   Object.assign(v, { "name--legalName--firstName": "Austin", "name--legalName--lastName": "Jordan Rivera TX", "address--city": "Austin, TX | 512", "phoneNumber--phoneNumber": "512555" });
   const put = (kind, vals) => { const id = next++; m[kind].push(id); const p = (kind === "exp" ? "workExperience-" : "education-") + id + "--"; for (const [k, x] of Object.entries(vals)) if (k === "current") m.checks[p + "currentlyWorkHere"] = x; else if (/Year$|Date$|Attended$/.test(k)) v[p + k] = { ...x, fresh: true, hadMonth: false }; else v[p + k] = x; return p; };
+  // Tests can hand in their own misreading: window.PARSED = { exp, edu, skills }.
+  if (window.PARSED) {
+    for (const x of window.PARSED.exp) put("exp", { jobTitle: "", companyName: "", location: "", startDate: {}, endDate: {}, roleDescription: "", ...x });
+    for (const { school, field, ...x } of window.PARSED.edu) { const q = put("edu", { firstYearAttended: {}, lastYearAttended: {}, gradeAverage: "", ...x }); if (school) m.pills[q + "schoolName"] = [school]; if (field) m.pills[q + "fieldOfStudy"] = [field]; }
+    m.pills["skills--skills"] = window.PARSED.skills || [];
+    return;
+  }
   // Title and company swapped, still marked as ended, wrong dates, bullets run together out of order.
   put("exp", { jobTitle: "Longhorn Solar Racing", companyName: "Embedded Engineer", location: "Solar Racing Aug 2026", startDate: { Month: "8", Year: "2006" }, endDate: { Month: "1", Year: "2026" }, roleDescription: "drive cycles. - Built a hardware-in-the-loop bench that replays 40 recorded - Wrote CAN bus firmware in C for a battery" });
   // One job split in two.
@@ -173,5 +180,6 @@ function draw() {
   wire();
 }
 document.addEventListener("keydown", (e) => { if (e.keyCode === 27) closePopup(); });
+if (window.PARSED) { CATALOG.school.push(...(window.PARSED.schools || [])); m.file = "resume.pdf"; m.step = 3; parse(); }
 draw();
 </script></body></html>
