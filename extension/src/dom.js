@@ -313,7 +313,7 @@
     if (before.size && (el.getAttribute("aria-expanded") === "true" || mine && [...before].every((o) => mine.contains(o)))) return [...before];
     const list = () => { const o = openOptions(el); return o.some((x) => !before.has(x)) || o.length && el.getAttribute("aria-expanded") === "true" ? o : null; };
     const tries = [() => press(target), () => { focus(el); key(el, "ArrowDown"); }, () => tap(target), () => { if (!el.matches("input, textarea")) key(el, " "); }]; // not Enter: pages submit on it
-    for (const t of tries) { t(); const o = await until(list, 700); if (o) return o; }
+    for (const t of tries) { t(); const o = await until(list, 700) || loading(el) && await until(() => !loading(el) && list(), 5000); if (o) return o; }
     return null;
   }
 
@@ -409,7 +409,9 @@
   const OPTION = "[role=option], [data-automation-id=promptOption], [data-automation-id=promptLeafNode], .select__option, .select2-results__option, .cx-select__list-item, .dropdown-results > div, .dropdown-location, .chosen-results li, .ui-menu-item, .pac-item, .ant-select-item-option, .rw-list-option, spl-select-option, [class*='MenuItem']";
   // "Searching…" and "could not be loaded" are drawn as if they were choices.
   const NOTICE = ".select2-results__message, .loading-results, .cx-select__no-results";
-  const openOptions = (el) => optionsOf(el).filter((o) => !o.matches(NOTICE));
+  const pending = (o) => /^(loading|searching)( (options|results|more|more results))?[.…]*$/i.test(optionText(o));
+  const openOptions = (el) => optionsOf(el).filter((o) => !o.matches(NOTICE) && !pending(o));
+  const loading = (el) => optionsOf(el).some(pending); // the list is open, and its choices are still on their way
   function optionsOf(el) {
     const outer = el.closest("[aria-owns], [aria-haspopup=listbox]");
     const ids = [el.getAttribute("aria-controls"), outer?.getAttribute("aria-owns"), outer?.getAttribute("aria-controls"), el.getAttribute("aria-owns"), el.querySelector?.("input")?.getAttribute("aria-controls")].filter(Boolean).join(" ").split(/\s+/);
@@ -423,5 +425,5 @@
   const innermost = (list) => list.filter((o) => !list.some((p) => p !== o && o.contains(p)));
   const optionText = (o) => clean(o.getAttribute("aria-label") && !clean(o.textContent) ? o.getAttribute("aria-label") : o.innerText || o.textContent);
 
-  JAF.dom = { touch: (el) => touched.add(el), sleep, until, all, visible, reachable, words, labelOf, labelsFor, requiredOf, starred, BLOCK, datePart, state, quiet, focus, forget, userTouched, trap, concealed, face, unfold, press, tap, acted, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, up, holds, buttonText, letters, norm, clean };
+  JAF.dom = { touch: (el) => touched.add(el), sleep, until, all, visible, reachable, words, labelOf, labelsFor, requiredOf, starred, BLOCK, datePart, state, quiet, focus, forget, userTouched, trap, concealed, face, unfold, press, tap, acted, key, rawSet, setText, setChecked, same, openOptions, loading, optionText, shadow, byId, up, holds, buttonText, letters, norm, clean };
 })();

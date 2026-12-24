@@ -12,6 +12,16 @@ const is = (got, want, name) => { count++; try { assert.strictEqual(got, want); 
 const eq = (label, options, want, p, kind) => is(choose(label, options, p, kind), want, label);
 const typed = (label, want, extra, p) => is(type(label, extra, p), want, label);
 
+// Wordings missed on real Greenhouse forms
+eq("How would you describe your racial/ethnic background? (mark all that apply)", ["Black or of African descent", "East Asian", "Middle Eastern or North African", "White or European", "I don't wish to answer"], "White or European");
+eq("Please indicate your race / ethnic group (choose all that apply)", ["Hispanic or Latino", "Middle Eastern or North African", "White (Not of Hispanic Origin)"], "White (Not of Hispanic Origin)");
+eq("Do you require work authorization?", ["Yes", "No", "Unknown"], "No");
+typed("What is the zip code of your primary residence?", "78701");
+typed("What is the zip code of your current employer?", "ASK");
+typed("Who is your current or previous employer?", "Longhorn Solar Racing");
+typed("If located in the US, in what city and state do you reside?", "Austin, TX");
+typed("Where are you currently located? (city, state)", "Austin, TX");
+
 // Sponsorship and work authorization
 eq("Are you legally authorized to work in the United States?*", YN, "Yes");
 eq("Will you now or in the future require sponsorship for employment visa status (e.g., H-1B visa status, current F-1 visa)?", YN, "No");

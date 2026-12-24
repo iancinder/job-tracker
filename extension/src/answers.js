@@ -113,7 +113,7 @@
 
   function current(profile) { return (profile.education || []).find((e) => e.current) || (profile.education || [])[0] || {}; }
   // "White", "White or Caucasian" and "White (Not Hispanic or Latino)", but not "White - British" or "White and Asian".
-  const sameRace = (race) => new RegExp(`^(i am |i identify as )?${esc(race)}( ?(\\/|or|,|-|–) ?(caucasian|european american))?( american)?\\s*(\\(caucasian\\)|\\(u\\.?s\\.?a?\\.?\\)|\\(united states[^)]*\\)|[(,\\-–:]*\\s*((not|non)[- ]hispanic|(a )?persons?).*)?[.*]?$`, "i");
+  const sameRace = (race) => new RegExp(`^(i am |i identify as )?${esc(race)}( ?(\\/|or|,|-|–) ?(caucasian|european american|european))?( american)?\\s*(\\(caucasian\\)|\\(u\\.?s\\.?a?\\.?\\)|\\(united states[^)]*\\)|[(,\\-–:]*\\s*((not|non)[- ](of )?hispanic|(a )?persons?).*)?[.*]?$`, "i");
   function lastJob(profile) {
     const jobs = (profile.experience || []).filter((e) => e.kind !== "project");
     return jobs.find((e) => e.current) || jobs[0] || {};
@@ -172,7 +172,7 @@
       if (!known(a.race)) return ask("Not in your profile yet");
       // One list for both: "Hispanic or Latino" there covers any race. Without that choice, it is left to the person.
       if (a.hispanic === true) return isChoice ? { key: "race", prefer: [/^(i am |i identify as )?(hispanic|latin[oxa])/i], check: true } : ask("Depends on how this form combines race and ethnicity");
-      return { key: "race", text: a.race, prefer: [sameRace(a.race), ...(a.hispanic === false ? [/^(no\W+)?(i am )?(not|non)[- ]hispanic/i] : [])], check: a.hispanic === null || a.hispanic === undefined };
+      return { key: "race", text: a.race, prefer: [sameRace(a.race), ...(a.hispanic === false ? [/^(no\W+)?(i am )?(not|non)[- ](of )?hispanic/i] : [])], check: a.hispanic === null || a.hispanic === undefined };
     }
     if (/veteran|military (service|status)|(served|serving|serve) in the (u\.?s|united states|armed|military|army|navy|air force|marine|national guard|reserves|coast guard)|armed forces|served in the/.test(q) && !/served in the (role|position|capacity)/.test(q)) {
       if (typeof a.veteran !== "boolean") return ask("Not in your profile yet");
@@ -338,6 +338,8 @@
         if (!isUS || /\bever\b|\bspouse/.test(s)) return ask("Not in your profile yet");
         return { key: "workStatus", text: "U.S. citizen", yes: a.workAuthorizedUS, prefer: [...citizen, /(authorized|eligible).{0,60}(any employer|without|no sponsor|no restriction|not require)/i] };
       }
+      // A citizen needs no permission to work. Marked for a check, because a few forms mean "are you authorized".
+      if (/^do you (need|require) (a )?(us |u\.s\. )?work (authori[sz]ation|permit|visa)\W*$/.test(q) && isUS && a.needsSponsorship === false) return yn("needsPermit", false, { check: true });
       if (!auth.test(q) || /\b(need|require|obtain)\b/.test(s) || /\b(expires?|expir\w+|temporary|restrictions?|limitations?|denied|revoked)\b/.test(s)) return isUS && isChoice ? { key: "citizen", prefer: citizen } : ask("Not in your profile yet");
       // Headed only "Work Authorization", with choices that turn out to be about sponsorship.
       const bare = /^(u\.?s\.? )?work authori[sz]ation$/.test(q) && a.needsSponsorship === false ? [/^no\b.{0,12}\b(will|do) not .{0,40}(require|need) .{0,20}sponsor/i] : [];
@@ -442,10 +444,10 @@
       const whole = field.alone || /permanent|full|mailing/.test(q) || (field.kind === "textarea");
       return whole && known(p.address1) ? { ...text("address", [p.address1, p.city, [p.stateCode, p.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")), check: !p.zip } : text("address1", p.address1);
     }
-    if (/^(your |home |current |address )*(zip|postal|post ?code)/.test(q)) return text("zip", p.zip);
+    if (/^(your |home |current |address )*(zip|postal|post ?code)|^what is (the|your) (zip|postal)( ?code)? of your (primary |current |home )?(residence|address)\W*$/.test(q)) return text("zip", p.zip);
     if (/^county\b/.test(q)) return text("county", p.county);
     if (/\b(college|university|school|company|office|job)\b/.test(q) && /city|state|location/.test(q)) return null;
-    if (/^(your |home |current |what is your current |what )*(city|town)\b.{0,12}(state)/.test(q) || /^(where are you|what is your|your|candidate|current|please (list|provide) your)?\s?(current(ly)? )?(location|located|city of residence)( \(?city.*)?\??$/.test(q)) {
+    if (/^(your |home |current |what is your current |what )*(city|town)\b.{0,12}(state)/.test(q) || /^(where are you|what is your|your|candidate|current|please (list|provide) your)?\s?(current(ly)? )?(location|located|city of residence)\??( \(?city.*)?\??$/.test(q) || /^(if .{0,30}\b(us|u\.s\.?|united states),? )?(in )?(what|which) city and state do you (currently )?(reside|live)( in)?\W*$/.test(q)) {
       return text("location", [p.city, p.stateCode].filter(Boolean).join(", "), { search: [[p.city, p.state].filter(Boolean).join(", "), p.city], aliases: [`${p.city}, ${p.state}, United States`, `${p.city}, ${p.state}`, `${p.city}, ${p.stateCode}, USA`, `${p.city}, ${p.stateCode}, US`, ...(choice(field) ? [p.state, p.country, "United States of America"] : [])] });
     }
     if (/^(your |home |current |address )*(city|town)( of residence)?$/.test(q)) return text("city", p.city, { search: [p.city], aliases: [`${p.city}, ${p.state}, United States`, `${p.city}, ${p.stateCode}`, `${p.city}, ${p.stateCode}, US`, `${p.city}, ${p.stateCode}, USA`, `${p.city}, ${p.state}, US`] });
@@ -454,6 +456,7 @@
     if (/portfolio|personal (web)?site|^(your |personal |other )*(website|web site|web page|url)( ?\(?url\)?| link)?s?\b/.test(q) && q.length < 100) {
       return known(p.website) ? text("website", p.website) : known(p.github) && !/^other/.test(q) ? text("website", p.github, { check: true }) : { skip: true };
     }
+    if (/^who is your (current|present|most recent|latest)( (or|\/) (previous|last|former|most recent))? employer\W*$/.test(q)) return text("employer", job.org);
     if (/^(current|most recent|present|latest)?.{0,24}\b(employer|company)\b/.test(q) && /current|recent|present|latest/.test(q) && !/\?.*why|before/.test(q)) return text("employer", job.org);
     if (/(current|most recent|present|latest).{0,24}\b(job title|title|position|role)\b/.test(q)) return text("jobTitle", job.title);
     if (/^(technical |key |relevant |your )*skills?$/.test(q)) return text("skills", (profile.skills || []).join(", "));

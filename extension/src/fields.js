@@ -152,6 +152,7 @@
           key(el, term.at(-1), "keyup"); // some boxes search on key presses, not on input
           const changed = () => { const o = openOptions(el); return o.length ? o.map(optionText).join("|") !== before : Date.now() - typed > 900 && nothing(); };
           await until(changed, 2500);
+          if (D.loading(el)) await until(() => !D.loading(el), 5000);
           await sleep(250); // let a late server answer replace the first list
           options = openOptions(el);
           done = options.length ? await take(options) : null;
