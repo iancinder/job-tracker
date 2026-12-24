@@ -14,7 +14,10 @@
     schoolname: "school", school: "school", degree: "degree", fieldofstudy: "field", discipline: "field", gradeaverage: "gpa", gpa: "gpa", "field-of-study": "field", firstyearattended: "start", lastyearattended: "end",
     "start-month": "startMonth", "start-year": "startYear", "end-month": "endMonth", "end-year": "endYear",
   };
+  // Taleo names what each box holds in its id, whatever the employer calls it on screen.
+  const TALEO = { employer: "org", otheremployer: "org", jobtitle: "title", begindate: "start", enddate: "end", currentemployer: "current", responsibility: "desc", institution: "school", program: "field", graduationdate: "end", gpa: "gpa" };
   const LABELS = [
+    ["recent", /^this is my most recent (work experience|job|education|school)/],
     ["current", /^(i )?(am )?currently (work|employ|attend|enrol|stud)|^(this is my )?current (job|position|role|employer)\??$|^(i )?(am )?still (work|attend|a student|student)|^present$/],
     ["startMonth", /^(start|from)( date)?:? ?month|^month started/], ["startYear", /^(start|from)( date)?:? ?year|^year started/],
     ["endMonth", /^(end|to)( date)?:? ?month/], ["endYear", /^(end|to)( date)?:? ?year/],
@@ -22,7 +25,7 @@
     ["title", /^(your |job |position |role )*(title|position|role)( title| held)?$/], ["org", /^(name of )?(company|employer|organi[sz]ation)( ?\/ ?(company|employer|organi[sz]ation))?( name)?$/],
     ["desc", /^(role |job |work |position )*(description|responsibilities|duties|summary)\b|responsibilities|^describe your (role|duties)/],
     ["school", /^(name of )?(school|university|college|institution)( ?(\/|or) ?(school|university|college|institution))*( name| attended)?$/],
-    ["degree", /^(type of )?degree( type| level| obtained| earned)?$|^level of education$|^qualification$/], ["field", /^(field|area) of study$|^major$|^discipline$|^(major|field) ?\/.*$|^concentration$/],
+    ["degree", /^(type of )?degree( type| level| obtained| earned)?$|^level of education$|^qualification$/], ["field", /^(field|area) of study$|^major( area of study)?$|^discipline$|^(major|field) ?\/.*$|^concentration$/],
     ["gpa", /^(gpa|overall result|grade)\b/], ["location", /^(location|city|state|country|city, state)$/],
   ];
   const WORK = new Set(["title", "org", "desc"]), STUDY = new Set(["school", "degree", "field", "gpa"]);
@@ -31,9 +34,8 @@
   function keyOf(f) {
     const k = rawKey(f);
     if (f.kind !== "select" || !/^(start|end)$/.test(k.key)) return k;
-    const texts = [...f.el.options].map((o) => clean(o.text));
-    if (texts.some((t) => /^jan(uary)?$/i.test(t)) || /^month/i.test(texts[0])) return { ...k, key: `${k.key}Month` };
-    if (texts.filter((t) => /^(19|20)\d\d$/.test(t)).length > 3 || /^year/i.test(texts[0])) return { ...k, key: `${k.key}Year` };
+    const part = D.datePart(f.el);
+    if (part) return { ...k, key: `${k.key}${part}` };
     return k;
   }
   function rawKey(f) {
@@ -42,6 +44,11 @@
     if (wd) return { type: wd[1] === "education" ? "edu" : "exp", group: wd[1] + wd[2], key: ID_KEYS[wd[3].toLowerCase()] };
     const gh = /^(school|degree|discipline|start-month|start-year|end-month|end-year|company-name|title|current-role)--(\d+)/.exec(f.el.id || "");
     if (gh && ID_KEYS[gh[1]] && !/^(title)$/.test(gh[1])) return { type: f.el.closest("[class*=employment]") ? "exp" : "edu", group: `gh${gh[2]}${f.el.closest("[class*=employment]") ? "x" : "e"}`, key: ID_KEYS[gh[1]] };
+    const taleo = /^(.*)dv_cs_(experience|education)_([a-z]+)/i.exec(f.el.id || "");
+    if (taleo) return { type: taleo[2] === "education" ? "edu" : "exp", group: taleo[1], key: TALEO[taleo[3].toLowerCase()] };
+    const set = f.el.closest("[data-collection][data-index]"), about = set?.dataset.collection.split(".").pop() || ""; // iCIMS
+    const type = /education|school/i.test(about) ? "edu" : /experience|employ|work|job/i.test(about) ? "exp" : "";
+    if (type) return { type, group: `${about}${set.dataset.index}`, key: LABELS.find(([, re]) => re.test(norm(f.label)))?.[0] };
     const form = f.el.closest("[data-automation-id^=formField-]")?.dataset.automationId.slice(10).toLowerCase();
     // Older Workday pages number the block itself and name the box inside it.
     const block = f.el.closest("[data-automation-id^=workExperience-], [data-automation-id^=education-]")?.dataset.automationId;
@@ -62,12 +69,12 @@
       if (group) {
         if (!byGroup.has(group)) { const r = { type, sure: true, fields: {}, extra: [] }; byGroup.set(group, r); rows.push(r); }
         const r = byGroup.get(group);
-        if (key) r.fields[key] = f; else r.extra.push(f);
+        if (key && !r.fields[key]) r.fields[key] = f; else r.extra.push(f);
         open = null;
         continue;
       }
       const q = norm(f.label);
-      const kind = WORK.has(key) ? "exp" : STUDY.has(key) ? "edu" : key === "current" ? (/work|employ|job|role/.test(q) ? "exp" : /attend|enrol|stud/.test(q) ? "edu" : null) : null;
+      const kind = WORK.has(key) ? "exp" : STUDY.has(key) ? "edu" : key === "current" || key === "recent" ? (/work|employ|job|role/.test(q) ? "exp" : /attend|enrol|stud|education|school/.test(q) ? "edu" : null) : null;
       if (open && (!key || key === "location") && ABOUT.test(q)) { if (TRAILING.test(q)) open.extra.push(f); else pending.push(f); continue; }
       if (!key || (!open && key === "location")) { if (!open) outside.add(q); else if (f.kind !== "check") { close(); outside.add(q); } continue; }
       // A date on its own ("Expected graduation date") is a question, not the start of a block.
@@ -134,7 +141,13 @@
     return null;
   }
 
-  function wanted(type, e) {
+  // The newest entry: a current one first, then the latest end, then the latest start.
+  const newest = (entries) => entries.slice().sort((a, b) => `${b.current ? 1 : 0}${b.end || ""}|${b.start || ""}`.localeCompare(`${a.current ? 1 : 0}${a.end || ""}|${a.start || ""}`))[0];
+
+  function wanted(type, e, entries) {
+    return { ...answersFor(type, e), recent: { key: "recent", yes: newest(entries) === e } };
+  }
+  function answersFor(type, e) {
     const date = (iso) => iso ? { key: "date", iso, text: iso } : null;
     const parts = (iso, name) => { const d = A.monthYear(iso); return d ? { [`${name}Month`]: d.month ? { key: "month", text: A.MONTHS[d.month - 1], aliases: [A.MONTHS[d.month - 1].slice(0, 3), String(d.month).padStart(2, "0"), String(d.month)] } : null, [`${name}Year`]: { key: "year", text: d.year } } : {}; };
     if (type === "exp") return {
@@ -149,7 +162,7 @@
     };
   }
 
-  const ORDER = ["title", "org", "school", "degree", "field", "current", "startYear", "startMonth", "start", "endYear", "endMonth", "end", "location", "gpa", "desc"];
+  const ORDER = ["title", "org", "school", "degree", "field", "current", "recent", "startYear", "startMonth", "startDay", "start", "endYear", "endMonth", "endDay", "end", "location", "gpa", "desc"];
 
   // Runs both kinds of block. `use` is the caller's fill-one-field function, which also reports.
   async function fillRows({ from, profile, use, note, fromResume, done }) {
@@ -193,7 +206,7 @@
           const f = row?.fields[k];
           if (!f) continue;
           list(row).forEach((x) => handled.add(x.el));
-          const a = wanted(type, e)[k], label = `${e.title || e.school}: ${f.label}`;
+          const a = wanted(type, e, entries)[k], label = `${e.title || e.school}: ${f.label}`;
           if (a) await use({ ...f, label }, a);
           else if (k === "location" && f.kind === "text" && f.get() && !f.required) { const was = f.get(); if (!userTouched(f.el) && fromResume(was)) { await f.clear(); note.fixed({ ...f, label }, was, "Cleared: your resume gives no location here"); } }
           else if (f.required && !f.get()) note.ask({ ...f, label }, "Not on your resume");
