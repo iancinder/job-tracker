@@ -89,7 +89,7 @@
     if (known(saved)) return { key: "saved", text: String(saved), exact: true };
 
     // Follow-ups that only apply after some other answer.
-    if (/^(if|when|should)\b.{0,160}\bnon-?u\.?s|^(if|when|should)\b.{0,60}\b(other|yes|no|referred|selected|answered|so|not|applicable|above|employee referral|under 18|non-?u\.?s|sponsorship|currently hold)\b/.test(q) && !/consent|text message|sms/.test(q)) return { skip: true };
+    if (/^(if|when|should)\b.{0,160}\bnon-?u\.?s|^(if|when|should)\b.{0,60}\b(other|yes|no|neither|nor|referred|selected|answered|so|not|applicable|above|employee referral|under 18|non-?u\.?s|sponsorship|currently hold)\b/.test(q) && !/consent|text message|sms/.test(q)) return { skip: true };
     if (/^other\b/.test(q) || /^(please )?(specify|explain|elaborate)\b/.test(q) && !/\b(your|the)\b/.test(q) || /additional details|if different/.test(q)) return { skip: true };
 
     // Private identifiers and promises are the person's to give.
@@ -100,13 +100,15 @@
     }
     if (/sms|text messag/.test(q)) return yn("sms", a.sms);
 
+    if (/^(is there )?any(thing)? (other|else)/.test(q)) return ask("Written answer");
+
     // Work authorization. These come first because their wording overlaps with much else.
     const work = workAuthorization(q, a, isChoice);
     if (work) return work;
 
     // Voluntary questions.
     if (/transgender|sexual orientation|lgbt/.test(q)) return ask("Not in your profile yet");
-    if (/^(what is your |your |please select your |please identify your )?(gender|sex)( identity)?( \(.*\))?\??$|\bgender\b.{0,40}(identify|select)|(identify|describe).{0,40}\bgender\b/.test(q)) {
+    if (/^(what is your |your |please (select|identify|indicate|provide) your )?(gender|sex)( identity)?( ?\/ ?gender( identity)?)?( \(.*\))?[?.]?$|\bgender\b.{0,40}(identify|select)|(identify|describe).{0,40}\bgender\b/.test(q)) {
       return known(a.gender) ? { key: "gender", text: a.gender, prefer: /^m/i.test(a.gender) ? [/^(male|man)\b/i, /^cis\w* (male|man)/i] : [new RegExp(`^${esc(a.gender)}`, "i")] } : ask("Not in your profile yet");
     }
     if (/hispanic|latin[oxa]/.test(q) && !/race/.test(q)) {
@@ -115,7 +117,7 @@
     if (/\brace\b|^race(?=[a-z])|\bracial\b|\bethnic/.test(q)) {
       if (!known(a.race)) return ask("Not in your profile yet");
       if (a.hispanic === true) return ask("Depends on how this form combines race and ethnicity");
-      return { key: "race", text: a.race, prefer: [new RegExp(`^${esc(a.race)}\\b(?! and\\b)`, "i"), new RegExp(`^(i am |i identify as )?${esc(a.race)}\\b`, "i")], check: a.hispanic === null || a.hispanic === undefined };
+      return { key: "race", text: a.race, prefer: [new RegExp(`^(i am |i identify as )?${esc(a.race)}\\b(?! and\\b)`, "i")], check: a.hispanic === null || a.hispanic === undefined };
     }
     if (/veteran|military service|armed forces|served in the/.test(q)) {
       if (typeof a.veteran !== "boolean") return ask("Not in your profile yet");
@@ -146,6 +148,7 @@
       const c = contact(q, p, profile, field);
       if (c) return c;
     }
+    if (/^if\b/.test(q) && !isChoice && !/\?/.test(q)) return { skip: true };
     return ask(long ? "Written answer" : "Not in your profile yet");
   }
 
@@ -195,10 +198,10 @@
     const grad = /\bgraduat|completion date|degree date|class of/;
     const yesNo = /^(is|are|will|do|does|did|have|has|can)\b/.test(q);
     if (/\b(master'?s?|doctora\w*|ph\.?d|mba|graduate)\b.{0,12}gpa|gpa.{0,30}\b(graduate|doctora|master|ph)/.test(q)) {
-      return { key: "otherGpa", prefer: [/^(not applicable|n\/a|none)/i] };
+      return { key: "otherGpa", prefer: [/^(other ?\/ ?)?(not applicable|n\/a|none)/i] };
     }
     if (/\bgpa\b|grade point|overall result/.test(q) && q.length < 160 && !/above|higher|least|minimum|greater/.test(q)) return text("gpa", edu.gpa);
-    if (/(master'?s|doctora|ph\.?d|high school|graduate degree)/.test(q) && grad.test(q)) return q.length < 90 ? { skip: true } : null;
+    if (/(master'?s|doctora|ph\.?d|high school|graduate degree)/.test(q) && grad.test(q)) return /high school/.test(q) ? ask("Not in your profile yet") : q.length < 90 && !yesNo ? { skip: true } : null;
     const attends = /(what|which) (school|college|university).{0,30}(attend|enrol|go to)/.test(q);
     if (!attends && !yesNo && !/\b(did you )?(begin|began|started?)\b/.test(q) && grad.test(q) && /\b(date|when|year|month|expected|anticipated|what|select)\b/.test(q) && !/\b(before|after|between|by|prior)\b.{0,20}\b(20\d\d|may|june|dec)/.test(q)) {
       const d = monthYear(edu.end);
@@ -211,13 +214,14 @@
     if (/\?$/.test(q) && /(currently|are you).{0,30}(enrolled|pursuing|a (current )?student|attending)/.test(q) && !/master|ph\.?d|graduate (student|program|degree)|freshman|sophomore|junior|senior|rising|returning|engineering|science|major|discipline|field|upper|interested|\bat (?!an? )/.test(q) && !/\b(what|which)\b/.test(q)) {
       return yn("student", edu.current === true ? true : undefined, { check: true });
     }
+    if (/^(what|which) year .{0,40}(complet|finish)\w* (your|the) (current )?(degree|studies|program)/.test(q)) return edu.end ? text("gradYear", edu.end.slice(0, 4), { iso: edu.end, prefer: dateChoices(edu.end) }) : ask("Not in your profile yet");
     if (yesNo || /internship program|\b(begin|began|started?|finish\w*)\b/.test(q)) return null;
     if (/(what|which|highest|current|level|type).{0,40}\b(degree|education|program)\b|^degree\b|\bdegree (type|level|program|pursuing|sought)|^(level of )?education( level)?$|degree.{0,12}pursu/.test(q) && !/complet|obtained|earned|achieved|attained|highest level of education|major|field|discipline/.test(q) || /pursuing.{0,30}completed/.test(q) && /degree/.test(q)) {
       if (!known(edu.level)) return ask("Not in your profile yet");
       return { key: "degree", text: edu.degree, search: ["Bachelor"], prefer: DEGREES[edu.level] || [], check: /highest/.test(q) };
     }
     if (/^(your |current |primary |intended |academic |college |what is your |what's your )*(major|field of study|discipline|area of study|course of study|concentration|degree major)\b/.test(q) || /(major|discipline).{0,14}(field of study|area of study)/.test(q) || /what (is|are) your (\w+ ){0,3}majors?/.test(q)) {
-      return known(edu.field) ? { key: "major", text: edu.field, aliases: edu.fieldAliases } : ask("Not in your profile yet");
+      return known(edu.field) ? { key: "major", text: edu.field, aliases: majors(edu) } : ask("Not in your profile yet");
     }
     if (/^(your |current |name of |most recent |what is your |select your |which )*(school|university|college|institution|academic institution)\b(?!.{0,40}(email|address|e-mail|city|location|organi[sz]ation|club|gpa|major))/.test(q) && q.length < 90 || attends) {
       if (/high school|\bever\b|\bother\b/.test(q)) return null;
@@ -226,12 +230,16 @@
     return null;
   }
 
+  // Short lists often stop at plain "Engineering".
+  const majors = (e) => [...(e.fieldAliases || []), ...(/engineering/i.test(e.field) ? ["Engineering"] : [])];
+
   const choice = (field) => Boolean(field.kind) && !/^(text|textarea|date)$/.test(field.kind);
 
   function contact(q, p, profile, field) {
     const full = [p.firstName, p.lastName].filter(Boolean).join(" ");
     const job = lastJob(profile);
     const type = field.inputType;
+    if (choice(field) && /\bstate (in which|where|that) you.{0,24}(reside|live)/.test(q) && known(p.state) || choice(field) && known(p.state) && /^which u\.?s\.? state\b.{0,40}\b(reside|live)/.test(q)) return { key: "state", text: p.state, aliases: [p.stateCode] };
     q = q.replace(/^(please )?(provide|list|enter|select|indicate|confirm|share|include)( us)?( with)? (your|the) /, "").replace(/^what('s| is) your /, "").replace(/\?$/, "");
     if (q.length > 140 || /https?:|pronunciation|pronounce|alternat|secondary/.test(q)) return null;
     if (/\brefer(r|ral|ence)|emergency|supervisor|manager|recruiter|parent|spouse|relative|guardian/.test(q)) return null;
@@ -254,7 +262,7 @@
     if (/(country|phone|region|dial\w*).{0,8}code/.test(q)) return { key: "phoneCode", text: "United States", aliases: ["United States of America"], prefer: [/^united states( of america)?\b(?!.*minor).*\+?1?\b/i, /^\+?1$/] };
     if (/\b(phone|mobile|cell|telephone)\b/.test(q) || type === "tel") return text("phone", p.phone);
     if (/address (line )?2|apartment|\bapt\b|suite|unit number|address line (3|two)/.test(q)) return { skip: true };
-    if (/^(your |home |street |mailing |current |permanent |residential |full )*address( line)?( ?1| one)?( \(.*\))?$|^street\b/.test(q)) {
+    if (/^(your |home |street |mailing |current |permanent |residential |physical |primary |legal |full )*address( line)?( ?1| one)?( \(.*\))?$|^street\b/.test(q)) {
       const whole = /permanent|full|mailing/.test(q) || (field.kind === "textarea");
       return whole && known(p.address1) ? { ...text("address", [p.address1, p.city, [p.stateCode, p.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")), check: !p.zip } : text("address1", p.address1);
     }
@@ -305,7 +313,7 @@
     }
     const wants = [answer.text, ...(answer.aliases || [])].filter(Boolean).map(letters);
     for (const w of wants) { const i = first((o) => letters(o) === w); if (i >= 0) return i; }
-    if (/^(state|country|city|saved)$/.test(answer.key)) return -1;
+    if (/^(state|country|city|saved|race)$/.test(answer.key)) return -1;
     const plain = (s) => letters(s).replace(/\b(the|at|of|in|and|a)\b/g, " ").replace(/\s+/g, " ").trim();
     for (const w of wants) { const i = first((o) => plain(o) === plain(w)); if (i >= 0) return i; }
     for (const w of wants) if (w.length > 5) { const i = first((o) => letters(o).startsWith(w + " ")); if (i >= 0) return i; }
@@ -318,7 +326,7 @@
     return q.length > 3 && !/\b(why|here|referr\w*|relative|this (role|position|job|company|team|opportunity)|our|us|previously|ever (worked|been)|applied|interview\w*|agree|consent|certify|acknowledge|signature|password|social security|birth|salary)\b/.test(q);
   }
 
-  const api = { answerFor, pick, reusable, coversDate, norm, letters, clean, monthYear, dateChoices, DEGREES, MONTHS };
+  const api = { answerFor, pick, reusable, majors, coversDate, norm, letters, clean, monthYear, dateChoices, DEGREES, MONTHS };
   root.JAF = Object.assign(root.JAF || {}, { answers: api });
   if (typeof module !== "undefined") module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

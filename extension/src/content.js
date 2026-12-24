@@ -75,7 +75,8 @@
   // Put one answer in one field, and record what happened.
   async function use(f, a) {
     if (userTouched(f.el) || (f.els || []).some(userTouched)) return;
-    const was = f.get();
+    const was = f.get(), past = seen.get(f.el);
+    if (!was && past?.failed) return; // already tried, and nothing fitted
     if (already(f, a, was)) { put(f, "filled", { now: was }); seen.set(f.el, { want: was, tries: 9 }); return; }
     if (was && a.check) return; // an interpretation never replaces something already there
     if (f.kind === "check" && a.yes === false && !was) return;
@@ -89,7 +90,7 @@
       seen.set(f.el, { want: f.get(), tries: (seen.get(f.el)?.tries || 0) + 1, a });
     } else {
       put(f, f.required || was ? "ask" : "optional", { was, why: r.why, options: r.options });
-      seen.set(f.el, { want: null, tries: 9 });
+      seen.set(f.el, { want: null, tries: 9, failed: true });
     }
   }
 
@@ -134,7 +135,7 @@
     const shown = await until(() => !input.isConnected || input.files.length === 0 && false || document.body.innerText.toLowerCase().includes(stem) || input.files.length > 0 && document.querySelector("[data-automation-id=file-upload-successful]"), 9000, 150);
     put({ el: input, box, label: "Resume", kind: "file" }, shown || input.files?.length ? "filled" : "ask", { now: profile.resume.name, why: "I could not tell whether the site took your resume. Please check." });
     message = "Waiting for the site to read your resume…"; report();
-    await settle();
+    await settle(site.name === "Greenhouse" ? 4000 : 20000); // Greenhouse stores the resume without reading it
     return true;
   }
 

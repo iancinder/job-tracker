@@ -81,6 +81,7 @@
           await until(() => get(), 1200);
           return { ok: Boolean(get()), shown: texts[i], options: texts };
         };
+        const nothing = () => all("[class*='no-options'], [class*='noOptions'], [class*='no-results']").some(visible);
         el.focus({ preventScroll: true });
         press(box);
         let options = await until(() => { const o = openOptions(el); return o.length ? o : null; }, 700) || [];
@@ -90,8 +91,9 @@
           if (done) break;
           if (typeof a.yes === "boolean" && !a.text) break;
           const before = openOptions(el).map(optionText).join("|");
+          const typed = Date.now(); // a list from a server says "no options" until it has asked
           D.rawSet(el, term);
-          await until(() => { const o = openOptions(el); return o.length && o.map(optionText).join("|") !== before; }, 2500);
+          await until(() => { const o = openOptions(el); return o.length ? o.map(optionText).join("|") !== before : Date.now() - typed > 900 && nothing(); }, 2500);
           await sleep(250); // let a late server answer replace the first list
           options = openOptions(el);
           done = options.length ? await take(options) : null;
