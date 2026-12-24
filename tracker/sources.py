@@ -7,6 +7,8 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from .classify import is_intern
 from .net import fetch, fetch_json
+from .systems import SYSTEMS
+from .util import day, split_locs
 
 SIMPLIFY = "https://raw.githubusercontent.com/SimplifyJobs/Summer2027-Internships/dev/.github/scripts/listings.json"
 CORNELL = "https://raw.githubusercontent.com/IEEEAtCornell/2026-ECE-Internships/main/README.md"
@@ -43,6 +45,10 @@ def parse_link(url):
             return None
         jid = f"{m[1]}/{req_id(parts[-1])}" if "job" in parts[1:] else None
         return "workday", f"{m[1]}/{m[2]}/{parts[0]}", jid
+    for system, module in SYSTEMS.items():
+        link = module.parse(host, parts, q, url)
+        if link:
+            return system, *link
     return None
 
 
@@ -50,14 +56,6 @@ def req_id(slug):
     """'GPU-Compiler-Intern_JR2029779-1' -> 'JR2029779' (the suffix marks reposts)."""
     tail = slug.rsplit("_", 1)[-1] if "_" in slug else slug
     return re.sub(r"-\d{1,2}$", "", tail)
-
-
-def day(v):
-    return v[:10] if isinstance(v, str) and re.match(r"\d{4}-\d\d-\d\d", v) else ""
-
-
-def split_locs(s):
-    return [x.strip() for x in re.split(r"[;|•]", s or "") if x.strip()]
 
 
 # --- Company job systems -----------------------------------------------------
@@ -208,11 +206,15 @@ def workday_detail(job):
     return f"{base}myworkdayjobs.com/wday/cxs/{tenant}{path}"
 
 
-BOARDS = dict(greenhouse=greenhouse, lever=lever, ashby=ashby, smartrecruiters=smartrecruiters, workday=workday)
+BOARDS = dict(greenhouse=greenhouse, lever=lever, ashby=ashby, smartrecruiters=smartrecruiters, workday=workday,
+              **{system: module.poll for system, module in SYSTEMS.items()})
 
 
 def read_detail(job):
     """Fetch the description for sources whose list view lacks it."""
+    module = SYSTEMS.get((job.get("b") or "").split(":")[0])
+    if module:
+        return module.read(job)
     d = fetch_json(job["detail"])
     if "jobPostingInfo" in d:
         i = d["jobPostingInfo"]

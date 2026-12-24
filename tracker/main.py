@@ -16,6 +16,7 @@ from pathlib import Path
 from . import sources as S
 from .classify import classify, title_screen
 from .net import Gone, Skipped, workday_pace
+from .systems import complete
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "docs" / "data"
@@ -210,7 +211,7 @@ def main():
     for j in extra:
         link = S.parse_link(j["url"])
         jid = f"{link[0]}:{link[2]}" if link and link[2] else "url:" + re.sub(r"^https?://(www\.)?", "", j["url"]).rstrip("/")
-        if jid in found or (link and link[1] and (link[0], link[1].lower()) in okay and link[0] != "workday"):
+        if jid in found or (link and link[1] and (link[0], link[1].lower()) in okay and link[0] != "workday" and complete(link[0])):
             continue  # already have it, or the company's own board no longer lists it
         firm, role = norm(j["company"]), norm(j["title"])
         if any(same_firm(firm, x) for x in have[role]):
@@ -267,6 +268,14 @@ def main():
                         j["text"] = read_description(j)
                     else:
                         S.fetch_json(j["detail"])
+                    return False
+                except Gone:
+                    return True
+                except Exception:
+                    return False
+            if not complete(system):
+                try:
+                    S.read_detail(j)
                     return False
                 except Gone:
                     return True
