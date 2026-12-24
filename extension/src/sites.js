@@ -28,10 +28,12 @@
     const name = known?.[0] || "";
     if (known?.[2] && !known[2]()) return null;
     if (name === "Workday") return { name, known: true };
+    // The order matters: this runs on every page, so the cheapest reason to stop comes first.
     const fields = all("input, select, textarea").filter((el) => el.type !== "hidden");
     if (!fields.length) return null;
     const files = fields.filter((el) => el.type === "file");
     const shown = fields.filter((el) => el.type !== "file" && reachable(el));
+    if (!known && !files.length && shown.length < 3) return null;
     if (shown.some((el) => el.type === "password") && !files.length && !known) return null;
     const labels = shown.slice(0, 120).map((el) => norm(labelOf(el)));
     const has = (re) => labels.some((l) => re.test(l));

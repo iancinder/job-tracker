@@ -54,7 +54,7 @@
     const body = el("div", { className: "body" }), foot = el("footer");
     if (s.phase === "setup") {
       body.append(el("p", { textContent: "Load your profile file once, and I can fill in applications like this one." }));
-      foot.append(button("Open settings", () => chrome.runtime.sendMessage({ type: "options" }), true));
+      foot.append(button("Open settings", () => send({ do: "options" }), true));
     } else if (s.phase === "offer") {
       body.append(el("p", { textContent: "This looks like a job application on a site I have not filled in before." }), el("p", { className: "soft", textContent: "Filling it in sends your resume and details to this page." }));
       foot.append(button("Fill this application", () => send({ do: "fill", always: true }), true));
@@ -87,7 +87,9 @@
 
   JAF.panel = {
     last: () => last,
+    hide() { host?.remove(); last = null; },
     show(status, sender) {
+      if (status.phase === "left") { if (last?.frame === status.frame) this.hide(); return; }
       if (closed) return;
       if (last && last.frame !== status.frame && (last.items?.length || 0) > (status.items?.length || 0) && last.phase !== "offer") return;
       last = status; send = sender; draw();

@@ -7,15 +7,24 @@ chrome.runtime.onInstalled.addListener(({ reason }) => { if (reason === "install
 // Only the extension's own pages may read storage; content scripts ask for the profile when they fill.
 chrome.storage.local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" });
 
+// A profile edited by hand or cut short can lack parts the rest relies on. Null means it cannot be used at all.
+function usable(p) {
+  const object = (v) => v && typeof v === "object" && !Array.isArray(v) ? v : {};
+  const list = (v) => Array.isArray(v) ? v.filter(Boolean) : [];
+  if (!object(p).person || !Object.keys(object(p.person)).length) return null;
+  const entries = (v) => list(v).filter((e) => typeof e === "object").map((e) => ({ ...e, bullets: list(e.bullets) }));
+  return { ...p, answers: object(p.answers), saved: object(p.saved), experience: entries(p.experience), education: entries(p.education), skills: list(p.skills).map(String), resumeText: String(p.resumeText || "") };
+}
+
 async function handle(msg, sender) {
   const tab = sender.tab?.id;
   switch (msg.type) {
     case "settings": {
       const { profile, sites = {}, paused = false } = await chrome.storage.local.get(["profile", "sites", "paused"]);
-      return { ready: Boolean(profile), auto: Boolean(sites[msg.host]), paused };
+      return { ready: Boolean(usable(profile)), auto: Boolean(sites[msg.host]), paused };
     }
     case "profile":
-      return (await chrome.storage.local.get("profile")).profile || null;
+      return usable((await chrome.storage.local.get("profile")).profile);
     case "always": {
       const { sites = {} } = await chrome.storage.local.get("sites");
       if (msg.on) sites[msg.host] = true; else delete sites[msg.host];

@@ -41,7 +41,7 @@
   // Some date boxes ignore typing and only take a click in a small month calendar (react-datepicker).
   async function pickMonth(el, iso) {
     const { year, month } = monthYear(iso);
-    el.focus({ preventScroll: true });
+    D.focus(el);
     el.click();
     const near = () => el.closest(".react-datepicker-wrapper")?.parentElement?.querySelector(".react-datepicker") || document.querySelector(".react-datepicker");
     if (!month || !await until(() => near()?.querySelector(".react-datepicker__monthPicker"), 600)) return false;
@@ -116,7 +116,7 @@
           return { ok: Boolean(get()), shown: texts[i], options: texts };
         };
         const nothing = () => all("[class*='no-options'], [class*='noOptions'], [class*='no-results']").some(visible);
-        el.focus({ preventScroll: true });
+        D.focus(el);
         let options = await D.unfold(el, box) || [];
         let seen = options.map(optionText);
         let done = options.length && await take(options);
@@ -180,7 +180,7 @@
     const get = () => pills().map(pillText).join(", ");
     async function choose(a, term) {
       const count = pills().length;
-      el.focus({ preventScroll: true });
+      D.focus(el);
       press(el);
       D.rawSet(el, term);
       key(el, "Enter"); key(el, "Enter", "keyup");
@@ -273,13 +273,13 @@
     async function type(name, value) {
       const box = part(name);
       if (!box || Number(box.value) === Number(value)) return;
-      box.focus({ preventScroll: true });
+      D.focus(box);
       D.rawSet(box, String(value));
       box.dispatchEvent(new Event("change", { bubbles: true }));
       await sleep(40);
       if (Number(part(name).value) !== Number(value)) { // some versions listen for each digit instead
         const b = part(name);
-        b.focus({ preventScroll: true }); b.select?.();
+        D.focus(b); b.select?.();
         for (const c of String(value)) { key(b, c); if (!b.value.endsWith(c)) document.execCommand("insertText", false, c); key(b, c, "keyup"); }
         await sleep(40);
       }
