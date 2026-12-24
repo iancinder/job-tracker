@@ -75,6 +75,12 @@ class Titles(unittest.TestCase):
         self.assertIsNotNone(title_screen("Electrical Engineer Intern, MS", ["Austin, TX"]))
         self.assertIsNotNone(title_screen("2027 Summer Intern - Payroll", ["Bland, VA"]))
 
+    def test_fake_companies(self):
+        title, where = "Embedded Systems Intern", ["Malvern, PA"]
+        self.assertEqual(title_screen(title, where, "Smart Apply Test Company"), "Fake listing")
+        for real in ("Rajant Corporation", "Test Equity", "Smart Apply"):
+            self.assertIsNone(title_screen(title, where, real), real)
+
     def test_closed_to_others(self):
         for t in ("Avionics Internship - SkillBridge", "Drexel University Co-op: Embedded Software", "Embedded Intern at UIUC Research Park"):
             self.assertEqual(title_screen(t, ["Austin, TX"]), "Not open to all students", t)
