@@ -9,7 +9,8 @@ clear mismatches and rank the rest; do not narrow it to one specialty.
 
 ## How it fits together
 - `tracker/sources.py`: one collector per job system, plus the Simplify and Cornell lists.
-- `tracker/classify.py`: filters, role areas, tiers, terms, locations. Tune results here.
+- `tracker/classify.py`: filters, role areas, terms, locations. Tune what is hidden here.
+- `tracker/fit.py`: the 0 to 100 `fit` points and the tiers cut from them. Tune the order here.
 - `tracker/main.py`: polls, compares with the last run, writes `docs/data/*.json`.
 - `tracker/net.py`: requests, retries and the shared Workday pace.
 - `companies.txt`: extra companies. Others are found automatically from Simplify links.
@@ -40,6 +41,13 @@ clear mismatches and rank the rest; do not narrow it to one specialty.
 - Cornell list jobs link only to LinkedIn or Indeed, so closure can't be checked. The page hides those
   over 60 days old by default (`STALE_DAYS` in `docs/index.html`); the data keeps them.
 - Statuses live in each browser's local storage and do not sync.
+
+- Points in `fit.py` were fitted to 1,900 postings read and graded one by one, then checked on 1,200 others: 63% of
+  strong fits were graded "apply first" (40% before) and 2% weak (22% before). Recheck on fresh postings after big edits.
+- Descriptions are not saved, only what they were worth (`tx`). After changing a rule that reads descriptions, raise
+  `RULES` in `classify.py`: saved jobs are then read again, over a few runs for Workday, and keep old results until then.
+- Workday lists one opening several times. Rows merge only when title, place and description (`h`) all match.
+- Simplify's "Winter 2026" on a job posted in autumn 2026 means January 2027.
 
 ## Open items
 - Measure how many Workday boards GitHub's servers reach per run, then adjust `--workday-seconds`.

@@ -4,6 +4,7 @@
     python -m tracker.main --limit 50      quick partial run, writes nothing
 """
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -14,7 +15,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from . import sources as S
-from .classify import classify, title_screen
+from .classify import RULES, classify, rank, strip_html, title_screen
 from .net import Gone, Skipped, workday_pace
 from .systems import complete
 
@@ -46,18 +47,60 @@ def same_firm(a, b):
     return a == b or (min(len(a), len(b)) >= 4 and (a.startswith(b) or b.startswith(a)))
 
 
+FACTS = ("term", "area", "tier", "fit", "tx", "grad", "flags", "why", "v")
+FROM_TEXT = ("Graduation date doesn't fit", "Graduate students only", "Not open to all students")
+
+
 def rescreen(j, prev, today):
     """Keep what the description told us, but re-apply title rules every run
-    so edits to classify.py also reach jobs that were already collected."""
-    kept = {k: prev[k] for k in ("term", "area", "tier", "grad", "flags", "why") if k in prev}
-    fresh = classify({k: j[k] for k in ("title", "company", "loc")} | {"list_terms": j.get("list_terms")}, "", today)
-    if fresh["area"] != "General engineering":
-        kept["area"], kept["tier"] = fresh["area"], fresh["tier"]
-    from_text = kept.get("why") if kept.get("why") in ("Graduation date doesn't fit", "Graduate students only") else None
+    so edits to classify.py and fit.py also reach jobs that were already collected."""
+    kept = {k: prev[k] for k in FACTS if k in prev}
+    fresh = classify({k: j.get(k) for k in ("title", "company", "loc", "posted", "list_terms")}, "", today)
+    if fresh["area"] != "General engineering" or "area" not in kept:
+        kept["area"] = fresh["area"]
+    from_text = kept.get("why") if kept.get("why") in FROM_TEXT else None
     kept["why"] = fresh.get("why") or from_text
-    for k in ("term", "area", "tier", "grad", "flags", "why"):
+    for k in FACTS:
         j.pop(k, None)
     j.update({k: v for k, v in kept.items() if v is not None})
+    j.setdefault("term", fresh["term"])
+    rank(j)
+
+
+def place_words(j):
+    return frozenset(re.findall(r"[a-z]{4,}", re.sub(r"united states( of america)?", "", " ".join(j["loc"]).lower())))
+
+
+def drop_repeats(jobs):
+    """One row per opening. A student list's copy goes when the company's own page has the job, or has closed it. Of openings that a
+    company lists more than once with the same title, place and description, the first found stays."""
+    own, seen, out = defaultdict(list), {}, []
+    for j in jobs:
+        if not j.get("src"):
+            own[j["title"].lower().strip()].append(j)
+    for j in sorted(jobs, key=lambda j: (j["seen"], j["id"])):
+        if j.get("closed"):
+            out.append(j)
+            continue
+        if j.get("src") and any(same_firm(norm(j["company"]), norm(x["company"])) and (not x.get("closed") or place_words(x) & place_words(j))
+                                for x in own[j["title"].lower().strip()]):
+            continue
+        # Without a description there is no telling two openings apart, so those stay.
+        key = j.get("h") and (j["b"], j["title"].lower().strip(), j["h"], place_words(j))
+        if key and key in seen:
+            continue
+        seen[key] = 1
+        out.append(j)
+    return out
+
+
+def digest(j, text, today):
+    """Classify from the full posting, and note which rules read it and a short hash to spot repeats."""
+    classify(j, text, today)
+    if text or not j.get("detail"):  # a job hidden by its title is read only if a later rule lets it in
+        j["v"] = RULES
+    if text and j.get("b"):
+        j["h"] = hashlib.sha1(re.sub(r"\W+", "", strip_html(text)).lower().encode()).hexdigest()[:8]
 
 
 def read_description(j):
@@ -222,17 +265,21 @@ def main():
     # Read descriptions once per posting, only for those that pass the title check.
     def enrich(j):
         prev = old.get(j["id"])
-        if prev and prev["title"] == j["title"] and not prev.get("nodesc") and not prev.get("closed") and (prev.get("b") or not j.get("b")):
+        known = prev and prev["title"] == j["title"] and not prev.get("nodesc") and not prev.get("closed") and (prev.get("b") or not j.get("b"))
+        if known and prev.get("v") == RULES:
             return j, None
         text = j.get("text") or ""
-        if j.get("detail") and not title_screen(j["title"], j["loc"]):
+        if j.get("detail") and not title_screen(j["title"], j["loc"], j["company"]):
             try:
                 text = read_description(j)
             except Exception:
+                if known:  # keep what an earlier run read, and try again next time
+                    return j, None
                 j["nodesc"] = 1
         return j, text
     with ThreadPoolExecutor(WORKERS) as pool:
-        ready = list(pool.map(enrich, found.values()))
+        # Time can run out, so jobs never read before go first.
+        ready = list(pool.map(enrich, sorted(found.values(), key=lambda j: j["id"] in old and not old[j["id"]].get("nodesc"))))
 
     out = {}
     fortnight = (today - timedelta(days=14)).isoformat()
@@ -242,9 +289,11 @@ def main():
         if text is None:
             j["loc"] = prev["loc"]
             j["posted"] = prev.get("posted") or j["posted"]
+            if prev.get("h"):
+                j["h"] = prev["h"]
             rescreen(j, prev, today)
         else:
-            classify(j, text, today)
+            digest(j, text, today)
         if j.pop("grad_only", False) and "why" not in j:
             j["why"] = "Graduate students only"
         # On the very first run, use the posted date so old jobs don't all look new.
@@ -264,7 +313,7 @@ def main():
             if system == "workday":  # search results can be cut short, so ask directly
                 try:
                     j["detail"] = S.workday_detail(j)
-                    if j.get("nodesc"):  # an earlier run never read it, so do that now
+                    if j.get("nodesc") or j.get("v") != RULES and not j.get("why"):  # not read yet, or not by the current rules
                         j["text"] = read_description(j)
                     else:
                         S.fetch_json(j["detail"])
@@ -284,7 +333,7 @@ def main():
             return True
         return src_ok.get(j.get("src"), False)
     # Time can run out, so unread jobs go first and already filtered ones last.
-    missing = sorted((j for i, j in old.items() if i not in out), key=lambda j: (not j.get("nodesc"), bool(j.get("why"))))
+    missing = sorted((j for i, j in old.items() if i not in out), key=lambda j: (not j.get("nodesc"), bool(j.get("why")), j.get("v") == RULES))
     with ThreadPoolExecutor(WORKERS) as pool:
         verdicts = list(pool.map(lambda j: bool(j.get("closed")) or gone(j), missing))
     cutoff = (today - timedelta(days=KEEP_CLOSED_DAYS)).isoformat()
@@ -296,15 +345,17 @@ def main():
             if j["closed"] < cutoff or j.get("why"):
                 continue
         elif text is not None:
-            for k in ("nodesc", "term", "area", "tier", "grad", "flags", "why"):
+            for k in ("nodesc", *FACTS):
                 j.pop(k, None)
-            classify(j, text, today)
+            digest(j, text, today)
         elif not j.get("closed"):
             rescreen(j, dict(j), today)
         out[j["id"]] = j
 
     rows = sorted(out.values(), key=lambda j: j["id"])
-    keep, drop = [j for j in rows if not j.get("why")], [j for j in rows if j.get("why")]
+    drop = [j for j in rows if j.get("why")]
+    keep = sorted(drop_repeats([j for j in rows if not j.get("why")]), key=lambda j: j["id"])
+    print(f"repeats dropped {len(rows) - len(keep) - len(drop)}")
     live = [j for j in keep if not j.get("closed")]
     print(f"open {len(live)}  new {sum(j['seen'] == now for j in live)}  filtered {len(drop)}  unread {sum(bool(j.get('nodesc')) for j in live)}  {time.time() - t0:.0f}s")
     print("tiers", dict(Counter(j["tier"] for j in live)))

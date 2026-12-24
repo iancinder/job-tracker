@@ -23,6 +23,10 @@ jobs:
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
+        with:
+          # A run can wait behind another. Start from the newest data, not from the commit
+          # that queued it, or saving the results ends in a merge conflict.
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

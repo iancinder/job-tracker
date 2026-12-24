@@ -1,12 +1,16 @@
 """Decides whether a posting is an internship, whether it is ruled out, and its tier.
 
 Rule of thumb: only clear mismatches are filtered; everything else is ranked.
-Edit the lists here to tune what you see.
+Edit the lists here to tune what you see; the ranking itself is in fit.py.
 """
 import html
 import re
+from datetime import date
+
+from .fit import text_points, tier_of, title_points
 
 GRAD_YEAR = 2028  # Expected Spring 2028
+RULES = 1  # raise this when rules that read descriptions change, so that saved jobs are read again
 
 
 def rx(p):
@@ -17,42 +21,48 @@ INTERN = rx(r"\bintern(s|ships?)?\b|\bco-?ops?\b|\bco op\b|\bsummer (analyst|ass
 NOT_INTERN = rx(r"\b(manager|director|recruiter|coordinator|head) (of|,|-)? ?(intern|university|campus)|\bintern(ship)? (program )?(manager|coordinator|recruiter)\b|\b(co-?op) (bank|store|member|advertising)\b")
 
 # ---- Role areas: first match wins, so order matters. ------------------------
-STRONG, REALISTIC, LONG = "strong", "realistic", "long"
 NON_ENG = rx(r"\b(marketing|production (coordinator|assistant)|internal controls?|access control|project controls?|ad sales|sales|account(ing|ant)?|financ(e|ial)|legal|(?<!control )law|paralegal|human resources|hr|people|talent|recruit(ing|ment|er)|communications?( intern)?$|public relations|social media|brand|content|copywrit\w+|journalis\w+|editorial|policy|government (affairs|relations|operations)|tax|audit|treasury|payroll|procurement|sourcing|buyer|supply chain|logistics|warehouse|retail|merchandis\w+|customer (success|service|experience)|member experience|events?|graphic|fashion|interior|ux|ui|user experience|industrial design|product design(er)?|visual design\w*|nurs\w+|pharmac\w+|clinical|medical affairs|patient|therap\w+|social work|teach\w+|education|real estate|insurance|underwrit\w+|actuar\w+|investment|equity|wealth|banking|business (development|operations|analyst|strategy|administration)|strategy|operations? (management|associate)|export compliance|total rewards|environmental health|ehs|safety specialist|chaplain|culinary|hospitality|video|film|music|photograph\w+|animation|community|philanthropy|administrative)\b")
 ENG_WORD = rx(r"\b(engineer(s|ing)?|software|firmware|developer|embedded|robot\w*|machine learning|data scien\w+|technical)\b")
 
 AREAS = [
-    ("Chip design", LONG, rx(r"\b(asic|rtl|vlsi|soc|digital (ic|design)|analog|mixed.signal|ic design|physical design|design verification|silicon|circuit design|fpga|serdes|cpu|gpu (arch\w*|design)|computer architecture|dft|layout|mmic)\b")),
-    ("Quant", LONG, rx(r"\b(quant(itative)?|trad(er|ing))\b")),
-    ("Embedded / firmware", STRONG, rx(r"\b(embedded|firmware|microcontroller|rtos|device driver|bsp)\b")),
-    ("Controls / GNC", STRONG, rx(r"(?<!access )(?<!internal )(?<!document )(?<!project )(?<!financial )(?<!inventory )(?<!quality )\b(controls?|gnc|guidance|navigation|flight software|mechatronics?|motor|actuat\w+|autopilot|plc|scada)\b(?! (desk|room))")),
-    ("Power / energy", STRONG, rx(r"\b(power|grid|energy|utility|utilities|substation|transmission|distribution|inverter|battery|batteries|bms|charging|high voltage|relay|(?<!fire )protection engineer\w*|renewables?|solar|nuclear)\b")),
-    ("Robotics / autonomy", STRONG, rx(r"\b(robot\w*|autonom\w+|perception|slam|motion planning|drones?|uas|uav)\b")),
-    ("Electrical / hardware", STRONG, rx(r"\b(electrical|electronics?|hardware|pcb|avionics|instrumentation|sensors?|ece|ee|electro\w*)\b")),
-    ("Test / validation", STRONG, rx(r"\b(test|validation|verification|hil|hardware.in.(the.)?loop|reliability|v&v)\b")),
-    ("Chip product / apps", REALISTIC, rx(r"\b(semiconductor|wafer|fab|lithography|product engineer\w*|yield|photonics?|optic\w*|laser|rf|radio|antenna|signal processing|dsp|wireless|radar|communications? (systems?|engineer\w*))\b")),
-    ("ML / data", REALISTIC, rx(r"\b(machine learning|deep learning|ml|ai|artificial intelligence|computer vision|nlp|llm|data (scien\w+|engineer\w*|analy\w+|analytics)|analytics|reinforcement learning)\b")),
-    ("Software", REALISTIC, rx(r"\b(software|swe|sde|developer|development engineer|full.?stack|back.?end|front.?end|web|mobile|ios|android|cloud|devops|sre|site reliability|infrastructure|platform|compiler|programm\w+|computer science|cyber\w*|security engineer\w*|information (technology|security|systems)|it|network\w*|simulation|qa|gameplay)\b")),
-    ("Technical product", LONG, rx(r"\b(product manage\w+|product manager|technical program|program manage\w+|project manage\w+|tpm|apm)\b")),
-    ("Manufacturing / automation", REALISTIC, rx(r"\b(manufacturing|automation|process engineer\w*|production|quality|industrial engineer\w*|industrialization|equipment|maintenance engineer\w*|tooling)\b")),
-    ("Field / applications", REALISTIC, rx(r"\b(field|applications? engineer\w*|solutions?|sales engineer\w*|commissioning|forward deployed|deployment|support engineer\w*|technical (support|service|sales))\b")),
-    ("Systems", REALISTIC, rx(r"\b(systems?|integration|mission|space(craft)?|satellite|ground)\b")),
-    ("Research", LONG, rx(r"\b(research\w*|scien(ce|tist)|laboratory|lab|r&d|physics)\b")),
-    ("Mechanical / aero", LONG, rx(r"\b(mechanical|aero\w*|propulsion|thermal|structur\w+|cad|turbomachinery|fluids?|vehicle|materials?|additive|industrial)\b")),
+    ("Chip design", rx(r"\b(asic|rtl|vlsi|soc|digital (ic|design)|analog|mixed.signal|ic design|physical design|design verification|silicon|circuit design|fpga|serdes|cpu|gpu (arch\w*|design)|computer architecture|chip architecture|dft|layout|mmic|rfic|soi|integrated circuits?|dram|hbm|nand|ssd|datapath|synthesis and sta|pdk|risc.(v|5)|signal integrity|si/pi|filter design)\b")),
+    ("Quant", rx(r"\b(quant(itative)?|trad(er|ing))\b")),
+    ("Embedded / firmware", rx(r"\b(embedded|firmware|microcontroller|rtos|device driver|bsp|edge intelligence)\b")),
+    ("Controls / GNC", rx(r"(?<!access )(?<!internal )(?<!document )(?<!project )(?<!financial )(?<!inventory )(?<!quality )\b(controls?|gnc|guidance|navigation|flight software|mechatronics?|motor|actuat\w+|autopilot|plc|scada|state estimation|digital twin)\b(?! (desk|room))")),
+    ("Power / energy", rx(r"\b(power(?! (bi|platform|apps)\b)|grid|energy|utility|utilities|substation|transmission|distribution|inverter|battery|batteries|bms|charging|high voltage|relay|(?<!fire )protection engineer\w*|renewables?|solar|nuclear|derms|e.?mobility|electrification|fusion|line (design|construction)|interconnection|capital projects)\b")),
+    ("Robotics / autonomy", rx(r"\b(robot\w*(?! process)|autonom\w+|perception|slam|motion planning|drones?|uas|uav)\b")),
+    ("Electrical / hardware", rx(r"\b(electrical|electronics?|hardware|pcb|avionics|instrumentation|sensors?|ece|ee|e/e|electro\w*|printed circuit|harness|signals? (processing|analysis|intelligence)|signals processing|rdt&e|telematics|haptic)\b")),
+    ("Test / validation", rx(r"\b(test|validation|verification|hil|hardware.in.(the.)?loop|(?<!site )reliability|v&v|failure analysis|characterization|functional safety)\b")),
+    ("Chip product / apps", rx(r"\b(semiconductor|wafer|(nano)?fab(rication)?|(photo)?lithography|euv|duv|yieldstar|prolith|thin film|dry etch|plasma|quantum|metrology|acoustic\w*|lasers?|baw|satcom|optoelectronics|product engineer\w*|yield|photonics?|optic\w*|laser|rf|radio|antenna|signal processing|dsp|wireless|radar|communications? (systems?|engineer\w*))\b")),
+    ("ML / data", rx(r"\b(machine learning|deep learning|ml|ai|artificial intelligence|computer vision|nlp|llm|machine (vision|intelligence)|image processing|imaging|foundation models?|inference|data (scien\w+|engineer\w*|analy\w+|analytics)|analytics|reinforcement learning)\b")),
+    ("Software", rx(r"\b(software|swe|sde|developer|development engineer|full.?stack|back.?end|front.?end|web|mobile|ios|android|cloud|devops|sre|site reliability|infrastructure|platform|compiler|programm\w+|computer science|cyber\w*|security engineer\w*|information (technology|security|systems)|it|network\w*|simulation|qa|gameplay|applications? (development|security|administrat\w+)|algorithms?|(scientific )?computing|supercomputing|hpc|python|linux|sdet|devsecops|middleware|math libraries|databases?|sysops|telecom\w*|noc|(offensive|enterprise|product) security|security (operations|analyst)|ethical hacking|identity and access|human machine teaming|performance tools|operational analysis)\b")),
+    ("Technical product", rx(r"\b(product manage\w+|product manager|technical program|program manage\w+|project manage\w+|tpm|apm)\b")),
+    ("Manufacturing / automation", rx(r"\b(manufacturing|automation|process engineer\w*|production|quality|industrial engineer\w*|industrialization|equipment|maintenance( engineer\w*)?|tooling|(continuous|process) improvement|process (development|methods)|smart factory|mes|calibration|new product introduction)\b")),
+    ("Field / applications", rx(r"\b(field|applications? engineer\w*|solutions?|sales engineer\w*|commissioning|forward deployed|deployment|support engineer\w*|technical (support|service|sales))\b")),
+    ("Systems", rx(r"\b(systems?|integration|mission|space(craft)?|satellite|ground|launch site|subsystems?|modernization|flight operations|rendezvous)\b")),
+    ("Research", rx(r"\b(research\w*|scien(ce|tist)|laboratory|lab|r&d|physics)\b")),
+    ("Mechanical / aero", rx(r"\b(mechanical|aero\w*|propulsion|thermal|structur\w+|cad|turbomachinery|fluids?|vehicle|materials?|additive|industrial|combustion|metallurg\w+|finite element|cae|naval architect\w*|plasma)\b")),
 ]
-OTHER_DISCIPLINE = rx(r"\b(civil|geotech\w*|chemical|chemist(ry)?|biolog\w+|biomed\w+|biotech\w*|genom\w+|architectural (intern|design\w*|engineer\w*)|landscape architect\w*|construction|surveying|water resources|wastewater|traffic|roadway|bridge|petroleum|reservoir|geolog\w+|environmental|agricultur\w+|food science|landscap\w+|toxicolog\w+|immunolog\w+)\b")
-SPECIFIC_EE = rx(r"\b(electrical|firmware|embedded|hardware|software|robot\w*|electronics?|controls engineer\w*|power systems?|machine learning|automation)\b")
-
-# Very selective employers: software/ML roles there are ranked as long shots.
-SELECTIVE = rx(r"^(google|alphabet|meta|apple|openai|anthropic|netflix|nvidia|microsoft|amazon|stripe|databricks|jane street|citadel|citadel securities|hudson river|two sigma|de shaw|d\. ?e\. ?shaw|optiver|imc|jump trading|waymo|deepmind|xai|scale ai|figma|palantir|ramp|notion|cursor|anysphere|snowflake|spacex|tiktok|bytedance|roblox|airbnb|uber|x, the moonshot)\b")
+# A vague "Engineering Intern" takes one of these areas when its description is full of that area's words.
+CORE = ("Embedded / firmware", "Controls / GNC", "Power / energy", "Robotics / autonomy", "Electrical / hardware", "Test / validation")
+OTHER_DISCIPLINE = rx(r"\b(civil|geotech\w*|chemical|chemist(ry)?|biolog\w+|biomed\w+|biotech\w*|genom\w+|architectural (intern|design\w*|engineer\w*)|landscape architect\w*|construction|surveying|water resources|wastewater|(?<!air )traffic(?! intelligence)|roadway|bridge|petroleum|reservoir|geolog\w+|environmental(?! (test|sensing))|agricultur\w+|food science|landscap\w+|toxicolog\w+|immunolog\w+)\b")
+SPECIFIC_EE = rx(r"\b(electrical|firmware|embedded|hardware|software|robot\w*|electronics?|controls engineer\w*|power systems?|machine learning|automation|electric line|sensing|manufacturing engineer\w*)\b")
 
 # ---- Degree and graduation date --------------------------------------------
-GRAD_TITLE = rx(r"\b(ph\.?\s?d\.?|doctora\w+|mba|m\.?b\.?a|master'?s|msc?\b|m\.s\.|graduate(?! program)|post.?doc\w*|j\.?d\.?)\b(?!\s*/?\s*undergrad)")
+GRAD_TITLE = rx(r"\b(ph\.?\s?d\.?|doctora\w+|mba|m\.?b\.?a|master'?s|msc?\b|m\.s\.|graduate(?! program)|grad|post.?doc\w*|j\.?d\.?)\b(?!\s*/?\s*undergrad)")
 UNDERGRAD = rx(r"\b(undergrad\w*|bachelor'?s?|b\.?s\.?c?|b\.?s\.?/m\.?s|bs/ms|junior|sophomore|rising senior|associate'?s)\b")
-GRAD_REQUIRED = rx(r"\b(pursuing|enrolled in|working toward|working towards|candidate for|completing)\b[^.;\n]{0,60}\b(ph\.?d|doctora\w+|master'?s?|m\.?s\.?|mba|graduate degree)\b")
+GRAD_WORD = rx(r"\b(phd|doctora\w+|master'?s?|ms|mba|graduate[- ](degree|program|level|student|engineering)|advanced degree)\b")
+UNDER_WORD = rx(r"\b(undergrad\w*|bachelor\w*|bs|ba|bse|bsee|junior|senior|sophomore|associate'?s|four.year|4.year|college or university|any level)\b")
+SEEKING = rx(r"\b(pursuing|pursuit|enrol\w+|working towards?|studying|stud(y|ies)|students?|candidates?|completing|completion|in progress|minimum|required|must|degree level)\b")
+OPTIONAL = rx(r"\b(prefer\w*|plus|desir\w+|ideal\w*|nice to have|bonus|mentor\w*|alongside|work with|equivalent|also be considered)\b")
+GRAD_ONLY = rx(r"\b(minimum education( level)?|degree level)\W{0,4}(phd|master)|\bstrong phd students\b|\bphd students are\b|\bonly (phd|master'?s|graduate) students")
+# Open only to one school's students, to a company's own past interns, or to service members.
+CLOSED_TITLE = rx(r"\b(skillbridge|vettech|saudi national|intern conversion|return(ing|ee)? intern\w*|at uiuc|(drexel|northeastern|dayton|cuny|uconn|kettering|purdue|cincinnati)\b.{0,30}\b(co-?op|intern\w*|only)|ud summer|for (current|former)\b.{0,30}\binterns?)\b|\bco-?op\b.{0,12}\b(drexel|northeastern|uiuc)\b|\brising freshmen, sophomores")
+CLOSED_TEXT = re.compile(r"(?i:for|to|only) (?i:current|former|recent|prior|previous|returning)\b[^.\n]{0,40}(?i:interns? only)|(?i:transitioning) (?i:military )?(?i:service members only)"
+                         r"|(?i:enrolled|student)[^.\n]{0,110}?\b(?:at|through) (?:the |The )?(?:University of (?!Texas)[A-Z]\w+|(?!The|An?\b|Accredited|American|Texas|College|Four|Any|Your)[A-Z][a-z]+(?: [A-Z][a-z]+)? University\b)")
 YEAR = re.compile(r"\b(20(?:2[5-9]|3[0-2]))\b")
 LATER = rx(r"(or later|or after|and later|onwards?|and beyond|or beyond|no earlier|not earlier|minimum|at least|\bafter\b|later than|returning|\+)")
-EARLIER = rx(r"(or earlier|or before|no later|not later|\bbefore\b|\bby\b)")
+EARLIER = rx(r"(or earlier|or before|or sooner|no later|not later|\bbefore\b|\bby\b)")
 SENTENCE = re.compile(r"[^.\n;•]{0,260}\bgraduat[a-z]*\b[^.\n;•]{0,200}", re.I)
 
 # ---- Location ---------------------------------------------------------------
@@ -138,12 +148,19 @@ def place(one):
 
 
 def region(locations):
-    kinds = {place(x) for x in locations if x}
+    named = [x for x in locations if x]
+    kinds = {place(x) for x in named}
     if "us" in kinds:
         return "us"
+    # Small towns listed after a foreign main location are abroad too, unless one could be remote.
+    if named and place(named[0]) == "foreign" and not re.search(r"\b(remote|hybrid|flexible|any|office|virtual)\b", " ".join(named[1:]), re.I):
+        return "foreign"
     if "unknown" in kinds or not kinds:
         return "unknown"
     return "foreign"
+
+
+MONTH = "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec"
 
 
 def terms(text):
@@ -154,6 +171,10 @@ def terms(text):
         found += [f"{s.title().replace('Autumn', 'Fall')} {year}" for s in seasons]
     for m in re.finditer(r"\b(20\d\d)\s+(spring|summer|fall|autumn|winter)\b", text, re.I):
         found.append(f"{m[2].title().replace('Autumn', 'Fall')} {m[1]}")
+    if not found:  # "January - June 2027", "Jan-Aug 2027"
+        for m in re.finditer(rf"\b({MONTH})[a-z]*\.?\s*(?:20\d\d)?\s*(?:-|–|to|through)\s*(?:{MONTH})[a-z]*\.?\s*['’]?((?:20)?\d\d)\b", text, re.I):
+            season = {"jan": "Winter", "feb": "Spring", "mar": "Spring", "apr": "Spring", "may": "Summer", "jun": "Summer", "jul": "Summer"}.get(m[1].lower(), "Fall")
+            found.append(f"{season} {m[2] if len(m[2]) == 4 else '20' + m[2]}")
     return list(dict.fromkeys(found))
 
 
@@ -171,7 +192,7 @@ def graduation(text):
     """(ok, sentence). Only says no when the stated years clearly exclude GRAD_YEAR."""
     for m in SENTENCE.finditer(text):
         s = " ".join(m[0].split())
-        if re.search(r"high school|graduates? from|recent graduate|not eligible|ineligible|^\W*if you|graduate (degree|program|school)|graduates are", s, re.I):
+        if re.search(r"high school|graduates? from|recent graduate|not eligible|ineligible|^\W*if you|graduate (degree|program|school)|graduates are|graduate students?|rising graduate|including|(will|would) not have|if (you|graduating)|are (also )?welcome|pay rate|\$\d", s, re.I):
             continue
         years = [int(y) for y in YEAR.findall(s)]
         if not years:
@@ -185,65 +206,98 @@ def graduation(text):
     return True, ""
 
 
-FILLER = rx(r"\b(20\d\d|spring|summer|fall|autumn|winter|internships?|interns?|co-?ops?|programs?|general|interest|applications?|undergraduate|student|college|university|early|careers?|talent|opportunit(y|ies)|future|open|pool|season|and|or|the|for|our|us|usa)\b")
+FILLER = rx(r"\b(20\d\d|spring|summer|fall|autumn|winter|internships?|interns?|co-?ops?|programs?|general|interest|positions?|roles?|term|various|multiple|teams?|locations?|all|disciplines?|majors?|opportunit(y|ies)|assessed|rotational|based|tech|technologist|innovation|services?|month|submission|resume|information|applications?|undergraduate|student|college|university|early|careers?|talent|opportunit(y|ies)|future|open|pool|season|and|or|the|for|our|us|usa)\b")
 
 
-def is_open_ended(title):
-    """'Summer 2027 Internship/Co-op' names no role, so it may well include engineering."""
-    return not re.search(r"[a-z]{2,}", FILLER.sub(" ", title), re.I)
+def is_open_ended(title, company="", locations=()):
+    """'Summer 2027 Internship/Co-op' names no role, so it may well include engineering.
+    Neither does '2027 Summer Intern - Bland, VA' or a title that adds only the company's name."""
+    known = re.findall(r"[a-z]+", " ".join([company, *locations]).lower())
+    return all(w.lower() in known for w in re.findall(r"[a-z]{2,}", FILLER.sub(" ", title), re.I))
 
 
-def area_of(title, text=""):
-    for name, tier, pat in AREAS:
+def area_of(title, text="", company="", locations=()):
+    for name, pat in AREAS:
         if pat.search(title):
-            return name, tier
-    if re.search(r"\b(engineer(ing)?|technical|technology|stem|r&d)\b", title, re.I):
+            return name
+    if re.search(r"\b(eng(i)?neer(ing)?|technical|technology|stem|r&d)\b", title, re.I):
         # Generic title: let the description pick, if one area clearly dominates.
         if text:
-            hits = {n: len(p.findall(text)) for n, t, p in AREAS if t == STRONG}
+            hits = {n: len(p.findall(text)) for n, p in AREAS if n in CORE}
             best = max(hits, key=hits.get)
             if hits[best] >= 4:
-                return best, REALISTIC
-        return "General engineering", REALISTIC
-    if is_open_ended(title):
-        return "Open application", REALISTIC
-    return None, None
+                return best
+        return "General engineering"
+    if is_open_ended(title, company, locations):
+        return "Open application"
+    return None
 
 
-def title_screen(title, locations):
+def graduate_only(text):
+    """True when a line asks for a master's or PhD and no line asks for less."""
+    text = re.sub(r"(?i)\bph\.? ?d\b\.?", "PhD", text)
+    text = re.sub(r"\b([BM])\.\s?(S|A)\b\.?(c\b\.?)?", r"\1\2", text)
+    if GRAD_ONLY.search(text):
+        return True
+    found = False
+    for line in re.split(r"[\n•;]|(?<=[a-z)])\.\s", text):
+        if len(line) > 600 or "$" in line or not SEEKING.search(line):
+            continue
+        if UNDER_WORD.search(line):
+            return False
+        found = found or bool(GRAD_WORD.search(line)) and not OPTIONAL.search(line)
+    return found
+
+
+def title_screen(title, locations, company=""):
     """Cheap checks that need no description. Returns a reason, or None to keep."""
     if region(locations) == "foreign":
         return "Outside the US"
+    if any(re.search(r"\bMS\b|Mississippi", x) for x in locations):  # "Canton, MS" is no degree
+        title = re.sub(r",? MS\b", " ", title)
     if GRAD_TITLE.search(title) and not UNDERGRAD.search(title):
         return "Graduate students only"
     if re.search(r"\bhigh school\b", title, re.I):
         return "High school program"
+    if CLOSED_TITLE.search(title):
+        return "Not open to all students"
     if OTHER_DISCIPLINE.search(title) and not SPECIFIC_EE.search(title):
         return "Different discipline"
     if NON_ENG.search(title) and not ENG_WORD.search(title):
         return "Not an engineering role"
-    if area_of(title)[0] is None:
+    if area_of(title, "", company, locations) is None:
         return "Not an engineering role"
     return None
 
 
+def list_term(term, posted):
+    """A list's term, corrected: 'Winter 2026' on a job posted in autumn 2026 means January 2027,
+    and a term that had begun before the job was posted is a mistake."""
+    season, year = term.split()
+    if not posted:
+        return term
+    when = date.fromisoformat(posted)
+    if season == "Winter" and int(year) == when.year and when.month >= 7:
+        return f"Winter {int(year) + 1}"
+    return None if past(term, when) else term
+
+
 def classify(job, text, today):
-    """Fill in tier/area/term/flags on a job dict; set 'why' when it is filtered."""
+    """Fill in tier/fit/area/term/flags on a job dict; set 'why' when it is filtered."""
     title = job["title"]
     text = strip_html(text)
-    in_title = terms(title) or job.pop("list_terms", None) or []
-    job.pop("list_terms", None)
-    found = in_title or terms(text[:6000])
+    listed = [t for t in (list_term(t, job.get("posted")) for t in job.pop("list_terms", None) or []) if t]
+    in_title = terms(title) or listed
+    found = in_title or terms(SENTENCE.sub(" ", text[:6000]))  # a graduation date is not a term
     upcoming = [t for t in found if not past(t, today)]
     if not found and re.search(rf"\b{today.year + 1}\b", title):
         upcoming = [f"{today.year + 1}"]
     job["term"] = upcoming[:4]
-    area, tier = area_of(title, text)
-    if tier == REALISTIC and area in ("Software", "ML / data") and SELECTIVE.search(job["company"]):
-        tier = LONG
-    job["area"], job["tier"] = area or "Other", tier or LONG
+    job["area"] = area_of(title, text, job["company"], job["loc"]) or "Other"
+    job["tx"] = text_points(text)
+    rank(job)
 
-    why = title_screen(title, job["loc"])
+    why = title_screen(title, job["loc"], job["company"])
     if not why and in_title and not upcoming:
         why = f"Past term ({in_title[0]})"
     if not why and text:
@@ -252,8 +306,10 @@ def classify(job, text, today):
             job["grad"] = sentence[:220]
         if not ok:
             why = "Graduation date doesn't fit"
-        elif GRAD_REQUIRED.search(text) and not UNDERGRAD.search(text):
+        elif graduate_only(text):
             why = "Graduate students only"
+        elif CLOSED_TEXT.search(text):
+            why = "Not open to all students"
     flags = []
     if re.search(r"\b(active|current) (secret|top secret|ts/sci|security clearance)", text, re.I):
         flags.append("Clearance")
@@ -264,3 +320,9 @@ def classify(job, text, today):
     if why:
         job["why"] = why
     return job
+
+
+def rank(job):
+    """Set the points and tier; 'tx' keeps what the description was worth, since it isn't saved."""
+    job["fit"] = max(0, min(100, title_points(job["title"], job["company"], job["area"]) + job.get("tx", 0)))
+    job["tier"] = tier_of(job["fit"])
