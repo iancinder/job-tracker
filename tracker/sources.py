@@ -39,6 +39,8 @@ def parse_link(url):
     if m and parts:
         if re.fullmatch(r"[a-z]{2}(-[A-Za-z]{2})?", parts[0]):
             parts = parts[1:]
+        if "apply" in parts[3:]:
+            parts = parts[:parts.index("apply", 3)]
         if not parts:
             return None
         jid = f"{m[1]}/{req_id(parts[-1])}" if "job" in parts[1:] else None
@@ -204,7 +206,8 @@ def workday(board, name, term="intern"):
 def workday_detail(job):
     """Description address for a Workday job saved by an earlier run."""
     tenant = job["b"].split(":", 1)[1].split("/")[0]
-    base, path = job["url"].split("myworkdayjobs.com", 1)
+    base, path = job["url"].split("?")[0].split("myworkdayjobs.com", 1)
+    path = re.sub(r"^/[a-z]{2}(-[A-Za-z]{2})?/|/apply(/.*)?$", lambda m: "/" if m.start() == 0 else "", path)  # student lists' links vary
     return f"{base}myworkdayjobs.com/wday/cxs/{tenant}{path}"
 
 

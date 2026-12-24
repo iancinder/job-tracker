@@ -1,3 +1,4 @@
+import gzip
 import json
 import tempfile
 import unittest
@@ -9,7 +10,7 @@ from urllib.error import HTTPError
 
 from tracker import main as M
 from tracker.classify import RULES
-from tracker.net import Gone, fetch, workday_pace
+from tracker.net import Gone, Pace, fetch, workday_pace
 
 BOARD = "workday:acme/wd1/Jobs"
 SITE = "https://acme.wd1.myworkdayjobs.com"
@@ -21,7 +22,7 @@ def job(n, **more):
 
 
 class Descriptions(unittest.TestCase):
-    def update(self, saved, listed, pages, *args):
+    def update(self, saved, listed, pages, *args, simplify=()):
         """Run a whole update against fake Workday pages; returns {id: job}."""
         def fetch_json(url, body=None, **kw):
             n = url.rsplit("JR", 1)[-1]
@@ -32,7 +33,7 @@ class Descriptions(unittest.TestCase):
         self.asked = []
         listing = dict(url=f"{SITE}/Jobs/job/Austin/X_JR0", company_name="Acme", active=False)
         with tempfile.TemporaryDirectory() as d, patch.object(M, "DATA", Path(d)), patch.object(M, "COMPANIES", Path(d) / "none"), \
-                patch.object(M.S, "simplify", lambda: [listing]), patch.object(M.S, "cornell_jobs", lambda: []), \
+                patch.object(M.S, "simplify", lambda: [listing, *simplify]), patch.object(M.S, "cornell_jobs", lambda: []), \
                 patch.object(M.S, "workday", lambda *a: (len(listed), [dict(j) for j in listed])), \
                 patch.object(M.S, "fetch_json", fetch_json), patch.object(workday_pace, "deadline", 0), \
                 patch("sys.argv", ["main", *args]), redirect_stdout(StringIO()):
@@ -82,8 +83,50 @@ class Descriptions(unittest.TestCase):
         with patch.object(workday_pace, "wait"):
             with answer(b'{"errorCode":"S22","httpStatus":403}'), self.assertRaises(Gone):
                 fetch(SITE)
+            zipped = HTTPError(SITE, 403, "Forbidden", {"Content-Encoding": "gzip"}, BytesIO(gzip.compress(b'{"errorCode":"S22"}')))
+            with patch("urllib.request.urlopen", side_effect=zipped), self.assertRaises(Gone):
+                fetch(SITE)
             with answer(b"<html>Blocked</html>"), self.assertRaises(RuntimeError):
                 fetch(SITE)
+
+    def test_many_waiting_threads_still_back_off(self):
+        clock = [100.0]
+        with patch("tracker.net.time.monotonic", lambda: clock[0]), patch("tracker.net.time.sleep", lambda s: clock.__setitem__(0, clock[0] + s)):
+            pace = Pace(gap=0.6, budget=600)
+            pace.wait()
+            for _ in range(64):  # one burst counts once
+                pace.refuse()
+            self.assertAlmostEqual(pace.gap, 0.9)
+            pace.wait()
+        self.assertGreaterEqual(clock[0], 120)
+
+    def simplify(self, **more):
+        return [dict(url=f"{SITE}/en-US/Jobs/job/Austin/X_JR1/apply?utm_source=Simplify", company_name="Acme", active=True, title="Firmware Internship",
+                     locations=["Austin, TX"], terms=["Summer 2026"], date_posted=1796000000, degrees=["Master's"]) | more]
+
+    def test_simplify_copy_of_a_board_job(self):
+        # Unread: it is read, and the list's guesses about term and degree give way to the description.
+        out = self.update([job(1, nodesc=1)], [], {"1": "Graduating in May 2028"}, simplify=self.simplify())
+        self.assertEqual((out["1"]["b"], out["1"]["title"], out["1"].get("why")), (BOARD, "Firmware Intern", None))
+        self.assertNotIn("nodesc", out["1"])
+        # Read earlier: it keeps what was learned, and is still asked whether it is open.
+        for why in (None, "Graduation date doesn't fit"):
+            out = self.update([job(1, h="x", v=M.RULES) | ({"why": why} if why else {})], [], {"1": ""}, simplify=self.simplify())
+            self.assertEqual((out["1"].get("why"), self.asked), (why, ["1"]))
+        self.assertIn("closed", self.update([job(1, h="x")], [], {}, simplify=self.simplify())["1"])
+        self.assertIn("closed", self.update([job(1, closed="2026-12-20")], [], {}, simplify=self.simplify())["1"])
+        self.assertEqual(self.update([], [], {}, simplify=self.simplify()), {})  # new to us, but already gone
+
+    def test_closed_hidden_job_is_remembered_while_listed(self):
+        hidden = job(1, why="Graduation date doesn't fit", h="x", v=M.RULES)
+        out = self.update([hidden], [], {}, simplify=self.simplify())
+        self.assertEqual((out["1"]["why"], "closed" in out["1"]), ("Graduation date doesn't fit", True))
+        self.assertEqual(self.update([hidden], [], {}), {})
+
+    def test_unhidden_job_gets_read(self):
+        hidden = job(2, title="Firmware Intern", why="Not an engineering role")
+        out = self.update([hidden], [], {"2": "Must be graduating in 2027"})
+        self.assertEqual(out["2"].get("nodesc"), 1)
 
 
 class Repeats(unittest.TestCase):
