@@ -24,6 +24,9 @@
     return forms[0] && forms[0][1] >= total * 0.6 ? forms[0][0] : document;
   }
 
+  // A calendar box takes a whole date, so a month and year typed into it would not be kept.
+  const wantsDay = (el) => el.type === "date" || Boolean(el.closest("[class*=datepicker]")) || /(pick|select|choose) (a )?date/i.test(el.placeholder);
+
   function dateText(iso, hint) {
     const d = monthYear(iso);
     if (!d) return "";
@@ -44,12 +47,13 @@
         let v = asText(a);
         if (a.iso) {
           if (el.type === "month") v = a.iso;
-          else if (el.type === "date") v = null;
+          else if (wantsDay(el)) v = null;
           else if (a.key === "gradDate" || a.key === "date") v = dateText(a.iso, `${el.placeholder} ${/\(?(mm\/yyyy|mm\/dd\/yyyy)\)?/i.exec(label)?.[1] || ""}`);
           if (v === null) return fail("The form wants an exact day");
         }
         if (el.type === "number" && !/^\d+(\.\d+)?$/.test(v)) return fail("The form wants a number");
         if (!v) return fail("Not in your profile yet");
+        if (wantsDay(el) && !/^\d{1,2}\/\d{1,2}\/\d{4}$|^\d{4}-\d\d-\d\d$/.test(v)) return fail("The form wants an exact day");
         if (el.maxLength > 0 && v.length > el.maxLength) {
           if (a.key !== "desc") return fail("Too long for this box");
           v = v.split("\n").reduce((out, line) => (out + "\n" + line).trim().length <= el.maxLength ? (out + "\n" + line).trim() : out, "") || v.slice(0, el.maxLength);
@@ -65,7 +69,10 @@
 
   function comboField(el) {
     const label = labelOf(el), box = boxOf(el);
+    // Some boxes keep the real choice in a hidden field next to the typed text.
+    const hidden = [...(el.parentElement?.querySelectorAll("input[type=hidden]") || [])].find((h) => /^selected/i.test(h.name || h.id));
     const get = () => {
+      if (hidden && !hidden.value) return "";
       const chosen = box.querySelector("[class*='single-value'], [class*='singleValue']");
       const many = [...box.querySelectorAll("[class*='multi-value__label'], [class*='multiValue']")].map(words);
       return chosen ? words(chosen) : many.length ? many.join(", ") : box === el ? clean(el.value) : "";
@@ -90,7 +97,9 @@
           if (done) break;
           if (typeof a.yes === "boolean" && !a.text) break;
           const before = openOptions(el).map(optionText).join("|");
+          key(el, term.at(-1));
           D.rawSet(el, term);
+          key(el, term.at(-1), "keyup"); // some boxes search on key presses, not on input
           await until(() => { const o = openOptions(el); return o.length && o.map(optionText).join("|") !== before; }, 2500);
           await sleep(250); // let a late server answer replace the first list
           options = openOptions(el);

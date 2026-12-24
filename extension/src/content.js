@@ -73,7 +73,7 @@
   async function use(f, a) {
     if (userTouched(f.el) || (f.els || []).some(userTouched)) return;
     const was = f.get();
-    if (already(f, a, was)) { put(f, "filled", { now: was }); seen.set(f.el, { want: was, tries: 9 }); return; }
+    if (already(f, a, was)) { put(f, "filled", { now: was }); seen.set(f.el, { want: was, tries: seen.get(f.el)?.tries || 0, a }); return; }
     if (was && a.check) return; // an interpretation never replaces something already there
     if (f.kind === "check" && a.yes === false && !was) return;
     await D.quiet();
@@ -81,7 +81,7 @@
     let r;
     try { r = await f.set(a); } catch (e) { r = { ok: false, why: "The site did not accept the value" }; console.debug("[autofill]", f.label, e); } finally { state.busy--; }
     if (r.ok) {
-      const loose = /^(major|school)$/.test(a.key) && ![a.text, ...(a.key === "school" ? a.aliases || [] : [])].some((x) => letters(x) === letters(r.shown));
+      const loose = /^(major|school)$/.test(a.key) && ![a.text, ...(a.key === "school" ? a.aliases || [] : [])].some((x) => `${letters(r.shown)} `.startsWith(`${letters(x)} `));
       put(f, was ? "fixed" : a.check || loose ? "check" : "filled", { was, now: r.shown });
       seen.set(f.el, { want: f.get(), tries: (seen.get(f.el)?.tries || 0) + 1, a });
     } else {
@@ -132,13 +132,14 @@
     put({ el: input, box, label: "Resume", kind: "file" }, shown || input.files?.length ? "filled" : "ask", { now: profile.resume.name, why: "I could not tell whether the site took your resume. Please check." });
     message = "Waiting for the site to read your resume…"; report();
     await settle();
+    if (/(failed to upload|upload failed|could(n't| not) upload|error uploading)/i.test(document.body.innerText)) put({ el: input, box, label: "Resume", kind: "file" }, "ask", { why: "The site said the upload failed. Please attach your resume by hand." });
     return true;
   }
 
   // Wait until the site has stopped changing field values, which is when its resume reader is finished.
   async function settle(limit = 20000) {
     const snap = () => JAF.fields.collect(JAF.fields.scope(site.known)).map((f) => f.get()).join("|");
-    const working = () => all("[class*=spinner], [class*=loading], [class*=parsing], [role=progressbar], .resume-upload-working").some((e) => visible(e) && !/progressBar/i.test(e.dataset.automationId || "")) || /(analy[sz]ing|parsing|processing|uploading|reading)( your)? (resume|cv|file)|autofill(ing)? in progress/i.test(document.body.innerText);
+    const working = () => all("[class*=spinner], [class*=loading], [class*=parsing], [role=progressbar], .resume-upload-working").some((e) => visible(e) && !/progressBar/i.test(e.dataset.automationId || "")) || /(analy[sz]ing|parsing|processing|uploading|reading)( your)? (resume|cv|file)\b|autofill(ing)? in progress/i.test(document.body.innerText);
     const end = Date.now() + limit;
     let last = snap(), still = Date.now();
     while (Date.now() < end) {
@@ -181,7 +182,7 @@
       count++;
       if (/^(technical |key |relevant )*skills?\b/.test(norm(f.label)) && norm(f.label).length < 40 || f.el.closest("[data-automation-id=formField-skills]")) { await skills(f); report(); continue; }
       const a = answer(f), now = f.get();
-      seen.set(f.el, { want: null, tries: 9 });
+      seen.set(f.el, { want: null, tries: 0 });
       if (userTouched(f.el)) continue;
       if (a.skip || a.ask) {
         if (!now && f.required) put(f, "ask", { why: a.why || a.ask || "Only if it applies to you" });

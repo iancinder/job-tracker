@@ -11,7 +11,7 @@
     "start-month": "startMonth", "start-year": "startYear", "end-month": "endMonth", "end-year": "endYear",
   };
   const LABELS = [
-    ["current", /^(i )?(am )?currently (work|employ|attend|enrol|stud)|^(this is my )?current (job|position|role|employer)\??$|^(i )?still (work|attend)|^present$/],
+    ["current", /^(i )?(am )?currently (work|employ|attend|enrol|stud)|^(this is my )?current (job|position|role|employer)\??$|^(i )?(am )?still (work|attend|a student|student)|^present$/],
     ["startMonth", /^(start|from)( date)?:? ?month|^month started/], ["startYear", /^(start|from)( date)?:? ?year|^year started/],
     ["endMonth", /^(end|to)( date)?:? ?month/], ["endYear", /^(end|to)( date)?:? ?year/],
     ["start", /^(start|from|begin|date from|first year)\b/], ["end", /^(end|to|until|date to|last year)\b|^graduation (date|year)$|^expected graduation( date)?$/],
@@ -23,7 +23,16 @@
   ];
   const WORK = new Set(["title", "org", "desc"]), STUDY = new Set(["school", "degree", "field", "gpa"]);
 
+  // Two dropdowns under one "End Date" heading: tell the month from the year by what they offer.
   function keyOf(f) {
+    const k = rawKey(f);
+    if (f.kind !== "select" || !/^(start|end)$/.test(k.key)) return k;
+    const texts = [...f.el.options].map((o) => clean(o.text));
+    if (texts.some((t) => /^jan(uary)?$/i.test(t)) || /^month/i.test(texts[0])) return { ...k, key: `${k.key}Month` };
+    if (texts.filter((t) => /^(19|20)\d\d$/.test(t)).length > 3 || /^year/i.test(texts[0])) return { ...k, key: `${k.key}Year` };
+    return k;
+  }
+  function rawKey(f) {
     const id = `${f.el.id || ""} ${f.box?.dataset?.fkitId || ""}`;
     const wd = /(workExperience|education)-(\d+)--([A-Za-z]+)/.exec(id);
     if (wd) return { type: wd[1] === "education" ? "edu" : "exp", group: wd[1] + wd[2], key: ID_KEYS[wd[3].toLowerCase()] };
@@ -50,6 +59,8 @@
       }
       const kind = WORK.has(key) ? "exp" : STUDY.has(key) ? "edu" : null;
       if (!key) { if (open && !["check"].includes(f.kind)) open = null; continue; }
+      // A date on its own ("Expected graduation date") is a question, not the start of a block.
+      if (!kind && (!open || open.fields[key] && key !== "location")) { open = null; continue; }
       if (!open || (kind && open.type && kind !== open.type) || (open.fields[key] && key !== "location")) { open = { type: kind, fields: {}, extra: [] }; rows.push(open); }
       open.type ||= kind;
       if (open.fields[key]) open.extra.push(f); else open.fields[key] = f;
