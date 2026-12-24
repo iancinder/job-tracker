@@ -271,7 +271,7 @@
     if (!items.size) return site.name === "Workday" ? "Nothing to fill in on this step." : "Nothing to fill in here.";
     const bad = [...items.values()].filter((i) => i.site).length;
     if (bad) return `Workday did not accept this page yet. See ${bad === 1 ? "the item" : `the ${bad} items`} it marked under Needs you.`;
-    const then = document.querySelector("[data-automation-id=pageFooterNextButton]") ? "press Save and Continue. I fill in the next page too." : "submit it yourself.";
+    const then = document.querySelector("[data-automation-id=pageFooterNextButton], [data-automation-id=bottom-navigation-next-button]") ? "press Save and Continue. I fill in the next page too." : "submit it yourself.";
     return n ? `Done, except for ${n} ${n === 1 ? "item" : "items"} below. Check it over, then ${then}` : `Done. Check it over, then ${then}`;
   }
 
@@ -380,7 +380,7 @@
     schedule();
   }).observe(document.documentElement, { childList: true, subtree: true });
   // Pressing Save and Continue can leave the same page up with complaints on it.
-  document.addEventListener("click", (e) => { if (e.isTrusted && started && e.composedPath()[0].closest?.("[data-automation-id=pageFooterNextButton]")) { complained.clear(); schedule(1200); } }, true);
+  document.addEventListener("click", (e) => { if (e.isTrusted && started && e.composedPath()[0].closest?.("[data-automation-id=pageFooterNextButton], [data-automation-id=bottom-navigation-next-button]")) { complained.clear(); schedule(1200); } }, true);
   let check = 0;
   for (const t of ["input", "change", "click"]) document.addEventListener(t, (e) => { if (e.isTrusted && items.size) { clearTimeout(check); check = setTimeout(recheck, 500); } }, true);
   look();

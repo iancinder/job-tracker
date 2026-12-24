@@ -290,7 +290,10 @@
   // Workday splits a date into month and year boxes.
   function datePartsField(wrap) {
     const part = (n) => wrap.querySelector(`[data-automation-id=dateSection${n}-input], input[id$='dateSection${n}-input'], input[aria-label='${n}']`);
-    const el = part("Month") || part("Year"), label = labelOf(wrap.querySelector("[data-automation-id=dateInputWrapper]") || el, true);
+    const el = part("Month") || part("Year");
+    // Its own heading, before anything a surrounding section says.
+    const own = [...wrap.querySelectorAll("legend, label")].map(words).find((t) => t && !/^(month|year|day)$/i.test(t));
+    const label = own || labelOf(wrap.querySelector("[data-automation-id=dateInputWrapper]") || el, true);
     const two = (n) => part(n) && (part(n).value ? part(n).value.padStart(2, "0") : "");
     const get = () => { const parts = [two("Month"), two("Day"), part("Year")?.value].filter((x) => x !== null && x !== undefined); return parts.every(Boolean) ? parts.join("/") : ""; };
     async function type(name, value) {
@@ -351,7 +354,7 @@
         continue;
       }
       if (el.localName === "button") {
-        if (el.getAttribute("aria-haspopup") === "listbox" && visible(el) && !el.closest(".iti") && !/utility|settings|language/i.test(el.dataset.automationId || "")) add(listField(el), el);
+        if (el.getAttribute("aria-haspopup") === "listbox" && visible(el) && !el.closest(".iti") && (!/utility|settings|language/i.test(el.dataset.automationId || "") || el.closest("[data-automation-id^=formField]"))) add(listField(el), el);
         else if (/^yes$/i.test(clean(el.textContent)) && visible(el)) {
           const no = el.nextElementSibling;
           if (no?.localName === "button" && /^no$/i.test(clean(no.textContent))) add(buttonsField(el, no), el, no, ...el.parentElement.querySelectorAll("input"));
