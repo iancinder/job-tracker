@@ -42,7 +42,7 @@
     for (const f of fields) {
       const { type, group, key } = keyOf(f);
       if (group) {
-        if (!byGroup.has(group)) { const r = { type, fields: {}, extra: [] }; byGroup.set(group, r); rows.push(r); }
+        if (!byGroup.has(group)) { const r = { type, sure: true, fields: {}, extra: [] }; byGroup.set(group, r); rows.push(r); }
         const r = byGroup.get(group);
         if (key) r.fields[key] = f; else r.extra.push(f);
         open = null;
@@ -56,11 +56,11 @@
     }
     return rows.filter((r) => {
       const has = (k) => Boolean(r.fields[k]), dated = ["start", "end", "startYear", "endYear", "current"].some(has);
-      return r.type === "exp" ? has("title") && has("org") && (dated || has("desc")) : r.type === "edu" ? has("school") && (dated || has("degree") || has("field")) : false;
+      return r.type === "exp" ? has("title") && has("org") && (dated || has("desc")) : r.type === "edu" ? r.sure || has("school") && (dated || has("degree") || has("field")) : false;
     });
   }
 
-  const anchor = (r) => (r.fields.title || r.fields.school).el;
+  const anchor = (r) => (r.fields.title || r.fields.school || Object.values(r.fields)[0]).el;
   const list = (r) => [...Object.values(r.fields), ...r.extra];
   const textOf = (r) => list(r).map((f) => f.get()).join(" ");
   const isTouched = (r) => list(r).some((f) => userTouched(f.el) || (f.els || []).some(userTouched));
@@ -95,8 +95,9 @@
       if (SECTION[type].test(t)) return b;
       if (SECTION[other].test(t)) continue;
       let up = b.parentElement;
-      for (let i = 0; i < 6 && up && up !== document.body; i++, up = up.parentElement) {
-        const by = (up.getAttribute("aria-labelledby") || "").replace(/-/g, " "), head = [...up.querySelectorAll("h1,h2,h3,h4,h5,legend")].map(words).join(" | ");
+      for (let i = 0; i < 6 && up && up !== document.body && up.localName !== "form"; i++, up = up.parentElement) {
+        const name = `${up.id} ${up.getAttribute("class") || ""}`; // some sections have no heading, only a class name
+        const by = `${(up.getAttribute("aria-labelledby") || "").replace(/-/g, " ")} ${SECTION.exp.test(name) || SECTION.edu.test(name) ? name : ""}`, head = [...up.querySelectorAll("h1,h2,h3,h4,h5,legend")].map(words).join(" | ");
         const about = `${by} ${head}`;
         if (!about.trim()) continue;
         if (SECTION[type].test(about) && !SECTION[other].test(about)) return b;
@@ -116,7 +117,7 @@
     };
     return {
       school: { key: "school", text: e.school, aliases: e.schoolAliases, search: e.schoolSearch }, degree: e.level ? { key: "degree", text: e.degree, prefer: A.DEGREES[e.level], search: ["Bachelor"] } : null,
-      field: e.field ? { key: "major", text: e.field, aliases: e.fieldAliases } : null, gpa: e.gpa ? { key: "gpa", text: e.gpa } : null,
+      field: e.field ? { key: "major", text: e.field, aliases: A.majors(e) } : null, gpa: e.gpa ? { key: "gpa", text: e.gpa } : null,
       current: { key: "current", yes: Boolean(e.current) }, start: date(e.start), ...parts(e.start, "start"), end: date(e.end), ...parts(e.end, "end"),
     };
   }
@@ -130,13 +131,15 @@
     for (const type of ["exp", "edu"]) {
       const entries = (type === "exp" ? profile.experience : profile.education) || [];
       let rows = read(type);
-      const adder = () => addButton(type, from);
+      const adder = () => done.stuck?.has(type) ? null : addButton(type, from);
       if (!rows.length && !adder()) continue;
       if (!entries.length) continue;
 
       // Pair each block with the entry it most resembles, best pairs first.
       const pairs = rows.flatMap((r) => entries.map((e) => [likeness(r, e), r, e])).filter(([s]) => s >= 0.7).sort((a, b) => b[0] - a[0]);
       const plan = new Map(), taken = new Set();
+      done.at ||= new Map(); // which entry went into which block, for later passes
+      for (const r of rows) { const e = done.at.get(anchor(r)); if (e && !taken.has(e)) { plan.set(r, e); taken.add(e); } }
       for (const [, r, e] of pairs) if (!plan.has(r) && !taken.has(e)) { plan.set(r, e); taken.add(e); }
       const missing = entries.filter((e) => !taken.has(e) && e.add !== false && !done.has(e));
       const spare = rows.filter((r) => !plan.has(r) && !isTouched(r));
@@ -157,6 +160,7 @@
       }
 
       const write = async (at, e) => {
+        done.at.set(at, e);
         for (const k of ORDER) {
           const row = read(type).find((r) => anchor(r) === at || anchor(r).id && anchor(r).id === at.id);
           const f = row?.fields[k];
@@ -177,7 +181,7 @@
         const old = new Set(read(type).map(anchor));
         press(b);
         const fresh = await until(() => read(type).find((r) => !old.has(anchor(r))), 2500);
-        if (!fresh) { note.info(`I could not add ${e.title || e.school}. Please add it by hand.`); break; }
+        if (!fresh) { (done.stuck ||= new Set()).add(type); note.info(`I could not add ${e.title || e.school}. Please add it by hand.`); break; }
         await sleep(60);
         await write(anchor(fresh), e);
         const row = read(type).find((r) => anchor(r) === anchor(fresh));
