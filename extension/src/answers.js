@@ -391,7 +391,7 @@
     if (/^(your |current |primary |intended |academic |college |what is your |what's your )*(major|field of study|discipline|area of study|course of study|concentration|degree major)\b/.test(q) || /(major|discipline).{0,14}(field of study|area of study)/.test(q) || /what (is|are) your (\w+ ){0,3}majors?/.test(q)) {
       return known(edu.field) ? { key: "major", text: edu.field, aliases: majors(edu) } : ask("Not in your profile yet");
     }
-    if (/^(your |current |name of |most recent |what is your |select your |which )*(school|university|college|institution|academic institution)\b(?!.{0,40}(email|address|e-mail|city|location|organi[sz]ation|club|gpa|major))/.test(q) && q.length < 90 || attends) {
+    if (/^(your |current |name of |most recent |what is your |select your |which )*(school|university|college|institution|academic institution)\b(?!.{0,40}(email|address|e-mail|city|location|organi[sz]ation|club|gpa|major|\btype\b))/.test(q) && q.length < 90 || attends) {
       if (/high school|\bever\b|\bother\b/.test(q)) return null;
       return known(edu.school) ? { key: "school", text: edu.school, aliases: edu.schoolAliases } : ask("Not in your profile yet");
     }
@@ -446,9 +446,9 @@
     if (/^county\b/.test(q)) return text("county", p.county);
     if (/\b(college|university|school|company|office|job)\b/.test(q) && /city|state|location/.test(q)) return null;
     if (/^(your |home |current |what is your current |what )*(city|town)\b.{0,12}(state)/.test(q) || /^(where are you|what is your|your|candidate|current|please (list|provide) your)?\s?(current(ly)? )?(location|located|city of residence)( \(?city.*)?\??$/.test(q)) {
-      return text("location", [p.city, p.stateCode].filter(Boolean).join(", "), { search: [[p.city, p.state].filter(Boolean).join(", "), p.city], aliases: [`${p.city}, ${p.state}, United States`, `${p.city}, ${p.state}`, `${p.city}, ${p.stateCode}, USA`, ...(choice(field) ? [p.state, p.country, "United States of America"] : [])] });
+      return text("location", [p.city, p.stateCode].filter(Boolean).join(", "), { search: [[p.city, p.state].filter(Boolean).join(", "), p.city], aliases: [`${p.city}, ${p.state}, United States`, `${p.city}, ${p.state}`, `${p.city}, ${p.stateCode}, USA`, `${p.city}, ${p.stateCode}, US`, ...(choice(field) ? [p.state, p.country, "United States of America"] : [])] });
     }
-    if (/^(your |home |current |address )*(city|town)( of residence)?$/.test(q)) return text("city", p.city, { search: [p.city], aliases: [`${p.city}, ${p.state}, United States`, `${p.city}, ${p.stateCode}`] });
+    if (/^(your |home |current |address )*(city|town)( of residence)?$/.test(q)) return text("city", p.city, { search: [p.city], aliases: [`${p.city}, ${p.state}, United States`, `${p.city}, ${p.stateCode}`, `${p.city}, ${p.stateCode}, US`, `${p.city}, ${p.stateCode}, USA`, `${p.city}, ${p.state}, US`] });
     if (/^(your |home |current |address |what )*(state|province|region|state ?(\/|or|,) ?(province|region|territory).*)( of residence)?( do you .*)?\??$/.test(q)) return known(p.state) ? { key: "state", text: p.state, aliases: [p.stateCode] } : ask("Not in your profile yet");
     if (/^(your |home |current |address |what )*country( ?\/ ?(region|territory))?( of residence)?( do you .*)?\??$/.test(q)) return { ...text("country", p.country), aliases: ["United States of America", "USA", "US", "United States (US)", "United States +1"] };
     if (/portfolio|personal (web)?site|^(your |personal |other )*(website|web site|web page|url)( ?\(?url\)?| link)?s?\b/.test(q) && q.length < 100) {

@@ -12,7 +12,7 @@
 
   const asText = (a) => typeof a.yes === "boolean" && !a.text ? (a.yes ? "Yes" : "No") : a.text;
   const fail = (why) => ({ ok: false, why });
-  const boxOf = (el) => el.closest(".select__control, [class*='-control'], [data-automation-id=multiSelectContainer], [aria-haspopup=listbox]") || el;
+  const boxOf = (el) => el.closest(".select__control, [class*='-control'], [data-automation-id=multiSelectContainer], .ant-select-selector, [aria-haspopup=listbox]:not(input)") || el;
 
   // The form that holds the application, so a site search or newsletter box is left alone.
   function scope(known) {
@@ -86,7 +86,11 @@
           if (a.key !== "desc") return fail("Too long for this box");
           v = v.split("\n").reduce((out, line) => (out + "\n" + line).trim().length <= el.maxLength ? (out + "\n" + line).trim() : out, "") || v.slice(0, el.maxLength);
         }
-        if (await setText(el, v)) return { ok: true, shown: v };
+        if (await setText(el, v)) {
+          // flatpickr reads typed text only on Enter, and drops what it cannot read.
+          if (el.matches(".flatpickr-input")) { key(el, "Enter"); await sleep(40); if (!el.value) return fail("The site did not accept the date"); }
+          return { ok: true, shown: v };
+        }
         if (a.iso && await pickMonth(el, a.iso)) return { ok: true, shown: clean(el.value) };
         return fail("The site did not accept the value");
       },
@@ -105,7 +109,7 @@
       if (hidden && !hidden.value) return "";
       // SuccessFactors can keep the choice in the tooltip and leave the box itself empty.
       if (el.classList.contains("rcmpaginatedselectinput")) { const t = clean(el.value) || clean(el.title); return /^(no selection|select|choose)\b/i.test(t) || t === clean(el.placeholder) || norm(t) === norm(label) ? "" : t; }
-      const chosen = box.querySelector("[class*='single-value'], [class*='singleValue']");
+      const chosen = box.querySelector("[class*='single-value'], [class*='singleValue'], .ant-select-selection-item");
       const many = [...box.querySelectorAll("[class*='multi-value__label'], [class*='multiValue']")].map(words);
       if (chosen && /^(select|choose)\b/i.test(words(chosen))) return clean(el.value);
       if (chosen || many.length) return chosen ? words(chosen) : many.join(", ");
@@ -124,6 +128,16 @@
           return { ok: Boolean(get()), shown: texts[i], options: texts };
         };
         const nothing = () => all("[class*='no-options'], [class*='noOptions'], [class*='no-results']").some(visible);
+        // Job titles and employers are only suggested: take an exact match, or leave the words as typed.
+        if (a.exact && box === el && !hidden) {
+          D.focus(el);
+          D.rawSet(el, a.text);
+          key(el, a.text.at(-1), "keyup");
+          await until(() => openOptions(el).length, 600);
+          const hit = await take(openOptions(el));
+          if (hit?.ok) return hit;
+          if (await setText(el, a.text)) { await sleep(150); if (get() === clean(a.text)) return { ok: true, shown: a.text }; }
+        }
         D.focus(el);
         let options = await D.unfold(el, box) || [];
         let seen = options.map(optionText);
@@ -145,6 +159,8 @@
         if (done?.ok) { el.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); el.blur(); return done; }
         await shut();
         if (/^address/.test(a.key) && box === el && await setText(el, a.text)) return { ok: true, shown: a.text }; // address suggestions are only a help
+        // A school need not be in the list either, if the box keeps what is typed.
+        if (/^(school)$/.test(a.key) && box === el && !hidden && await setText(el, a.text)) { await sleep(200); if (get() === clean(a.text)) return { ok: true, shown: a.text }; }
         if (box === el && el.value) D.rawSet(el, "");
         return { ...fail("None of the choices clearly matches"), options: seen };
       },
@@ -457,7 +473,7 @@
       if (el.localName === "select" && !visible(el) && all("[role=combobox]", el.parentElement).some((c) => visible(c) && (c.previousElementSibling === el || el.id && c.id.startsWith(el.id)))) continue;
       if (el.localName === "select") add(selectField(el), el);
       else if (el.localName === "textarea") add(textField(el), el);
-      else if ((TEXT.test(el.type) || el.type === "search" && isTypeahead(el) && el.closest("form")) && el.getAttribute("role") !== "searchbox") {
+      else if ((TEXT.test(el.type) || el.type === "search" && isTypeahead(el) && el.closest("form, .ant-select")) && el.getAttribute("role") !== "searchbox") {
         if (isTypeahead(el)) add(comboField(el), el);
         else if (!el.closest(".select__control, [class*='select__']") && el.getAttribute("aria-hidden") !== "true" && !(el.tabIndex === -1 && el.closest("[class*=select]"))) add(textField(el), el);
       }
@@ -468,15 +484,9 @@
       if (inChrome(els[0])) return null;
       return els[0].type === "radio" ? groupField(els, false) : els.length > 1 ? groupField(els, true) : tick(els[0]);
     }).filter(Boolean);
-    // Boxes in different web components cannot be compared directly, so compare the outermost components that differ.
-    const path = new Map(list.map((f) => { const p = [f.el]; for (let h; (h = p[0].getRootNode().host);) p.unshift(h); return [f, p]; }));
-    return list.sort((a, b) => {
-      if (a === b) return 0;
-      const p = path.get(a), q = path.get(b);
-      let i = 0;
-      while (p[i] === q[i] && p[i + 1] && q[i + 1]) i++;
-      return p[i].compareDocumentPosition(q[i]) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
-    });
+    // Positions from our own walk: the browser cannot compare boxes inside two different web components.
+    const order = new Map(all("input, select, textarea, button, div, span, [role]", from).map((el, i) => [el, i]));
+    return list.sort((a, b) => (order.get(a.el) ?? 0) - (order.get(b.el) ?? 0));
   }
 
   JAF.fields = { collect, scope, asText, pillText };

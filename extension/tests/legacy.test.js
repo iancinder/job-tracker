@@ -38,7 +38,7 @@ async function icims(context) {
   assert(/Jordan_Rivera_Resume.pdf$/.test(got.file), say);
   assert.deepStrictEqual([got.first, got.last, got.phone, got.street, got.city, got.country, got.state], ["Jordan", "Rivera", "5125550142", "100 Example Street", "Austin", "United States", "Texas"], say);
   assert.deepStrictEqual([got.school, got.degree, got.major, got.grad], ["University of Texas - Austin", "Bachelor's Degree", "Electrical and Computer Engineering", "May2028"], say);
-  assert(/Make a Selection/.test(got.graduated), "not guessed" + say);
+  assert.strictEqual(got.graduated, "No", "the profile says the degree is still under way" + say);
   assert.deepStrictEqual([got.auth, got.visa], ["Yes", "No"], say);
   const jobs = Object.fromEntries(got.jobs.map((j) => [j.id, j]));
   assert.deepStrictEqual(Object.keys(jobs).sort(), JOBS, say);

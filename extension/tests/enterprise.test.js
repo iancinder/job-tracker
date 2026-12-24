@@ -92,7 +92,7 @@ const CHECKS = {
       const s = await waitDone(page, 60000);
       const got = await page.evaluate(() => ({ editors: document.querySelectorAll("[data-type=exp] .profile-item-content--form").length, exp: store.exp.length, saves, submits }));
       assert.deepStrictEqual(got, { editors: 1, exp: 3, saves: 0, submits: 0 });
-      assert(s.items.some((i) => i.state === "ask" && /would not save/.test(i.label)), show(s));
+      assert(s.items.some((i) => i.state === "ask" && /did not save/.test(i.why)), show(s));
       console.log("oracle refusal ok");
     }
   } finally { await close(); }

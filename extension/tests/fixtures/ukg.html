@@ -1,0 +1,43 @@
+<!doctype html>
+<!-- An invented company's form with UKG style cards. The real page is behind a sign-in, so this is an approximation. -->
+<html lang="en"><head><meta charset="utf-8"><title>Apply for Power Electronics Co-op | Graystone Drives</title></head>
+<body><h1>Application: Power Electronics Co-op</h1><div id="app">
+<label for="FirstName">First Name *</label><input id="FirstName"><label for="LastName">Last Name *</label><input id="LastName"><label for="Email">Email *</label><input id="Email"><label for="Phone">Phone *</label><input id="Phone" type="tel">
+<section id="exp" data-automation="work-experience-section"><h2>Work Experience</h2><button type="button" data-automation="add-work-experience-button">Add Work Experience</button><div class="cards"></div></section>
+<section id="edu" data-automation="education-section"><h2>Education</h2><button type="button" data-automation="add-education-button">Add Education</button><div class="cards"></div></section>
+<section><h2>License</h2><div class="card"><p>Driver license, embedded engineer Longhorn Solar Racing</p><button type="button" id="other-edit" aria-label="Edit license"></button></div></section>
+<button type="button" id="submit-application">Submit Application</button></div>
+<script>
+window.submits = 0; window.deleted = []; window.otherEdits = 0;
+document.getElementById("submit-application").onclick = () => window.submits++;
+document.getElementById("other-edit").onclick = () => window.otherEdits++;
+const M = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const pickers = (n, label) => `<fieldset><legend>${label}</legend><select id="${n}M" aria-label="${label} month"><option value="">Month</option>${M.map((m) => `<option>${m}</option>`).join("")}</select><select id="${n}Y" aria-label="${label} year"><option value="">Year</option>${Array.from({ length: 20 }, (_, i) => `<option>${2030 - i}</option>`).join("")}</select></fieldset>`;
+window.data = {
+  exp: [{ t: "Workshop Officer", o: "Example State University", c: false, sM: "September", sY: "2025", eM: "June", eY: "2025", d: "Led soldering" }, { t: "Engineer", o: "Longhorn Solar Racing Embedded", c: false, sM: "August", sY: "2026", eM: "", eY: "", d: "Undergraduate Researcher" }],
+  edu: [{ t: "University of Texas at Austin", o: "Engineering", c: false, sM: "", sY: "", eM: "May", eY: "2026", d: "" }],
+};
+function draw(k) {
+  document.querySelector(`#${k} .cards`).replaceChildren(...window.data[k].map((x, i) => {
+    const c = Object.assign(document.createElement("div"), { className: "card" });
+    c.innerHTML = `<div class="summary"><strong></strong><div></div><small></small></div><div class="actions"><button type="button" aria-label="Edit item"><svg width="16" height="16"></svg></button><button type="button" aria-label="Delete item"><svg width="16" height="16"></svg></button></div>`;
+    c.querySelector("strong").textContent = x.t; c.querySelector(".summary div").textContent = x.o; c.querySelector("small").textContent = `${x.sM} ${x.sY} - ${x.eM} ${x.eY}`;
+    c.querySelector("[aria-label^=Edit]").onclick = () => edit(k, i, c);
+    c.querySelector("[aria-label^=Delete]").onclick = () => { window.deleted.push(x.t); window.data[k].splice(i, 1); draw(k); };
+    return c;
+  }));
+}
+let n = 0;
+function edit(k, i, card) {
+  const p = `f${++n}`, x = window.data[k][i] || {}, box = Object.assign(document.createElement("div"), { className: "editor" });
+  box.innerHTML = (k === "exp" ? `<label for="${p}t">Job Title *</label><input id="${p}t"><label for="${p}o">Company *</label><input id="${p}o">` : `<label for="${p}t">School *</label><input id="${p}t"><label for="${p}o">Major</label><input id="${p}o">`) +
+    `<label><input type="checkbox" id="${p}c"> ${k === "exp" ? "I currently work here" : "I currently attend"}</label>${pickers(`${p}s`, "Start Date")}${pickers(`${p}e`, "End Date")}<label for="${p}d">Description</label><textarea id="${p}d"></textarea><button type="button" class="cancel">Cancel</button><button type="button" class="save">Save</button>`;
+  if (card) card.replaceChildren(box); else document.querySelector(`#${k} .cards`).prepend(box);
+  const keys = { t: "t", o: "o", c: "c", sM: "sM", sY: "sY", eM: "eM", eY: "eY", d: "d" }, el = (q) => document.getElementById(p + q);
+  for (const q in keys) if (x[q] !== undefined) el(q)[q === "c" ? "checked" : "value"] = x[q];
+  box.querySelector(".cancel").onclick = () => { box.remove(); draw(k); };
+  box.querySelector(".save").onclick = () => { const out = Object.fromEntries(Object.keys(keys).map((q) => [q, q === "c" ? el(q).checked : el(q).value])); if (!out.t) return; if (i === undefined) window.data[k].push(out); else window.data[k][i] = out; box.remove(); draw(k); };
+}
+document.querySelector("#exp button").onclick = () => edit("exp"); document.querySelector("#edu button").onclick = () => edit("edu");
+draw("exp"); draw("edu");
+</script></body></html>

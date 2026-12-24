@@ -3,15 +3,15 @@
 // and removes leftovers, but only when their text came from the resume.
 (function () {
   const D = JAF.dom, A = JAF.answers;
-  const { all, visible, press, words, until, sleep, clean, norm, letters, userTouched } = D;
+  const { all, visible, press, up, holds, buttonText, words, until, sleep, clean, norm, letters, userTouched } = D;
 
   // Questions about a job that a resume does not answer. They belong to the block around them, not to the person.
   const ABOUT = /^(company |employer |business |work |supervisor'?s? )?(phone|telephone|website|address|industry|supervisor|manager|city|town|state|province|region|zip|postal|county|country|street)\b|reason for leaving|may we contact|employment type|headline|^salary|starting (pay|salary)|ending (pay|salary)|hours per week|^(company|employer) /;
   const TRAILING = /reason for leaving|may we contact|supervisor|^(company|employer) (phone|website|address|url)/;
 
   const ID_KEYS = {
-    jobtitle: "title", title: "title", companyname: "org", company: "org", location: "location", currentlyworkhere: "current", startdate: "start", enddate: "end", roledescription: "desc", description: "desc",
-    schoolname: "school", school: "school", degree: "degree", fieldofstudy: "field", discipline: "field", gradeaverage: "gpa", gpa: "gpa", "field-of-study": "field", firstyearattended: "start", lastyearattended: "end",
+    jobtitle: "title", title: "title", companyname: "org", company: "org", location: "location", currentlyworkhere: "current", currentlyworkinghere: "current", iscurrent: "current", position: "title", employername: "org", employer: "org", responsibilities: "desc", effectivestart: "start", effectiveend: "end", areaofstudy: "field", majorname: "field", major: "field", degreename: "degree", institution: "school", didyougraduate: "graduated", notcompleted: "unfinished", gpa: "gpa", startdate: "start", enddate: "end", roledescription: "desc", description: "desc",
+    schoolname: "school", school: "school", degree: "degree", fieldofstudy: "field", discipline: "field", "field-of-study": "field", gradeaverage: "gpa", firstyearattended: "start", lastyearattended: "end",
     "start-month": "startMonth", "start-year": "startYear", "end-month": "endMonth", "end-year": "endYear",
   };
   // Taleo names what each box holds in its id, whatever the employer calls it on screen.
@@ -25,11 +25,12 @@
     ["title", /^(your |job |position |role )*(title|position|role)( title| held)?$/], ["org", /^(name of )?(company|employer|organi[sz]ation)( ?\/ ?(company|employer|organi[sz]ation))?( name)?$/],
     ["desc", /^(role |job |work |position )*(description|responsibilities|duties|summary)\b|responsibilities|^describe your (role|duties)/],
     ["school", /^(name of )?(school|university|college|institution)( ?(\/|or) ?(school|university|college|institution))*( name| attended)?$/],
-    ["degree", /^(type of )?degree( type| level| name| obtained| earned)?$|^level of education$|^qualification$/], ["field", /^(field|area) of study$|^major( area of study)?$|^discipline$|^(major|field) ?\/.*$|^concentration$/],
-    ["gpa", /^(gpa|overall result|grade)\b/], ["location", /^(location|city|state|country|city, state)$/],
+    ["graduated", /^(did|have) you graduate/], ["degree", /^(type of )?degree( type| level| name| obtained| earned)?$|^level of education$|^qualification$/], ["field", /^(field|area) of study$|^major( area of study)?$|^discipline$|^(major|field) ?\/.*$|^concentration$/],
+    ["gpa", /^(gpa|overall result|grade)\b/], ["location", /^((office|work|job|school|company) )?location$|^(city|state|country|city, state)$/],
   ];
   const WORK = new Set(["title", "org", "desc"]), STUDY = new Set(["school", "degree", "field", "gpa"]);
 
+  const OWN = /(?:^|[_.\-[])((?:work|employment|job|education)(?:al)?(?:History|Experience|Background))\]?[_.\-[]+(?:(\d+)\]?[_.\-[]+([A-Za-z]+)|([A-Za-z]+)\]?[_.\-[]+(\d+))/i;
   // Two dropdowns under one "End Date" heading: tell the month from the year by what they offer.
   function keyOf(f) {
     const k = rawKey(f);
@@ -52,6 +53,12 @@
     const set = f.el.closest("[data-collection][data-index]"), about = set?.dataset.collection.split(".").pop() || ""; // iCIMS
     const type = /education|school/i.test(about) ? "edu" : /experience|employ|work|job/i.test(about) ? "exp" : "";
     if (type) return { type, group: `${about}${set.dataset.index}`, key: LABELS.find(([, re]) => re.test(norm(f.label)))?.[0] };
+    // Sites that number their blocks in the id: workHistory.position.0, application_educationHistory_1_schoolName.
+    const own = OWN.exec(f.el.id || "") || OWN.exec(f.el.name || "");
+    if (own) {
+      const type = /^edu/i.test(own[1]) ? "edu" : "exp", word = (own[3] || own[4]).toLowerCase();
+      return { type, group: `${type}${own[2] || own[5]}`, key: word === "name" ? (type === "edu" ? "school" : "org") : ID_KEYS[word] };
+    }
     const form = f.el.closest("[data-automation-id^=formField-]")?.dataset.automationId.slice(10).toLowerCase();
     // Older Workday pages number the block itself and name the box inside it.
     const block = f.el.closest("[data-automation-id^=workExperience-], [data-automation-id^=education-]")?.dataset.automationId;
@@ -121,8 +128,8 @@
   const nameOf = (e) => `${e.title || e.school} ${e.org || ""}`;
   // How much of an entry a block holds. Words that several entries share, such as a university, count for less,
   // and words the reader ran together or split apart still count.
-  function likeness(row, e, entries) {
-    const text = textOf(row), mine = bag(text), run = squash(text);
+  function likeness(row, e, entries, text = textOf(row)) {
+    const mine = bag(text), run = squash(text);
     const names = entries.map((x) => bag(nameOf(x)));
     const share = (set, weight) => { let got = 0, sum = 0; for (const w of set) { const k = weight(w); sum += k; if (mine.has(w) || w.length > 3 && run.includes(w)) got += k; } return sum ? got / sum : 0; };
     const title = share(bag(nameOf(e)), (w) => 1 / names.filter((n) => n.has(w)).length);
@@ -134,17 +141,15 @@
   }
 
   function container(row, others) {
-    let box = anchor(row).matches(FRAME) ? anchor(row) : anchor(row).parentElement;
+    let box = anchor(row).matches(FRAME) ? anchor(row) : up(anchor(row));
     const mine = list(row).map((f) => f.el);
-    while (box && !mine.every((el) => box.contains(el))) box = box.parentElement;
-    while (box?.parentElement && !others.some((o) => o !== row && box.parentElement.contains(anchor(o))) && box.parentElement !== document.body && !findIn(box, /^(delete|remove)/i)) {
-      if (all("input, textarea, select", box.parentElement).filter(visible).length > mine.length + 4) break;
-      box = box.parentElement;
+    while (box && !mine.every((el) => holds(box, el))) box = up(box);
+    while (box && up(box) && !others.some((o) => o !== row && holds(up(box), anchor(o))) && up(box) !== document.body && !findIn(box, /^(delete|remove)/i)) {
+      if (all("input, textarea, select", up(box)).filter(visible).length > mine.length + 4) break;
+      box = up(box);
     }
     return box;
   }
-  const buttonText = (b) => clean(b.getAttribute("aria-label") || b.textContent || b.title);
-  const tap = (b) => press(b, { reloads: true });
   const findIn = (box, re) => all("button, a[role=button], [role=button]", box).find((b) => visible(b) && (re.test(buttonText(b)) || (re.source.includes("delete") && b.dataset.automationId === "panel-set-delete-button")));
 
   // A Delete or Save button counts as this block's own only if nothing else sits between them: "Remove resume",
@@ -156,9 +161,9 @@
     const personal = JAF.fields.collect(from).filter((f) => !mine.includes(f.el) && /^(\w+Name|email|phone|linkedin|github|website|address\w*|zip|authorized|sponsorship)$/.test(A.answerFor(f.label, profile, { kind: f.kind }).key)).map((f) => f.el);
     const hits = all("button, a[role=button], [role=button]", box).filter((b) => {
       if (!visible(b) || OTHERS.test(buttonText(b)) || !(re.test(buttonText(b)) || (re.source.includes("delete") && b.dataset.automationId === "panel-set-delete-button"))) return false;
-      let up = b.parentElement;
-      while (up && !up.contains(mine[0])) up = up.parentElement;
-      return up && !personal.some((x) => up.contains(x)) && !all("input[type=file]", up).length;
+      let near = up(b);
+      while (near && !holds(near, mine[0])) near = up(near);
+      return near && !personal.some((x) => holds(near, x)) && !all("input[type=file]", near).length;
     });
     return hits.length === 1 ? hits[0] : null;
   }
@@ -171,18 +176,26 @@
       if (!/^[+\s]*(add|new)\b/i.test(t) || t.length > 60 || /file|attach|skill|language|website|link|certif|upload/i.test(t)) continue;
       if (SECTION[type].test(t)) return b;
       if (SECTION[other].test(t)) continue;
-      let up = b.parentElement;
-      for (let i = 0; i < 9 && up && up !== document.body && up.localName !== "form"; i++, up = up.parentElement) {
-        const name = `${up.id} ${up.getAttribute("class") || ""}`; // some sections have no heading, only a class name
-        const by = `${(up.getAttribute("aria-labelledby") || "").replace(/-/g, " ")} ${SECTION.exp.test(name) || SECTION.edu.test(name) ? name : ""}`, head = [...up.querySelectorAll("h1,h2,h3,h4,h5,legend")].map((h) => words(h) || clean(h.textContent)).join(" | ");
-        const about = `${by} ${head}`;
-        if (!about.trim()) continue;
-        if (SECTION[type].test(about) && !SECTION[other].test(about)) return b;
-        break;
-      }
+      if (sectionOf(b) === type) return b;
     }
     return null;
   }
+  // Which section a button belongs to, by the nearest heading or name around it.
+  function sectionOf(b) {
+    let box = up(b);
+    for (let i = 0; i < 8 && box && box !== document.body && box.localName !== "form"; i++, box = up(box)) {
+      const name = `${box.id} ${box.getAttribute("class") || ""} ${box.localName.includes("-") ? box.localName : ""} ${box.dataset.test || ""}`; // some sections have no heading, only a name
+      const by = `${(box.getAttribute("aria-labelledby") || "").replace(/-/g, " ")} ${SECTION.exp.test(name) || SECTION.edu.test(name) ? name : ""}`, head = [...box.querySelectorAll("h1,h2,h3,h4,h5,legend")].filter((h) => { const a = h.closest("article, li"); return !a || a.contains(b); }).map((h) => words(h) || clean(h.textContent)).join(" | ");
+      const about = `${by} ${box.getAttribute("role") === "region" && box.getAttribute("aria-label") || ""} ${head}`;
+      if (!about.trim()) continue;
+      return SECTION.exp.test(about) === SECTION.edu.test(about) ? null : SECTION.exp.test(about) ? "exp" : "edu";
+    }
+    return null;
+  }
+
+  // Once a person has typed in a section of cards, its cards are theirs.
+  const hands = new Set();
+  document.addEventListener("input", (e) => { if (e.isTrusted && !D.state.busy) { const t = sectionOf(e.composedPath()[0]); if (t) hands.add(t); } }, true);
 
   // Sections drawn closed (SuccessFactors) hide their fields until their title is pressed.
   const opened = new WeakSet();
@@ -193,36 +206,22 @@
       const inside = [...box.querySelectorAll("input:not([type=hidden]), select, textarea, .addRowButton")];
       if (!inside.length || inside.some(visible)) continue;
       opened.add(b);
-      if (tap(b)) await until(() => inside.some(visible), 1500);
+      if (press(b)) await until(() => inside.some(visible), 1500);
     }
   }
 
-  // Which section an element is in, by the nearest region or heading that says so.
-  function sectionOf(el) {
-    for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
-      const about = `${up.getAttribute("aria-label") || ""} ${[...up.querySelectorAll("h1,h2,h3,h4,h5,legend")].filter((h) => { const a = h.closest("article, li"); return !a || a.contains(el); }).map((h) => words(h) || clean(h.textContent)).join(" | ")}`;
-      const exp = SECTION.exp.test(about), edu = SECTION.edu.test(about);
-      if (exp !== edu) return exp ? "exp" : "edu";
-      if (exp) return null;
-    }
-    return null;
-  }
-  // Oracle shows each saved entry as a closed card with Edit and Delete, and opens one at a time.
-  function cardsOf(type, from) {
+  // Some sites fold each job they read into a card that shows only a summary. Its Edit button opens the real fields.
+  function cards(type, from) {
     const out = [];
-    for (const edit of all("button, a[role=button], [role=button]", from).filter((b) => visible(b) && /^edit\b/i.test(buttonText(b)))) {
-      let el = edit.parentElement;
-      for (let i = 0; i < 5 && el && !findIn(el, /^(delete|remove)\b/i); i++) el = el.parentElement;
-      if (!el || !findIn(el, /^(delete|remove)\b/i) || all("input, select, textarea", el).some(visible) || out.some((c) => c.el === el) || sectionOf(el) !== type) continue;
-      const lines = el.cloneNode(true);
-      lines.querySelectorAll("button, [role=button], svg").forEach((n) => n.remove());
-      out.push({ el, edit, text: clean([...lines.querySelectorAll("*")].filter((n) => !n.children.length).map((n) => n.textContent).join(" ") || lines.textContent) });
+    for (const b of all("button, a, [role=button]", from)) {
+      if (!visible(b) || !/^edit\b/i.test(buttonText(b)) || sectionOf(b) !== type) continue;
+      let box = up(b);
+      // The card is the largest box around this Edit button that holds no other one.
+      while (box && up(box) && all("button, a, [role=button]", up(box)).filter((x) => /^edit\b/i.test(buttonText(x))).length === 1 && !/^(section|form|body)$/.test(up(box).localName) && !findIn(up(box), /^[+\s]*add\b/i) && !up(box).querySelector(":scope > h1, :scope > h2, :scope > h3")) box = up(box);
+      out.push({ edit: b, box, text: clean(box.innerText) });
     }
     return out;
   }
-  // Once a person has typed in a section of cards, its cards are theirs.
-  const hands = new Set();
-  document.addEventListener("input", (e) => { if (e.isTrusted && !D.state.busy) { const t = sectionOf(e.composedPath()[0]); if (t) hands.add(t); } }, true);
 
   // The newest entry: a current one first, then the latest end, then the latest start.
   const newest = (entries) => entries.slice().sort((a, b) => `${b.current ? 1 : 0}${b.end || ""}|${b.start || ""}`.localeCompare(`${a.current ? 1 : 0}${a.end || ""}|${a.start || ""}`))[0];
@@ -234,32 +233,31 @@
     const date = (iso) => iso ? { key: "date", iso, text: iso } : null;
     const parts = (iso, name) => { const d = A.monthYear(iso); return d ? { [`${name}Month`]: d.month ? { key: "month", text: A.MONTHS[d.month - 1], aliases: [A.MONTHS[d.month - 1].slice(0, 3), String(d.month).padStart(2, "0"), String(d.month)] } : null, [`${name}Year`]: { key: "year", text: d.year } } : {}; };
     if (type === "exp") return {
-      title: { key: "title", text: e.title }, org: { key: "org", text: e.org }, location: e.location ? { key: "place", text: e.location } : null,
+      title: { key: "title", text: e.title, exact: true }, org: { key: "org", text: e.org, exact: true }, location: e.location ? { key: "place", text: e.location } : null,
       current: { key: "current", yes: Boolean(e.current) }, start: date(e.start), ...parts(e.start, "start"), ...(e.current ? {} : { end: date(e.end), ...parts(e.end, "end") }),
       desc: e.bullets?.length ? { key: "desc", text: description(e) } : null,
     };
     return {
+      graduated: e.current || e.level ? { key: "graduated", yes: !e.current } : null, unfinished: { key: "unfinished", yes: Boolean(e.current) },
       school: { key: "school", text: e.school, aliases: e.schoolAliases, search: e.schoolSearch }, degree: e.level ? { key: "degree", text: e.degree, prefer: A.DEGREES[e.level], search: ["Bachelor"] } : null,
-      field: e.field ? { key: "major", text: e.field, aliases: A.majors(e) } : null, level: e.level ? { key: "degree", text: e.degree, prefer: A.DEGREES[e.level], search: ["Bachelor"] } : null, gpa: e.gpa ? { key: "gpa", text: e.gpa } : null,
+      level: e.level ? { key: "degree", text: e.degree, prefer: A.DEGREES[e.level], search: ["Bachelor"] } : null,
+      field: e.field ? { key: "major", text: e.field, aliases: A.majors(e) } : null, gpa: e.gpa ? { key: "gpa", text: e.gpa } : null,
       current: { key: "current", yes: Boolean(e.current) }, start: date(e.start), ...parts(e.start, "start"), end: date(e.end), ...parts(e.end, "end"),
     };
   }
 
-  const ORDER = ["title", "org", "level", "school", "degree", "field", "current", "recent", "startYear", "startMonth", "startDay", "start", "endYear", "endMonth", "endDay", "end", "location", "gpa", "desc"];
+  const ORDER = ["title", "org", "level", "school", "degree", "graduated", "unfinished", "field", "current", "recent", "startYear", "startMonth", "startDay", "start", "endYear", "endMonth", "endDay", "end", "location", "gpa", "desc"];
 
   // Runs both kinds of block. `use` is the caller's fill-one-field function, which also reports.
   async function fillRows({ from, profile, use, note, fromResume, done }) {
     const read = (type) => gather(JAF.fields.collect(from)).filter((r) => r.type === type);
     const handled = new Set();
+    done.at ||= new Map(); // which entry went into which block, for later passes
+    const same = (el) => el.id || el; // adding a block can rebuild the others
     for (const type of ["exp", "edu"]) {
       const entries = (type === "exp" ? profile.experience : profile.education) || [];
-      let rows = read(type), cards = entries.length && !rows.length && !done.carded?.has(type) ? cardsOf(type, from) : [];
-      const adder = () => done.stuck?.has(type) ? null : addButton(type, from);
-      if (!rows.length && !cards.length && !adder()) continue;
-      if (!entries.length) continue;
-
       const write = async (at, e) => {
-        (done.at ||= new Map()).set(at.id || at, e);
+        done.at.set(at.id || at, e);
         const mine = () => { const now = read(type); return now.find((r) => anchor(r) === at) || now.find((r) => sameEl(anchor(r), at)); };
         const first = mine()?.fields || {}, blank = new Set(Object.keys(first).filter((k) => !first[k].get()));
         for (const k of ORDER) {
@@ -267,7 +265,7 @@
           const f = row?.fields[k];
           if (!f) continue;
           list(row).forEach((x) => handled.add(x.el));
-          const a = wanted(type, e, entries)[k], label = `${e.title || e.school}: ${f.label.replace(/^[*✱]\s*/, "")}`, key = cards.length || done.carded?.has(type) ? `${type}:${e.title || e.school}:${k}` : undefined; // a card's boxes are gone once it is saved
+          const a = wanted(type, e, entries)[k], label = `${e.title || e.school}: ${f.label.replace(/^[*✱]\s*/, "")}`, key = done.opened?.has(type) ? `${type}:${e.title || e.school}:${k}` : undefined; // a card's boxes are gone once it is saved
           if (a) { await use({ ...f, label, key }, blank.has(k) ? { ...a, fresh: true } : a); if (k === "level") await until(() => mine()?.fields.school, 1200); }
           else if (/^end/.test(k) && e.current && type === "exp" && f.get() && f.clear && !f.required && !f.el.disabled && !userTouched(f.el)) { const was = f.get(); await wipe(f); note.fixed({ ...f, label, key }, was, "Cleared: you still work here"); }
           else if (k === "location" && f.kind === "text" && f.get() && !f.required) { const was = f.get(); if (!userTouched(f.el) && fromResume(was)) { await wipe(f); note.fixed({ ...f, label, key }, was, "Cleared: your resume gives no location here"); } }
@@ -283,56 +281,58 @@
         for (const f of row?.extra || []) if (f.required && !f.get()) note.ask({ ...f, label: `${e.title || e.school}: ${f.label}` }, "Not on your resume");
         done.add(e);
       };
-      // Press the block's own Save. False when the site keeps it open, which means it wants something more.
+
       const save = async (at) => {
-        const now = read(type), row = now.find((r) => sameEl(anchor(r), at));
-        const b = row && !anchor(row).closest(".rcmFormSection") && ownButton(container(row, now), row, /^(save|update|done|add)$/i, from, profile); // SuccessFactors' Save is for the whole application
-        if (!b || b === adder()) return true;
-        tap(b);
-        if (await until(() => !read(type).some((r) => sameEl(anchor(r), at)), done.carded?.has(type) ? 4000 : 1200)) return true;
-        return !done.carded?.has(type) && !all("[aria-invalid=true]", container(row, now)).some(visible);
+        const row = read(type).find((r) => same(anchor(r)) === same(at));
+        const b = row && !anchor(row).closest(".rcmFormSection") && ownButton(container(row, read(type)), row, /^(save|update|done|add)$/i, from, profile); // SuccessFactors' Save is for the whole application
+        if (!b || b === addButton(type, from)) return true;
+        press(b);
+        return Boolean(await until(() => !read(type).some((r) => same(anchor(r)) === same(at)), 2500));
       };
-      const stuck = (e) => { (done.stuck ||= new Set()).add(type); note.info(`The site would not save ${e.title || e.school} yet. Please finish it, press Save, then press Fill again for the rest.`); };
-
-      if (cards.length) {
-        (done.carded ||= new Set()).add(type);
-        const pairs = cards.flatMap((c) => entries.map((e) => [likeness({ fields: {}, extra: [{ get: () => c.text }] }, e, entries), c, e])).filter(([n]) => n >= 0.7).sort((a, b) => b[0] - a[0]);
-        const plan = new Map(), taken = new Set();
-        for (const [, c, e] of pairs) if (!plan.has(c) && !taken.has(e)) { plan.set(c, e); taken.add(e); }
-        for (const e of taken) if (hands.has(type)) done.add(e);
-        if (!hands.has(type)) {
-          const lacking = entries.filter((e) => !taken.has(e) && e.add !== false);
-          for (const c of cards.filter((x) => !plan.has(x) && fromResume(x.text))) if (lacking.length) plan.set(c, lacking.shift());
-          const find = (c) => c.el.isConnected && visible(c.edit) ? c : cardsOf(type, from).find((x) => x.text === c.text); // saving one can redraw the others
-          for (const c of cards.filter((x) => !plan.has(x))) {
-            const label = type === "exp" ? "Work experience" : "Education", count = cardsOf(type, from).length;
-            if (c.text && !fromResume(c.text)) { note.ask({ label: `${label}: ${c.text.slice(0, 60)}`, el: null, required: true }, "I could not match this one to your resume, so I left it alone. Please check it."); continue; }
-            const at = find(c);
-            if (at) tap(findIn(at.el, /^(delete|remove)\b/i));
-            const less = () => cardsOf(type, from).length < count;
-            const sure = await until(() => less() ? "gone" : all("[role=dialog] button, [role=alertdialog] button, dialog button").find((b) => visible(b) && !OTHERS.test(b.closest("[role=dialog], [role=alertdialog], dialog").textContent) && /^(yes|ok|delete|remove|confirm)\b/i.test(buttonText(b))), 1500);
-            if (sure && sure !== "gone") tap(sure);
-            if (await until(less, 2000)) note.fixed({ label, el: null }, c.text.slice(0, 80), "Removed a leftover the site created");
-            else note.ask({ label: `${label}: ${c.text.slice(0, 60)}`, el: null, required: true }, "This looks like a leftover from the resume. Please remove it.");
+      if (entries.length && !done.opened?.has(type) && !entries.some((e) => done.has(e))) {
+        const found = cards(type, from);
+        if (found.length) (done.opened ||= new Set()).add(type);
+        const pick = new Map(), used = new Set();
+        for (const [, c, e] of found.flatMap((c) => entries.map((e) => [likeness({ fields: {} }, e, entries, c.text), c, e])).filter(([n]) => n >= 0.7).sort((a, b) => b[0] - a[0])) if (!pick.has(c) && !used.has(e)) { pick.set(c, e); used.add(e); }
+        const lacking = entries.filter((e) => !used.has(e) && e.add !== false);
+        for (const c of found) if (!pick.has(c) && lacking.length && fromResume(c.text)) pick.set(c, lacking.shift());
+        if (hands.has(type)) { used.forEach((e) => done.add(e)); found.length = 0; }
+        // Work from the bottom up, so that removing or redrawing a card does not move the ones still to do.
+        for (let i = found.length - 1; i >= 0; i--) {
+          const e = pick.get(found[i]), now = cards(type, from)[i];
+          if (!now) { if (e) { done.add(e); note.info(`I could not open ${e.title || e.school} to check it. Please check it by hand.`); } continue; }
+          if (!e) {
+            const hit = fromResume(now.text) && findIn(now.box, /^(delete|remove)/i), bin = hit && !OTHERS.test(buttonText(hit)) ? hit : null;
+            if (!bin) { note.info(`Please check this entry, which I do not recognise: ${now.text.slice(0, 60)}`); continue; }
+            press(bin);
+            const gone = () => cards(type, from).length <= i || cards(type, from)[i]?.text !== now.text;
+            // Oracle asks first, in a small dialog about this one entry.
+            const sure = await until(() => gone() || all("[role=dialog] button, [role=alertdialog] button, dialog button").find((b) => visible(b) && /^(yes|ok|delete|remove)\b/i.test(buttonText(b)) && !OTHERS.test(b.closest("[role=dialog], [role=alertdialog], dialog").textContent)), 1500);
+            if (sure && sure !== true) press(sure);
+            if (await until(gone, 2000)) note.fixed({ label: type === "exp" ? "Work experience" : "Education", el: null }, now.text.slice(0, 80), "Removed a leftover the site created");
+            continue;
           }
-          for (const [c, e] of plan) {
-            const at = find(c);
-            if (at) tap(at.edit);
-            const row = at && await until(() => read(type)[0], 3000);
-            if (!row) { note.info(`I could not open ${e.title || e.school}. Please check it by hand.`); done.add(e); continue; }
-            await sleep(60);
-            await write(anchor(row), e);
-            if (!await save(anchor(row))) { stuck(e); break; }
-          }
+          const old = new Set(read(type).map((r) => same(anchor(r))));
+          press(now.edit);
+          const row = await until(() => read(type).find((r) => !old.has(same(anchor(r)))), 3000);
+          if (!row) { done.add(e); note.info(`I could not open ${e.title || e.school} to check it. Please check it by hand.`); continue; }
+          await sleep(80);
+          await write(anchor(row), e);
+          if (await save(anchor(row))) continue;
+          note.ask({ ...(row.fields.title || row.fields.school), label: e.title || e.school, required: true }, "The site did not save this entry yet. Finish the marked boxes, then press Save.");
+          // Where only one card opens at a time, the others have to wait for the person.
+          if (i && !cards(type, from).length || all("[aria-invalid=true]", container(row, read(type)) || from).some(visible)) { (done.stuck ||= new Set()).add(type); note.info("Once it is saved, press Fill again and I will do the rest."); break; }
         }
-        rows = read(type);
       }
+      let rows = read(type);
+      const adder = () => done.stuck?.has(type) ? null : addButton(type, from);
+      if (done.stuck?.has(type) && done.opened?.has(type)) { for (const r of rows) list(r).forEach((x) => handled.add(x.el)); continue; } // the open card is with the person now
+      if (!rows.length && !adder()) continue;
+      if (!entries.length) continue;
 
-      if (done.stuck?.has(type) && done.carded?.has(type)) { for (const r of read(type)) list(r).forEach((x) => handled.add(x.el)); continue; } // the open card is with the person now
       // Pair each block with the entry it most resembles, best pairs first.
       const pairs = rows.flatMap((r) => entries.map((e) => [likeness(r, e, entries), r, e])).filter(([s]) => s >= 0.7).sort((a, b) => b[0] - a[0]);
       const plan = new Map(), taken = new Set();
-      done.at ||= new Map(); // which entry went into which block, for later passes
       for (const r of rows) { const e = done.at.get(anchor(r).id || anchor(r)); if (e && !taken.has(e)) { plan.set(r, e); taken.add(e); } }
       for (const [, r, e] of pairs) if (!plan.has(r) && !taken.has(e)) { plan.set(r, e); taken.add(e); }
       const missing = entries.filter((e) => !taken.has(e) && e.add !== false && !done.has(e));
@@ -361,21 +361,20 @@
       for (const e of missing) {
         const b = adder();
         if (!b) break;
-        const same = (el) => el.id || el; // adding a block can rebuild the others
         const old = new Set(read(type).map((r) => same(anchor(r))));
-        tap(b);
+        press(b, { reloads: true });
         const fresh = await until(() => read(type).find((r) => !old.has(same(anchor(r)))), 2500);
         if (!fresh) { (done.stuck ||= new Set()).add(type); note.info(`I could not add ${e.title || e.school}. Please add it by hand.`); break; }
         await sleep(60);
         await write(anchor(fresh), e);
-        if (!await save(anchor(fresh))) { stuck(e); break; }
+        if (!await save(anchor(fresh))) { note.ask({ ...(fresh.fields.title || fresh.fields.school), label: e.title || e.school, required: true }, "The site did not save this entry yet. Finish the marked boxes, then press Save."); break; }
+        await sleep(200);
       }
-      if (!cards.length && done.has(entries[0]) && cardsOf(type, from).length) (done.carded ||= new Set()).add(type); // the cards are the ones just added
       for (const r of read(type)) list(r).forEach((x) => handled.add(x.el));
     }
     return handled;
   }
 
   // Fields a site numbers as part of a block belong here even if the page redraws them mid-way.
-  JAF.rows = { gather, fillRows, expand, inBlock: (f) => Boolean(keyOf(f).group) };
+  JAF.rows = { folded: () => ["exp", "edu"].flatMap((t) => cards(t, document).map((c) => c.text)), gather, fillRows, expand, inBlock: (f) => Boolean(keyOf(f).group) };
 })();
