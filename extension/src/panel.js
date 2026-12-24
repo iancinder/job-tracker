@@ -26,6 +26,7 @@
     li button { width: 100%; text-align: left; border: 0; background: none; color: inherit; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
     li button:hover { background: var(--tint); } .need li button { background: var(--need-bg); }
     li span { display: block; overflow-wrap: anywhere; } s { color: var(--soft); }
+    .drawn::after { content: attr(data-t); } i { font-style: normal; }
     summary { cursor: pointer; font-weight: 650; }
     details ul { margin-top: 4px; }
     footer { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--line); flex: none; }
@@ -41,6 +42,16 @@
   const short = (s, n = 110) => (s = String(s || ""), s.length > n ? s.slice(0, n - 1) + "…" : s);
   const keyed = (n, k) => { n.dataset.k = k; return n; }; // lets a redraw give the focus back
 
+  // The page can read text in here by searching or selecting it (window.find, getSelection), even in a closed shadow root.
+  // It cannot do that with text drawn by CSS, so everything about the person is drawn that way.
+  const ink = (tag, text, cls = "") => { const n = el(tag, { className: `drawn ${cls}` }); n.dataset.t = text; return n; };
+
+  // A page can fade this panel out or cover it and lure a click onto it. Consent counts only when its words and button could be seen.
+  const clear = new Map();
+  const sight = new IntersectionObserver((list) => { for (const e of list) if (clear.has(e.target)) clear.set(e.target, e.isVisible ? clear.get(e.target) || performance.now() : 0); }, { trackVisibility: true, delay: 100, threshold: [0, 1] });
+  const watchSight = (...nodes) => { sight.disconnect(); clear.clear(); for (const n of nodes) { clear.set(n, 0); sight.observe(n); } };
+  const inSight = () => [...clear.values()].every((since) => since && performance.now() - since > 300);
+
   function icon(shape, name, act) {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), path = document.createElementNS("http://www.w3.org/2000/svg", "path");
     svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("aria-hidden", "true"); path.setAttribute("d", ICONS[shape]); svg.append(path);
@@ -49,7 +60,8 @@
     return b;
   }
   function row(item, text) {
-    const b = keyed(el("button", { type: "button", title: "Show on the page" }, el("span", { textContent: short(item.label) }), text), item.id);
+    const b = keyed(el("button", { type: "button", title: "Show on the page" }, ink("span", short(item.label)), text), item.id);
+    b.setAttribute("aria-label", [...b.querySelectorAll(".drawn")].map((n) => n.dataset.t).filter(Boolean).join(". "));
     b.onclick = async () => stepAside(await send({ do: "show", id: item.id }));
     return el("li", {}, b);
   }
@@ -126,15 +138,23 @@
     drag(top);
     const body = el("div", { className: "body" }), foot = el("footer");
     const off = () => keyed(el("button", { type: "button", className: "link", textContent: `Turn off on ${s.host}`, onclick: async () => { await send({ do: "off" }); last = null; host.remove(); } }), "off");
-    let say = s.message || "";
+    let say = s.message || "", seenFrom = [];
     if (s.phase === "setup") {
       say = "Load your profile file once in the settings, and I can fill in applications like this one.";
       body.append(el("p", { textContent: say }));
       foot.append(button("Open settings", () => chrome.runtime.sendMessage({ type: "options" }), true));
     } else if (s.phase === "offer") {
-      say = "This looks like a job application on a site I have not filled in before.";
-      body.append(el("p", { textContent: say }), el("p", { className: "soft", textContent: `Filling it in gives your resume and details to this page. After this, I start by myself on ${s.host}.` }), off());
-      foot.append(button("Fill this application", () => send({ do: "fill", always: true }), true));
+      say = s.framed ? `A form that ${s.host} placed inside this page looks like a job application. I have not filled in that site before.` : `This looks like a job application on ${s.host}, a site I have not filled in before.`;
+      const words = el("p", { textContent: say });
+      const more = el("p", { className: "soft", textContent: `Filling it in gives ${s.host} your resume and details${s.once ? "." : ". After this, I start by myself there."}` });
+      const go = button("Fill this application", (e) => {
+        if (!e.isTrusted) return;
+        if (!inSight()) { more.textContent = "Something on this page covers this panel. Close it or scroll, then press again."; return; }
+        send({ do: "fill", always: true });
+      }, true);
+      body.append(words, more, off());
+      foot.append(go);
+      seenFrom = [words, go];
     } else if (s.phase === "waiting") {
       say = "I found the application form. I start when you scroll to it.";
       body.append(el("p", { textContent: say }), off());
@@ -142,11 +162,11 @@
     } else {
       body.append(el("p", { textContent: say }));
       const parts = [
-        section("need", "Needs you", need, (i) => el("span", { className: "soft", textContent: i.why || "" })),
-        section("fix", "Corrected", fixed, (i) => el("span", {}, el("s", { textContent: short(i.was, 60) }), ` ${short(i.now, 90)}`)),
-        section("", "Please check", check, (i) => el("span", { className: "soft", textContent: short(i.now) })),
-        fold("Filled in", filled, (i) => el("span", { className: "soft", textContent: short(i.now) })),
-        fold("Optional, left blank", blank, (i) => el("span", { className: "soft", textContent: i.why || "" })),
+        section("need", "Needs you", need, (i) => ink("span", i.why || "", "soft")),
+        section("fix", "Corrected", fixed, (i) => el("span", {}, ink("s", short(i.was, 60)), " ", ink("i", short(i.now, 90)))),
+        section("", "Please check", check, (i) => ink("span", short(i.now), "soft")),
+        fold("Filled in", filled, (i) => ink("span", short(i.now), "soft")),
+        fold("Optional, left blank", blank, (i) => ink("span", i.why || "", "soft")),
       ];
       body.append(...parts.filter(Boolean));
       if (s.phase === "done") {
@@ -162,6 +182,7 @@
     card.setAttribute("role", "region"); card.setAttribute("aria-label", "Application Autofill");
     const old = root.querySelector(".card"), scroll = old?.querySelector(".body")?.scrollTop || 0, focus = root.activeElement?.dataset.k;
     if (old) old.replaceWith(card); else root.append(card);
+    watchSight(...seenFrom);
     if (open) body.scrollTop = scroll;
     if (focus) root.querySelector(`[data-k="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
   }
@@ -183,6 +204,8 @@
     root: () => root,
     async show(status, sender) {
       if (last && last.frame !== status.frame && (last.items?.length || 0) > (status.items?.length || 0) && last.phase !== "offer") return;
+      // A form in a frame, such as an ad, must not take over the panel from the page's own form or one being filled in.
+      if (last && last.frame !== status.frame && status.phase === "offer" && status.framed && (!last.framed || last.phase === "working" || last.items?.length)) return;
       last = status;
       send = async (c) => { const r = await sender(c); return c.do === "show" ? shift(r, status) : r; };
       ui ||= await chrome.runtime.sendMessage({ type: "ui" }).catch(() => null) || {};

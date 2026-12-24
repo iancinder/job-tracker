@@ -114,12 +114,18 @@ function draw() {
   );
 }
 
+// Checked before it is stored: a damaged file would otherwise stop this page from opening again.
+const plain = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const rows = (v) => Array.isArray(v) && v.every(plain) && v.every((r) => ["bullets", "schoolAliases", "fieldAliases"].every((k) => r[k] == null || Array.isArray(r[k])));
+const valid = (p) => plain(p) && plain(p.person) && rows(p.experience) && (p.education == null || rows(p.education)) && ["answers", "saved"].every((k) => p[k] == null || plain(p[k])) &&
+  (p.skills == null || Array.isArray(p.skills)) && (p.resume == null || plain(p.resume) && typeof p.resume.name === "string" && /^[A-Za-z0-9+/]*={0,2}$/.test(p.resume.data));
+
 $("import").onchange = async (e) => {
   const file = e.target.files[0];
   if (!file) return;
   try {
     const next = JSON.parse(await file.text());
-    if (!next.person || !Array.isArray(next.experience)) throw new Error("not a profile");
+    if (!valid(next)) throw new Error("not a profile");
     if (profile && !confirm("Replace the profile that is loaded now? Answers you typed stay where the new file is blank.")) return;
     clearTimeout(timer); timer = 0;
     const kept = keep(next, profile);
