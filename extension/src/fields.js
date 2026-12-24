@@ -30,7 +30,8 @@
   function dateText(iso, hint) {
     const d = monthYear(iso);
     if (!d) return "";
-    const mm = String(d.month).padStart(2, "0");
+    const mm = String(d.month).padStart(2, "0"), dd = iso.slice(8, 10);
+    if (dd && /d/i.test(hint)) return /yyyy[-/.]mm/i.test(hint) ? iso : /dd[-/.]mm/i.test(hint) ? `${dd}/${mm}/${d.year}` : `${mm}/${dd}/${d.year}`;
     if (/yyyy[-/.]mm(?![-/.]?d)/i.test(hint)) return `${d.year}-${mm}`;
     if (/d{1,2}[-/.]|[-/.]d{1,2}/i.test(hint)) return null; // wants a day the profile does not have
     if (/^yyyy$|^year$/i.test(hint.trim())) return d.year;
@@ -68,8 +69,10 @@
       get: () => clean(el.value),
       set: async (a) => {
         let v = asText(a);
-        if (a.iso && a.key !== "today") {
-          if (el.type === "month") v = a.iso;
+        if (a.iso) {
+          if (el.type === "month") v = a.iso.slice(0, 7);
+          else if (el.type === "date" && a.iso.length === 10) v = a.iso;
+          else if (a.iso.length === 10) v = wantsDay(el) || /d{1,2}[-/.]|[-/.]d{1,2}/i.test(el.placeholder) ? dateText(a.iso, /d/i.test(el.placeholder) && /y{4}/i.test(el.placeholder) ? el.placeholder : "mm/dd/yyyy") : v;
           else if (wantsDay(el)) v = null;
           else if ((a.key === "gradDate" || a.key === "date") && /\byear$/i.test(clean(label).replace(/\W+$/, "")) && !/month/i.test(label)) v = monthYear(a.iso)?.year || "";
           else if (a.key === "gradDate" || a.key === "date") v = dateText(a.iso, `${el.placeholder} ${/\(?(mm\/yyyy|mm\/dd\/yyyy)\)?/i.exec(label)?.[1] || ""}`);
@@ -77,7 +80,6 @@
         }
         if (el.type === "number" && !/^\d+(\.\d+)?$/.test(v)) return fail("The form wants a number");
         if (a.key === "phone" && /^\+1$/.test(clean(el.value))) v = `+1${v}`;
-        if (a.key === "today" && el.type === "date") v = a.iso;
         if (!v) return fail("Not in your profile yet");
         if (wantsDay(el) && !/^\d{1,2}\/\d{1,2}\/\d{4}$|^\d{4}-\d\d-\d\d$/.test(v)) return fail("The form wants an exact day");
         if (el.maxLength > 0 && v.length > el.maxLength) {
@@ -262,7 +264,8 @@
     };
   }
 
-  const choiceText = (el) => clean([...(el.labels || [])].map(words).join(" ")) || clean(el.getAttribute("aria-label")) || words(el.parentElement) || el.value;
+  // Lever wraps a whole question in a label, which then also counts as the first choice's own.
+  const choiceText = (el) => clean(D.labelsFor(el).filter((l, _, all) => !all.some((x) => x !== l && l.contains(x))).map(words).join(" ")) || clean(el.getAttribute("aria-label")) || words(el.parentElement) || el.value;
   function groupField(els, multi) {
     const el = els[0];
     let box = el.closest("fieldset, [role=radiogroup], [role=group]");
@@ -339,6 +342,13 @@
     };
   }
 
+  // One box to tick. A box that says only "Yes" is about the heading above it.
+  function tick(el) {
+    const own = choiceText(el), above = /^(yes|no|i (agree|accept|acknowledge|understand|confirm|consent)|agree|accept|acknowledge(\/accept)?|confirm(ed)?|true)[.!]?$/i.test(own) ? clean(labelOf(el, true)) : "";
+    const label = above && above !== own ? `${above} (${own})` : own;
+    return { kind: "check", el, box: el.labels?.[0] || el.parentElement, label, required: requiredOf(el, label), get: () => el.checked ? "Yes" : "", set: async (a) => typeof a.yes === "boolean" ? { ok: await setChecked(el, a.yes), shown: a.yes ? "Checked" : "Not checked" } : fail("Not in your profile yet") };
+  }
+
   function collect(from) {
     const out = [], used = new Set();
     const add = (f, ...els) => { els.forEach((e) => used.add(e)); if (!inChrome(f.el) && !/leave (this|it) (field |box )?(blank|empty)/i.test(f.label)) out.push(f); };
@@ -373,7 +383,9 @@
       if (/^(radio|checkbox)$/.test(el.type)) {
         if (!reachable(el) || D.concealed(D.face(el)) || el.closest("[role=option], [role=listbox]")) continue;
         const wrap = el.closest("fieldset, [role=radiogroup], [role=group], [class*=fieldEntry], [data-automation-id^=formField], .application-question") ;
-        const id = el.type === "radio" && el.name ? `r:${el.name}` : wrap && el.type === "checkbox" ? wrap : el.name ? `c:${el.name}` : el;
+        // The same box again, as in a second school's "Still a student?", is a question of its own.
+        const twin = el.type === "checkbox" && wrap && (groups.get(wrap) || []).some((x) => choiceText(x) === choiceText(el));
+        const id = twin ? el : el.type === "radio" && el.name ? `r:${el.name}` : wrap && el.type === "checkbox" ? wrap : el.name ? `c:${el.name}` : el;
         if (!groups.has(id)) { groups.set(id, []); out.push({ slot: id }); }
         groups.get(id).push(el);
         continue;
@@ -396,11 +408,7 @@
       if (!f.slot) return f;
       const els = groups.get(f.slot);
       if (inChrome(els[0])) return null;
-      if (els[0].type === "radio") return groupField(els, false);
-      if (els.length > 1) return groupField(els, true);
-      const el = els[0], own = choiceText(el), above = /^(yes|no|i (agree|accept|acknowledge|understand|confirm|consent)|agree|accept|acknowledge(\/accept)?|confirm(ed)?|true)[.!]?$/i.test(own) ? clean(labelOf(el, true)) : "";
-      const label = above && above !== own ? `${above} (${own})` : own;
-      return { kind: "check", el, box: el.labels?.[0] || el.parentElement, label, required: requiredOf(el, label), get: () => el.checked ? "Yes" : "", set: async (a) => typeof a.yes === "boolean" ? { ok: await setChecked(el, a.yes), shown: a.yes ? "Checked" : "Not checked" } : fail("Not in your profile yet") };
+      return els[0].type === "radio" ? groupField(els, false) : els.length > 1 ? groupField(els, true) : tick(els[0]);
     }).filter(Boolean);
     const place = (f) => f.el;
     return list.sort((a, b) => a === b ? 0 : place(a).compareDocumentPosition(place(b)) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);

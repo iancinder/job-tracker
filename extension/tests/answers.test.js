@@ -78,7 +78,9 @@ typed("Please provide your current college or university-issued email address (e
 // Voluntary questions
 eq("Race", ["Hispanic or Latino", "White (Not Hispanic or Latino)", "Asian"], "White (Not Hispanic or Latino)");
 eq("What is your ethnicity?", ["White and Black Caribbean", "Prefer not to say"], "NONE");
-eq("Race", ["White (Not Hispanic or Latino)"], "ASK", { ...profile, answers: { ...profile.answers, hispanic: true } });
+const set = (answers, more = {}) => ({ ...profile, ...more, answers: { ...profile.answers, ...answers } });
+eq("Race", ["White (Not Hispanic or Latino)"], "NONE", set({ hispanic: true }));
+eq("Race", ["White (Not Hispanic or Latino)", "Hispanic or Latino", "Two or More Races (Not Hispanic or Latino)"], "Hispanic or Latino", set({ hispanic: true }));
 eq("Are you Hispanic/Latino?", YN, "ASK");
 eq("Please indicate your gender.", ["Female", "Male"], "Male");
 eq("What is your gender/gender identity?", ["Woman", "Man"], "Man");
@@ -91,6 +93,33 @@ typed("Name Pronunciation", "ASK"); typed("Please provide your Zip Code", "78701
 typed("What city and state is the college/university located in?", "ASK");
 typed("Take this builder's quiz: https://example.github.io/quiz/", "ASK");
 eq("Which U.S. State or Canadian Province do you reside in?", ["Ontario", "Texas"], "Texas");
+
+// Wordings from real Lever and Ashby forms
+const all = set({ previousEmployee: true, disability: false, onsite: true, relocate: false, startDate: "May 2027", sms: true });
+eq("Do you have any relatives currently working or committed to work at Example LLP?", YN, "ASK", all);
+eq("Are you currently employed by a client, partner, or competitor of Example?", YN, "ASK", all);
+eq("Are you currently working as a contract or contingent worker at Example?", YN, "ASK", all);
+typed("First Name and Last Name", "Jordan Rivera");
+typed("We are happy to provide accommodations for individuals with disabilities. Please let us know if you require any support.", "ASK", {}, all);
+eq("Will you need to relocate in order to work from our office?", YN, "ASK", all);
+eq("Are you able to start on Tuesday, May 18th on-site?", YN, "ASK", all);
+const mover = set({ onsite: true, relocate: true });
+eq("Are you able to work from our NYC office at least three days per week?", YN, "Yes", mover);
+typed("If selected for the internship, what would be your preferred start date?", "May 2027", {}, all);
+typed("If selected, please explain", "SKIP", {}, all);
+typed("When could you start employment?", "May 2027", {}, all);
+eq("Are you open to working out of our New York office 3x a week?", YN, "Yes", mover);
+typed("Available Date", "May 2027", {}, all);
+typed("What is your most current GPA? (If recently graduated, provide your GPA at graduation)", "3.7", {}, { ...profile, education: [{ ...profile.education[0], gpa: "3.7" }] });
+typed("Please state your full legal name:", "Jordan Rivera");
+typed("When do you expect to complete your current degree program? Please answer in MM/YYYY format (e.g. 08/2022)", "May 2028");
+typed("When do you expect to graduate from your current course of study (please indicate month & year)?", "May 2028", { kind: "textarea" });
+eq("SMS", ["Yes - I consent to receiving SMS text messages", "No - I do not consent to receiving SMS text messages"], "Yes - I consent to receiving SMS text messages", all, "radio");
+eq("Check Yes or No to indicate your agreement to receive text message updates from Example regarding your job application. Frequency may vary. Message and data rates may apply. Reply STOP to opt out of future messaging.", ["Yes - I consent to receiving text messages", "No - I do not consent to receiving text messages"], "Yes - I consent to receiving text messages", all, "radio");
+eq("WhatsApp", ["Yes - I consent", "No - I do not consent"], "ASK", all, "radio");
+typed("Date", "ASK", {}, all); typed("Date", "ASK", { disabilityForm: true });
+is(answerFor("Date", all, { disabilityForm: true }).key, "today", "the date on the disability form");
+for (const [d, iso] of [["5/17/2027", "2027-05-17"], ["May 17, 2027", "2027-05-17"], ["2027-05-17", "2027-05-17"], ["May 2027", undefined], ["Immediately", undefined]]) is(answerFor("Available start date", set({ startDate: d }), { kind: "text" }).iso, iso, d);
 
 // Veteran status and the date beside a signature
 const SIGNED_VET = ["I identify as a veteran, just not a protected veteran", "I identify as one or more of the classifications of protected veterans", "I am not a veteran", "I do not wish to self-identify"];
@@ -171,8 +200,8 @@ const VET = ["I identify as a veteran, just not a protected veteran", "I am not 
 both("Veteran Status", `${VET[2]} / ${VET[1]}`, VET);
 both("Veteran Status", "NONE / I am not a protected veteran", ["I am a disabled veteran", "I am a recently separated veteran", "I am not a protected veteran"]);
 both("Disability Status", "Yes, I have a disability / No, I do not have a disability", ["No answer", "No, I do not have a disability", "Yes, I have a disability"]);
-both("Ethnicity", "ASK / Not Hispanic or Latino", ["Hispanic or Latino", "Not Hispanic or Latino"]);
-both("Ethnicity", "ASK / NONE", ["White - British", "White - Irish"]); both("Race", "ASK / White: A person having origins in Europe", ["White (Hispanic or Latino)", "White: A person having origins in Europe"]);
+both("Ethnicity", "Hispanic or Latino / Not Hispanic or Latino", ["Hispanic or Latino", "Not Hispanic or Latino"]);
+both("Ethnicity", "NONE / NONE", ["White - British", "White - Irish"]); both("Race", "NONE / White: A person having origins in Europe", ["White (Hispanic or Latino)", "White: A person having origins in Europe"]);
 both("Are you Hispanic?", "Yes / No", ["N/A", "Yes", "No"]);
 
 // Contact details are not answers to questions about them

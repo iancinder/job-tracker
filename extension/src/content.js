@@ -93,7 +93,8 @@
     el.style.setProperty("outline", `2px solid ${COLORS[kind]}`, "important");
     el.style.setProperty("outline-offset", "1px", "important");
   }
-  const keyFor = (el) => el?.id ? `#${el.id}` : el; // survives a site rebuilding the same box
+  // The id survives a site rebuilding the same box. Ashby repeats ids in a second school, so there the box itself counts.
+  const keyFor = (el) => { const k = el?.id && `#${el.id}`, held = k && items.get(k)?.field.el; return !k || held && held !== el && held.isConnected ? el : k; };
   // A page of legal text ends in the actual question; show that part.
   const brief = (label) => label.length > 200 && label.split(/(?<=[.:;!?])\s+(?=[A-Z])/).filter((x) => /\?/.test(x) && x.length > 12).pop() || label;
   function put(field, stateName, extra = {}) {
@@ -121,7 +122,7 @@
     if (f.kind === "check") return a.yes === true;
     if (/^(text|textarea|date)$/.test(f.kind)) {
       const want = JAF.fields.asText(a);
-      return D.same(now, want, f.inputType) || /linkedin|github|website/.test(a.key) && bareUrl(now) === bareUrl(want) || Boolean(a.iso) && [a.iso, a.iso.split("-").reverse().join("/"), a.text].includes(now);
+      return D.same(now, want, f.inputType) || /linkedin|github|website/.test(a.key) && bareUrl(now) === bareUrl(want) || Boolean(a.iso) && [a.iso, a.iso.split("-").reverse().join("/"), a.iso.replace(/^(\d+)-(\d+)-(\d+)$/, "$2/$3/$1"), a.text].includes(now);
     }
     if (a.place && letters(now).startsWith(letters(a.text).split(" ")[0])) return true;
     return A.pick(a, [now]) === 0;
@@ -131,7 +132,7 @@
   async function use(f, a) {
     if (byHand(f)) return;
     const now = f.get(), past = seen.get(f.el);
-    const was = f.inputType === "tel" && /^\+?\d{0,3}$/.test(now) ? "" : now; // a lone country code is not an answer
+    const was = a.fresh || f.inputType === "tel" && /^\+?\d{0,3}$/.test(now) ? "" : now; // a lone country code is not an answer, nor is a month the site picked when we set the year
     if (!was && past?.failed) return; // already tried, and nothing fitted
     if (already(f, a, was)) { put(f, "filled", { now: was }); seen.set(f.el, { want: was, tries: past?.tries || 0, a }); return; }
     if (was && a.check) return; // an interpretation never replaces something already there
@@ -196,6 +197,7 @@
     const dt = new DataTransfer();
     dt.items.add(new File([bytes], profile.resume.name, { type: profile.resume.type || "application/pdf" }));
     const label = clean(D.labelOf(input)) || "Resume", box = input.closest("[class*=upload], [class*=field], [data-automation-id], .application-question") || input.parentElement;
+    const before = new Set(spinners());
     state.busy++;
     try {
       D.acted(input, true);
@@ -209,15 +211,17 @@
     const shown = await until(() => !input.isConnected || input.files.length === 0 && false || named() || input.files.length > 0 && document.querySelector("[data-automation-id=file-upload-successful]"), 9000, 150);
     put({ el: input, box, label: "Resume", kind: "file" }, shown || input.files?.length ? "filled" : "ask", { now: profile.resume.name, why: "I could not tell whether the site took your resume. Please check." });
     message = "Waiting for the site to read your resume…"; report();
-    await settle(site.name === "Greenhouse" ? 2000 : 20000); // Greenhouse stores the resume without reading it
+    await settle(site.name === "Greenhouse" ? 2000 : 20000, before); // Greenhouse stores the resume without reading it
     if (/(failed to upload|upload failed|could(n't| not) upload|error uploading)/i.test(document.body.innerText)) put({ el: input, box, label: "Resume", kind: "file" }, "ask", { why: "The site said the upload failed. Please attach your resume by hand." });
     return true;
   }
 
   // Wait until the site has stopped changing field values, which is when its resume reader is finished.
-  async function settle(limit = 20000) {
+  // A spinner that was already turning belongs to something else, such as a sign-in button that never loaded.
+  const spinners = () => all("[class*=spinner], [class*=loading], [class*=parsing], [role=progressbar], .resume-upload-working").filter((e) => visible(e) && !/progressBar/i.test(e.dataset.automationId || ""));
+  async function settle(limit = 20000, before = new Set()) {
     const snap = () => JAF.fields.collect(JAF.fields.scope(site.known)).map((f) => f.get()).join("|");
-    const working = () => all("[class*=spinner], [class*=loading], [class*=parsing], [role=progressbar], .resume-upload-working").some((e) => visible(e) && !/progressBar/i.test(e.dataset.automationId || "")) || /(analy[sz]ing|parsing|processing|uploading|reading)( your)? (resume|cv|file)\b|autofill(ing)? in progress/i.test(document.body.innerText);
+    const working = () => spinners().some((e) => !before.has(e)) || /(analy[sz]ing|parsing|processing|uploading|reading)( your)? (resume|cv|file)\b|autofill(ing)? in progress/i.test(document.body.innerText);
     const end = Date.now() + limit;
     let last = snap(), still = Date.now();
     while (Date.now() < end) {
@@ -266,7 +270,13 @@
     const a = answered(f);
     return /^(fullName|firstName|lastName|preferredName|date)$/.test(a.key) && signs(f) ? { ask: "This is a signature, so I leave it to you" } : a;
   }
-  function answered(f) { return A.answerFor(topic(f), profile, { kind: f.kind, inputType: f.inputType, required: f.required, alone }); }
+  function answered(f) { return A.answerFor(topic(f), profile, { kind: f.kind, inputType: f.inputType, required: f.required, alone, disabilityForm: inDisabilityForm(f.el) }); }
+  // The federal disability form ends with a name and a date, headed only "Name" and "Date".
+  function inDisabilityForm(el) {
+    if (/disabilit/i.test(`${el.name} ${el.id}`)) return true;
+    for (let up = el.parentElement, i = 0; up && up !== document.body && i < 5; up = up.parentElement, i++) if (/CC-?305|self-identification of disability/i.test(up.textContent)) return true;
+    return false;
+  }
 
   let rebuilt = false;
   let alone = false; // the form asks for an address but never for a city
