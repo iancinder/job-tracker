@@ -347,8 +347,10 @@
         groups.get(id).push(el);
         continue;
       }
-      if (!visible(el) || el.type === "password") { if (!(el.localName === "select" && reachable(el))) continue; }
-      if (el.localName !== "select" && (D.trap(el) || (/^search\b/i.test(el.placeholder) && !el.labels?.length && !isTypeahead(el)))) continue;
+      // Once a choice is made, react-select hides its text box but the question is still there.
+      const chosen = isTypeahead(el) && boxOf(el) !== el && visible(boxOf(el));
+      if ((!visible(el) && !chosen) || el.type === "password") { if (!(el.localName === "select" && reachable(el))) continue; }
+      if (el.localName !== "select" && (!chosen && D.trap(el) || (/^search\b/i.test(el.placeholder) && !el.labels?.length && !isTypeahead(el)))) continue;
       if (el.localName === "select") add(selectField(el), el);
       else if (el.localName === "textarea") add(textField(el), el);
       else if (TEXT.test(el.type) && el.getAttribute("role") !== "searchbox") {
@@ -362,7 +364,8 @@
       if (inChrome(els[0])) return null;
       if (els[0].type === "radio") return groupField(els, false);
       if (els.length > 1) return groupField(els, true);
-      const el = els[0], label = choiceText(el);
+      const el = els[0], own = choiceText(el), above = /^(yes|no|i (agree|accept|acknowledge|understand|confirm|consent)|agree|accept|acknowledge(\/accept)?|confirm(ed)?|true)[.!]?$/i.test(own) ? clean(labelOf(el, true)) : "";
+      const label = above && above !== own ? `${above} (${own})` : own;
       return { kind: "check", el, box: el.labels?.[0] || el.parentElement, label, required: requiredOf(el, label), get: () => el.checked ? "Yes" : "", set: async (a) => typeof a.yes === "boolean" ? { ok: await setChecked(el, a.yes), shown: a.yes ? "Checked" : "Not checked" } : fail("Not in your profile yet") };
     }).filter(Boolean);
     const place = (f) => f.el;
