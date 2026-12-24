@@ -19,7 +19,7 @@ const CHECKS = {
     assert.deepStrictEqual(got.info, { "first-name-input": "Jordan", "last-name-input": "Rivera", "email-input": "jordan.rivera@example.com", "confirm-email-input": "jordan.rivera@example.com", "location-autocomplete": "Austin, TX, US", "phone-number": "5125550142" });
     assert.strictEqual(got.file, "Jordan_Rivera_Resume.pdf");
     assert.deepStrictEqual(got.data.experience.map((d) => [d.title, d.org, d.from, d.current ? "now" : d.to]).sort(), [
-      ["Embedded Engineer", "Longhorn Solar Racing", "08/2026", "now"], ["Undergraduate Researcher", "Power Systems Lab, Example State University", "01/2026", "05/2026"], ["Workshop Officer", "IEEE Student Branch, Example State University", "09/2025", "06/2026"]]);
+      ["Embedded Engineer", "Longhorn Solar Racing", "08/2026", "now"], ["Undergraduate Researcher", "Power Systems Lab, Example State University", "01/2026", "05/2026"], ["Workshop Officer", "Maker Club, Example State University", "09/2025", "06/2026"]]);
     assert(got.data.experience.every((d) => d.desc.startsWith("•")), "descriptions are complete");
     const [edu, ...more] = got.data.education;
     assert.strictEqual(more.length, 0);
@@ -32,7 +32,7 @@ const CHECKS = {
     const read = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll("#step [id]")].map((e) => [e.id, e.type === "checkbox" ? e.checked : e.value ?? e.querySelector(".rw-input")?.textContent])));
     const got = await read();
     assert.deepStrictEqual([0, 1, 2].map((i) => [got[`workHistory.position.${i}`], got[`workHistory.companyName.${i}`], got[`txt-workHistory-startDate-${i}`], got[`workHistory.currentlyWorkingHere.${i}`] ? "now" : got[`txt-workHistory-endDate-${i}`]]), [
-      ["Embedded Engineer", "Longhorn Solar Racing", "08/2026", "now"], ["Undergraduate Researcher", "Power Systems Lab, Example State University", "01/2026", "05/2026"], ["Workshop Officer", "IEEE Student Branch, Example State University", "09/2025", "06/2026"]]);
+      ["Embedded Engineer", "Longhorn Solar Racing", "08/2026", "now"], ["Undergraduate Researcher", "Power Systems Lab, Example State University", "01/2026", "05/2026"], ["Workshop Officer", "Maker Club, Example State University", "09/2025", "06/2026"]]);
     assert.strictEqual(got["educationHistory.name.0"], "The University of Texas at Austin");
     assert.strictEqual(got["educationHistory.didYouGraduate.0"], "No", "still studying");
     assert.strictEqual(got["educationHistory.type.0"], "College / University", "a right answer is left alone");
@@ -59,7 +59,7 @@ const CHECKS = {
     if (process.argv[2]) console.log(show(s));
     const got = await page.evaluate(() => ({ data: window.data, submits: window.submits, other: window.otherEdits, open: document.querySelectorAll(".editor").length, first: FirstName.value }));
     const row = (d) => [d.t, d.o, `${d.sM} ${d.sY}`, d.c ? "now" : `${d.eM} ${d.eY}`];
-    assert.deepStrictEqual(got.data.exp.map(row).sort(), [["Embedded Engineer", "Longhorn Solar Racing", "August 2026", "now"], ["Undergraduate Researcher", "Power Systems Lab, Example State University", "January 2026", "May 2026"], ["Workshop Officer", "IEEE Student Branch, Example State University", "September 2025", "June 2026"]]);
+    assert.deepStrictEqual(got.data.exp.map(row).sort(), [["Embedded Engineer", "Longhorn Solar Racing", "August 2026", "now"], ["Undergraduate Researcher", "Power Systems Lab, Example State University", "January 2026", "May 2026"], ["Workshop Officer", "Maker Club, Example State University", "September 2025", "June 2026"]]);
     assert.deepStrictEqual(got.data.edu.map((d) => [d.o, d.c, `${d.eM} ${d.eY}`]), [["Electrical and Computer Engineering", true, "May 2028"]]);
     assert.deepStrictEqual([got.submits, got.other, got.open, got.first], [0, 0, 0, "Jordan"]);
   },

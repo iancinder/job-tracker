@@ -2,7 +2,7 @@
 // Each starts with a misread resume; the extension must repair it, leave promises alone and never submit.
 const assert = require("assert"), fs = require("fs"), path = require("path");
 const { launch, waitDone, readStatus, show } = require("./harness.js");
-const JOBS = ["Embedded Engineer|Longhorn Solar Racing", "Undergraduate Researcher|Power Systems Lab, Example State University", "Workshop Officer|IEEE Student Branch, Example State University"];
+const JOBS = ["Embedded Engineer|Longhorn Solar Racing", "Undergraduate Researcher|Power Systems Lab, Example State University", "Workshop Officer|Maker Club, Example State University"];
 
 async function open(context, name, url) {
   const html = fs.readFileSync(path.join(__dirname, `fixtures/${name}.html`), "utf8");

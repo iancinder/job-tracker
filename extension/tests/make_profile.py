@@ -5,8 +5,8 @@ PERSON = {"firstName": "Jordan", "lastName": "Rivera", "preferredName": "", "ema
 EXPERIENCE = [
     {"title": "Embedded Engineer", "org": "Longhorn Solar Racing", "start": "2026-08", "end": "", "current": True, "bullets": ["Wrote CAN bus firmware in C for a battery management board, cutting fault response from 80 ms to 6 ms.", "Built a hardware-in-the-loop bench that replays 40 recorded drive cycles."]},
     {"title": "Undergraduate Researcher", "org": "Power Systems Lab, Example State University", "start": "2026-01", "end": "2026-05", "bullets": ["Trained a regression model on 12,000 feeder simulations to predict voltage sag.", "Presented results at the spring research fair."]},
-    {"title": "Workshop Officer", "org": "IEEE Student Branch, Example State University", "start": "2025-09", "end": "2026-06", "bullets": ["Led soldering and embedded C workshops for 30 students."]},
-    {"title": "2nd Place, Hardware Track", "org": "Example Hacks 2026", "start": "2026-02", "end": "2026-02", "kind": "project", "add": False, "bullets": ["Built an ESP32 trail wearable with GPS and an OLED display."]},
+    {"title": "Workshop Officer", "org": "Maker Club, Example State University", "start": "2025-09", "end": "2026-06", "bullets": ["Led laser cutting and printing workshops for 30 students."]},
+    {"title": "Finalist, Robotics Track", "org": "Example Hacks 2026", "start": "2026-03", "end": "2026-03", "kind": "project", "add": False, "bullets": ["Built a line-following robot with a small camera."]},
 ]
 EDUCATION = [
     {"school": "The University of Texas at Austin", "schoolAliases": ["University of Texas at Austin", "University of Texas - Austin", "University of Texas Austin", "UT Austin"], "level": "bachelor", "degree": "Bachelor of Science", "field": "Electrical and Computer Engineering", "fieldAliases": ["Electrical & Computer Engineering", "Electrical Engineering", "Computer Engineering"], "start": "", "end": "2028-05", "endApprox": True, "current": True, "gpa": ""},

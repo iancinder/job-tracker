@@ -14,7 +14,7 @@ document.getElementById("other-edit").onclick = () => window.otherEdits++;
 const M = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const pickers = (n, label) => `<fieldset><legend>${label}</legend><select id="${n}M" aria-label="${label} month"><option value="">Month</option>${M.map((m) => `<option>${m}</option>`).join("")}</select><select id="${n}Y" aria-label="${label} year"><option value="">Year</option>${Array.from({ length: 20 }, (_, i) => `<option>${2030 - i}</option>`).join("")}</select></fieldset>`;
 window.data = {
-  exp: [{ t: "Workshop Officer", o: "Example State University", c: false, sM: "September", sY: "2025", eM: "June", eY: "2025", d: "Led soldering" }, { t: "Engineer", o: "Longhorn Solar Racing Embedded", c: false, sM: "August", sY: "2026", eM: "", eY: "", d: "Undergraduate Researcher" }],
+  exp: [{ t: "Workshop Officer", o: "Example State University", c: false, sM: "September", sY: "2025", eM: "June", eY: "2025", d: "Led laser cutting" }, { t: "Engineer", o: "Longhorn Solar Racing Embedded", c: false, sM: "August", sY: "2026", eM: "", eY: "", d: "Undergraduate Researcher" }],
   edu: [{ t: "University of Texas at Austin", o: "Engineering", c: false, sM: "", sY: "", eM: "May", eY: "2026", d: "" }],
 };
 function draw(k) {

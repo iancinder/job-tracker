@@ -98,22 +98,22 @@
   },
   {
    "title": "Workshop Officer",
-   "org": "IEEE Student Branch, Example State University",
+   "org": "Maker Club, Example State University",
    "start": "2025-09",
    "end": "2026-06",
    "bullets": [
-    "Led soldering and embedded C workshops for 30 students."
+    "Led laser cutting and printing workshops for 30 students."
    ]
   },
   {
-   "title": "2nd Place, Hardware Track",
+   "title": "Finalist, Robotics Track",
    "org": "Example Hacks 2026",
-   "start": "2026-02",
-   "end": "2026-02",
+   "start": "2026-03",
+   "end": "2026-03",
    "kind": "project",
    "add": false,
    "bullets": [
-    "Built an ESP32 trail wearable with GPS and an OLED display."
+    "Built a line-following robot with a small camera."
    ]
   }
  ],
@@ -126,7 +126,7 @@
   "Git"
  ],
  "saved": {},
- "resumeText": "Jordan Rivera\nAustin, TX | 512-555-0142 | jordan.rivera@example.com\nEDUCATION\nThe University of Texas at Austin - B.S. Electrical and Computer Engineering   Expected Spring 2028\nExample State University - Engineering coursework; GPA: 3.90   Aug 2025 - May 2026\nEXPERIENCE\nEmbedded Engineer, Longhorn Solar Racing   2026-08 - Present\n  - Wrote CAN bus firmware in C for a battery management board, cutting fault response from 80 ms to 6 ms.\n  - Built a hardware-in-the-loop bench that replays 40 recorded drive cycles.\nUndergraduate Researcher, Power Systems Lab, Example State University   2026-01 - 2026-05\n  - Trained a regression model on 12,000 feeder simulations to predict voltage sag.\n  - Presented results at the spring research fair.\nWorkshop Officer, IEEE Student Branch, Example State University   2025-09 - 2026-06\n  - Led soldering and embedded C workshops for 30 students.\n2nd Place, Hardware Track, Example Hacks 2026   2026-02 - 2026-02\n  - Built an ESP32 trail wearable with GPS and an OLED display.\nSKILLS\nC, Python, MATLAB, KiCad, Linux, Git",
+ "resumeText": "Jordan Rivera\nAustin, TX | 512-555-0142 | jordan.rivera@example.com\nEDUCATION\nThe University of Texas at Austin - B.S. Electrical and Computer Engineering   Expected Spring 2028\nExample State University - Engineering coursework; GPA: 3.90   Aug 2025 - May 2026\nEXPERIENCE\nEmbedded Engineer, Longhorn Solar Racing   2026-08 - Present\n  - Wrote CAN bus firmware in C for a battery management board, cutting fault response from 80 ms to 6 ms.\n  - Built a hardware-in-the-loop bench that replays 40 recorded drive cycles.\nUndergraduate Researcher, Power Systems Lab, Example State University   2026-01 - 2026-05\n  - Trained a regression model on 12,000 feeder simulations to predict voltage sag.\n  - Presented results at the spring research fair.\nWorkshop Officer, Maker Club, Example State University   2025-09 - 2026-06\n  - Led laser cutting and printing workshops for 30 students.\nFinalist, Robotics Track, Example Hacks 2026   2026-02 - 2026-02\n  - Built a line-following robot with a small camera.\nSKILLS\nC, Python, MATLAB, KiCad, Linux, Git",
  "resume": {
   "name": "Jordan_Rivera_Resume.pdf",
   "type": "application/pdf",

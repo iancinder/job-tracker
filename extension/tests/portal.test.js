@@ -77,7 +77,7 @@ const ORDINARY = {
     assert.deepStrictEqual([a.org, a.city, a.phone, a.start, a.end, a.now], ["Longhorn Solar Racing", "", "", "08/2026", "", true], say);
     assert.match(a.text, /^• Wrote CAN bus firmware .* fault response from 80 ms to 6 ms\.\n• Built a hardware-in-the-loop/, say);
     assert.deepStrictEqual([b.org, b.phone, b.start, b.end, b.now], ["Power Systems Lab, Example State University", "", "01/2026", "05/2026", false], say);
-    assert.deepStrictEqual([c.org, c.start, c.end], ["IEEE Student Branch, Example State University", "09/2025", "06/2026"], say);
+    assert.deepStrictEqual([c.org, c.start, c.end], ["Maker Club, Example State University", "09/2025", "06/2026"], say);
     assert(s.items.some((i) => i.state === "ask" && /Why do you want/.test(i.label)), "the written question is flagged" + say);
     assert(s.items.some((i) => i.state === "fixed" && /Job title/.test(i.label)), "corrections are reported" + say);
     assert.strictEqual(got.submits, 0, "it never submits" + say);

@@ -28,7 +28,7 @@ const CHECKS = {
     assert.deepStrictEqual(jobs, [
       ["Embedded Engineer", "Longhorn Solar Racing", "August", "2026", "", "", true],
       ["Undergraduate Researcher", "Power Systems Lab, Example State University", "January", "2026", "May", "2026", false],
-      ["Workshop Officer", "IEEE Student Branch, Example State University", "September", "2025", "June", "2026", false]], "every card is corrected and the scrap is reused or gone");
+      ["Workshop Officer", "Maker Club, Example State University", "September", "2025", "June", "2026", false]], "every card is corrected and the scrap is reused or gone");
     assert(got.exp.every((e) => e.responsibilities.startsWith("• ")), "descriptions are rewritten");
     assert.deepStrictEqual(got.edu, [{ educationalEstablishment: "The University of Texas at Austin", contentItemId: "Bachelor's Degree", major: "Electrical and Computer Engineering", em: "May", ey: "2028" }]);
     assert.deepStrictEqual([got.editors, got.submits], [0, 0], "every editor is saved, nothing is submitted");
@@ -42,7 +42,7 @@ const CHECKS = {
     assert.deepStrictEqual(got.exp.map((e) => [e.title, e.company, e.start]).sort(), [
       ["Embedded Engineer", "Longhorn Solar Racing", "08/01/2026"],
       ["Undergraduate Researcher", "Power Systems Lab, Example State University", ""],
-      ["Workshop Officer", "IEEE Student Branch, Example State University", ""]], "rows corrected and added; a day nobody gave is not made up");
+      ["Workshop Officer", "Maker Club, Example State University", ""]], "rows corrected and added; a day nobody gave is not made up");
     assert(state(s, /^Embedded Engineer: Start Date/) === "filled" && state(s, /^Undergraduate Researcher: Start Date/) === "optional" && !s.items.some((i) => /^(Start|End) Date/.test(i.label)), "each date box belongs to the row it is drawn in");
     assert(got.edu.some((e) => e.school === "The University of Texas at Austin" && e.degree === "Bachelor's Degree"), JSON.stringify(got.edu));
     assert.deepStrictEqual([got.submits, got.drafts], [0, 0], "neither Save nor Apply is pressed");
@@ -52,8 +52,8 @@ const CHECKS = {
     assert.deepStrictEqual(got.exp.map((e) => [e[2], e[1], e[3], e[4], e[5]]).sort(), [
       ["Embedded Engineer", "Longhorn Solar Racing", "Yes", "2026-08", ""],
       ["Undergraduate Researcher", "Power Systems Lab, Example State University", "No", "2026-01", "2026-05"],
-      ["Workshop Officer", "IEEE Student Branch, Example State University", "No", "2025-09", "2026-06"]]);
-    assert(got.exp.every((e) => /^• (Wrote CAN|Trained|Led soldering)/.test(e[6])), "descriptions go into the rich text boxes");
+      ["Workshop Officer", "Maker Club, Example State University", "No", "2025-09", "2026-06"]]);
+    assert(got.exp.every((e) => /^• (Wrote CAN|Trained|Led laser cutting)/.test(e[6])), "descriptions go into the rich text boxes");
     assert.deepStrictEqual(got.edu, [{ 1: "Electrical and Computer Engineering", 2: "Bachelor's degree", 3: "The University of Texas at Austin", 4: "2028" }]);
     assert.deepStrictEqual([got.auth, got.skills.sort(), got.photon], ["Yes", ["C", "Git", "Python"], ""]);
     assert.strictEqual(s.items.filter((i) => /authorized to work/.test(i.label)).length, 1, "one line per question");
