@@ -10,9 +10,16 @@
   let site = null, profile = null, stale = false, running = false, again = false, started = false, attached = false, phase = "", message = "", once = false, approved = false;
   let items = new Map(), seen = new WeakMap(), rowsDone = new Set(), step = "", ids = 0;
 
+  // Older sites (Taleo) reload the page when a block is added or a file attached. These notes, kept for this tab only,
+  // let the work carry on after the reload instead of starting over. Some frames have no storage.
+  const memo = { set: (k) => { try { sessionStorage.setItem(`jaf-${k}`, Date.now()); } catch { /* no storage here */ } }, drop: (k) => { try { sessionStorage.removeItem(`jaf-${k}`); } catch { /* same */ } },
+    recent: (k, ms) => { try { return Number(sessionStorage.getItem(`jaf-${k}`)) > Date.now() - ms; } catch { return false; } } };
+
   function report() {
+    if (site?.known) memo[phase === "working" ? "set" : "drop"]("working");
     const status = { type: "status", frame, site: site?.name || "", host: location.hostname, framed: !isTop, once, phase, message, items: [...items.values()].map(({ id, label, state, was, now, why }) => ({ id, label, state, was, now, why })) };
-    if (isTop) JAF.panel.show(status, async (c) => command(c)); else ask(status);
+    if (isTop) JAF.panel.show(status, async (c) => command(c));
+    else { window.top.postMessage({ autofillFrame: frame }, "*"); ask(status); } // the hello tells the panel which frame this is
   }
 
   async function command(c) {
@@ -37,7 +44,6 @@
       el.scrollIntoView({ block: "center", behavior: "instant" });
       window.focus();
       f.el.focus?.({ preventScroll: true });
-      if (!isTop) window.top.postMessage({ autofillFrame: frame }, "*");
       const { left, top, right, bottom } = el.getBoundingClientRect();
       return { left, top, right, bottom }; // so the panel can get out of the way
     }
@@ -78,7 +84,7 @@
     // A later pass that finds our own value in place must not hide that it was corrected earlier.
     if (old?.was && stateName === "filled" && old.state === "ask") { stateName = "fixed"; extra = { ...extra, was: old.was }; } // took a second try
     if (old && stateName === "filled" && old.state !== "ask" && old.state !== "optional") { mark(field, old.state); return; }
-    items.set(key, { id: old?.id || `f${++ids}`, field, label: clean(field.label).replace(/^[*✱]\s*|\s*[*✱]+\s*(required)?\s*$/gi, ""), kind: field.kind, state: stateName, ...extra });
+    items.set(key, { id: old?.id || `f${++ids}`, field, label: clean(field.label).replace(/^[*✱]\s*|\s*[*✱]+\s*(required)?\s*$/gi, ""), kind: field.kind, state: stateName, had: stateName === "ask" ? field.get?.() : "", ...extra });
     mark(field, stateName);
   }
   const note = {
@@ -123,10 +129,17 @@
     }
   }
 
-  const resumeWords = () => new Set(letters(`${profile.resumeText || ""} ${JSON.stringify([profile.person, profile.experience, profile.education])}`).split(" "));
-  function fromResume(text) {
-    const have = resumeWords(), w = letters(text).split(" ").filter((x) => x.length > 2);
-    return w.length > 0 && w.filter((x) => have.has(x)).length / w.length >= 0.7;
+  // Whether text on the page came from the resume, even when the site ran words together, split them or broke characters.
+  function fromResume(text, whole = false) {
+    const mine = letters(`${profile.resumeText || ""} ${JSON.stringify([profile.person, profile.experience, profile.education, profile.skills])}`.normalize("NFKC"));
+    const have = new Set(mine.split(" ")), run = mine.replace(/ /g, "");
+    let known = 0, sum = 0;
+    for (const w of letters(text.normalize("NFKC")).split(" ")) {
+      if (w.length < 3) continue;
+      sum += w.length;
+      if (have.has(w) || !whole && w.length > 3 && run.includes(w)) known += w.length;
+    }
+    return sum > 0 && known / sum >= 0.7;
   }
 
   function resumeInput() {
@@ -139,20 +152,21 @@
       const own = norm(`${el.id} ${el.name} ${D.labelOf(el)}`);
       return [(/resume|\bcv\b/.test(own) ? 2 : 0) + (el.required || el.getAttribute("aria-required") === "true" ? 2 : 0) + (/autofill|parse/.test(norm(el.closest("[class*=autofill]")?.className || own)) ? -3 : 0), el];
     }).sort((a, b) => b[0] - a[0]);
-    // Some forms say "Resume" only on the button that opens the file box, a few levels up.
-    return scored[0]?.[1] || (site.known && files.find((el) => {
-      for (let up = el.parentElement, i = 0; up && up !== document.body && i < 10; up = up.parentElement, i++) { const m = /resume|résumé|\bcv\b|cover letter/i.exec(up.innerText || ""); if (m) return !/cover/i.test(m[0]); }
-      return false;
-    }));
+    return scored[0]?.[1] || (site.known && files.find(JAF.sites.underResume));
   }
   const hasFile = (el) => el.files?.length > 0 || /[\w)-]{2,}\.(pdf|docx?)\b/i.test(el.closest("fieldset, [class*=field], [class*=upload], .application-question")?.innerText || "");
+
+  const attachButton = (input) => { if (!site.known) return null; let up = input.parentElement; for (let i = 0; up && up !== document.body && i < 3; i++, up = up.parentElement) { const b = all("input[type=button], input[type=submit]", up).find((x) => visible(x) && /^(attach|upload)( (file|resume))?$/i.test(clean(x.value))); if (b) return b; } return null; };
 
   async function attach() {
     if (attached || !profile.resume?.data) return false;
     const input = resumeInput();
     if (!input) return false;
     attached = true;
-    if (hasFile(input)) return false;
+    const stem = profile.resume.name.replace(/\.\w+$/, "").slice(0, 18).toLowerCase(), named = () => document.body.innerText.toLowerCase().includes(stem);
+    const sent = `resume ${location.pathname}`;
+    if (hasFile(input) || memo.recent(sent, 180000)) return false;
+    if (attachButton(input) && named()) return false; // the page came back after taking the file
     message = "Attaching your resume…"; report();
     const bytes = Uint8Array.from(atob(profile.resume.data), (c) => c.charCodeAt(0));
     const dt = new DataTransfer();
@@ -164,8 +178,10 @@
       input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
       input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
     } finally { state.busy--; }
-    const stem = profile.resume.name.replace(/\.\w+$/, "").slice(0, 18).toLowerCase();
-    const shown = await until(() => !input.isConnected || input.files.length === 0 && false || document.body.innerText.toLowerCase().includes(stem) || input.files.length > 0 && document.querySelector("[data-automation-id=file-upload-successful]"), 9000, 150);
+    // Older forms (Taleo) take the file only when their own Attach button is pressed, and may then reload.
+    const button = attachButton(input);
+    if (button && !await until(named, 1500)) { memo.set(sent); put({ el: input, box, label: "Resume", kind: "file" }, "filled", { now: profile.resume.name }); press(button); }
+    const shown = await until(() => !input.isConnected || input.files.length === 0 && false || named() || input.files.length > 0 && document.querySelector("[data-automation-id=file-upload-successful]"), 9000, 150);
     put({ el: input, box, label: "Resume", kind: "file" }, shown || input.files?.length ? "filled" : "ask", { now: profile.resume.name, why: "I could not tell whether the site took your resume. Please check." });
     message = "Waiting for the site to read your resume…"; report();
     await settle(site.name === "Greenhouse" ? 4000 : 20000); // Greenhouse stores the resume without reading it
@@ -201,7 +217,7 @@
     state.busy++;
     try {
       const removed = [], mine = (t) => want.some((s) => [letters(s), letters(`${s} programming language`)].includes(letters(t)));
-      for (const p of f.pills()) { const t = JAF.fields.pillText(p); if (!mine(t) && !fromResume(t)) { await f.remove(p); removed.push(t); } }
+      for (const p of f.pills()) { const t = JAF.fields.pillText(p); if (!mine(t) && !fromResume(t, true)) { await f.remove(p); removed.push(t); } }
       const have = () => f.pills().map((p) => letters(JAF.fields.pillText(p)));
       let added = 0;
       for (const s of want.slice(0, 20)) if (!have().some((h) => h === letters(s) || h === letters(`${s} programming language`)) && await f.add(s)) added++;
@@ -299,7 +315,7 @@
   function recheck() {
     let changed = false;
     for (const [k, i] of items) {
-      if ((i.state === "ask" || i.state === "optional") && i.field?.get && i.field.el?.isConnected && i.field.get()) { items.delete(k); mark(i.field, ""); changed = true; }
+      if ((i.state === "ask" || i.state === "optional") && i.field?.get && i.field.el?.isConnected && i.field.get() && i.field.get() !== i.had) { items.delete(k); mark(i.field, ""); changed = true; }
     }
     if (changed && phase === "done") { message = summary(); report(); }
   }
@@ -348,7 +364,8 @@
       if (!isTop && !site.known && !s.auto && (innerWidth < 240 || innerHeight < 150)) return;
       if (!s.ready) { phase = "setup"; report(); return; }
       if (!site.known && !s.auto) { if (phase !== "offer") { phase = "offer"; report(); } return; }
-      const boxes = all("input, select, textarea").filter((el) => el.type !== "hidden" && reachable(el)), first = boxes.find((el) => !D.concealed(el)) || boxes[0];
+      const resumed = site.known && memo.recent("working", 20000);
+      const boxes = resumed ? [] : all("input, select, textarea").filter((el) => el.type !== "hidden" && reachable(el)), first = boxes.find((el) => !D.concealed(el)) || boxes[0];
       if (site.name !== "Workday" && first && !await inView(first)) { if (phase !== "waiting") { phase = "waiting"; report(); } watch(first); return; }
       started = true;
       run();
