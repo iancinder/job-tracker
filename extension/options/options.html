@@ -12,7 +12,12 @@
   <p class="lede">It attaches your resume, repairs what the site misread and fills in the rest. You check it and press Submit.</p>
   <section id="load">
     <h2>Profile</h2>
-    <p id="who">No profile loaded yet. Choose the profile file you were given.</p>
+    <ol id="first">
+      <li>Load your profile file. It holds your details and resume, and stays in this browser.</li>
+      <li>Answer the common questions that appear below. Forms ask them often, and a resume does not cover them.</li>
+      <li>Open any job application. I start by myself on the main job sites and ask first on a company's own site.</li>
+    </ol>
+    <p id="who" class="needs-profile"></p>
     <div class="actions">
       <label class="btn main">Load profile file<input type="file" id="import" accept=".json,application/json"></label>
       <label class="btn needs-profile">Replace resume PDF<input type="file" id="resume" accept="application/pdf,.pdf"></label>
@@ -20,6 +25,11 @@
       <label class="check needs-profile"><input type="checkbox" id="paused"> Pause on all sites</label>
     </div>
     <p id="status" role="status"></p>
+  </section>
+  <section class="needs-profile">
+    <h2>Sites</h2>
+    <p class="hint">Greenhouse, Lever, Ashby, Workday and similar sites fill in by themselves unless you turn them off. Other sites appear here once you choose.</p>
+    <div id="sites"></div>
   </section>
   <form id="form" class="needs-profile" autocomplete="off"></form>
 </main>
