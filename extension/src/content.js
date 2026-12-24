@@ -152,7 +152,7 @@
   }
   const hasFile = (el) => el.files?.length > 0 || /[\w)-]{2,}\.(pdf|docx?)\b/i.test(el.closest("fieldset, [class*=field], [class*=upload], .application-question")?.innerText || "");
 
-  const attachButton = (input) => { let up = input.parentElement; for (let i = 0; up && up !== document.body && i < 3; i++, up = up.parentElement) { const b = all("input[type=button], input[type=submit]", up).find((x) => visible(x) && /^(attach|upload)( (file|resume))?$/i.test(clean(x.value))); if (b) return b; } return null; };
+  const attachButton = (input) => { if (!site.known) return null; let up = input.parentElement; for (let i = 0; up && up !== document.body && i < 3; i++, up = up.parentElement) { const b = all("input[type=button], input[type=submit]", up).find((x) => visible(x) && /^(attach|upload)( (file|resume))?$/i.test(clean(x.value))); if (b) return b; } return null; };
 
   async function attach() {
     if (attached || !profile.resume?.data) return false;
