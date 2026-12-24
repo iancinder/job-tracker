@@ -6,13 +6,13 @@
   const { all, visible, reachable, words, labelOf, requiredOf, press, key, setText, setChecked, openOptions, optionText, until, sleep, clean, norm } = D;
 
   const TEXT = /^(text|email|tel|url|number|month|date|)$/;
-  const JUNK = /honey|beecatcher|captcha|^q$|keyword/i;
+  const JUNK = /honey|hpcsaf|beecatcher|captcha|^q$|keyword/i;
   const CHROME = "header, nav, footer, [role=search], [role=navigation], #onetrust-consent-sdk, [id*=cookie i], .iti__dropdown-content, .iti__country-list, #jaf-panel";
   const inChrome = (el) => Boolean(el.closest(CHROME)) && !el.closest("form [class*=application], [data-automation-id=applyFlowPage]");
 
   const asText = (a) => typeof a.yes === "boolean" && !a.text ? (a.yes ? "Yes" : "No") : a.text;
   const fail = (why) => ({ ok: false, why });
-  const boxOf = (el) => el.closest(".select__control, [class*='-control'], [data-automation-id=multiSelectContainer]") || el;
+  const boxOf = (el) => el.closest(".select__control, [class*='-control'], [data-automation-id=multiSelectContainer], [aria-haspopup=listbox]") || el;
 
   // The form that holds the application, so a site search or newsletter box is left alone.
   function scope(known) {
@@ -38,6 +38,27 @@
     return `${mm}/${d.year}`;
   }
 
+  // Some date boxes ignore typing and only take a click in a small month calendar (react-datepicker).
+  async function pickMonth(el, iso) {
+    const { year, month } = monthYear(iso);
+    el.focus({ preventScroll: true });
+    el.click();
+    const near = () => el.closest(".react-datepicker-wrapper")?.parentElement?.querySelector(".react-datepicker") || document.querySelector(".react-datepicker");
+    if (!month || !await until(() => near()?.querySelector(".react-datepicker__monthPicker"), 600)) return false;
+    for (let i = 0; i < 30; i++) {
+      const shown = Number(/\d{4}/.exec(near()?.querySelector(".react-datepicker-year-header, .react-datepicker__header")?.textContent)?.[0]);
+      if (!shown) return false;
+      if (shown === Number(year)) break;
+      near().querySelector(`.react-datepicker__navigation--${shown > year ? "previous" : "next"}`)?.click();
+      await sleep(40);
+    }
+    near()?.querySelector(`.react-datepicker__month-${month - 1}`)?.click();
+    await sleep(80);
+    const now = clean(el.value);
+    el.blur();
+    return now.includes(year) && (now.includes(String(month)) || now.toLowerCase().includes(MONTHS[month - 1].slice(0, 3).toLowerCase()));
+  }
+
   function textField(el) {
     const label = labelOf(el);
     return {
@@ -52,13 +73,16 @@
           if (v === null) return fail("The form wants an exact day");
         }
         if (el.type === "number" && !/^\d+(\.\d+)?$/.test(v)) return fail("The form wants a number");
+        if (a.key === "phone" && /^\+1$/.test(clean(el.value))) v = `+1${v}`;
         if (!v) return fail("Not in your profile yet");
         if (wantsDay(el) && !/^\d{1,2}\/\d{1,2}\/\d{4}$|^\d{4}-\d\d-\d\d$/.test(v)) return fail("The form wants an exact day");
         if (el.maxLength > 0 && v.length > el.maxLength) {
           if (a.key !== "desc") return fail("Too long for this box");
           v = v.split("\n").reduce((out, line) => (out + "\n" + line).trim().length <= el.maxLength ? (out + "\n" + line).trim() : out, "") || v.slice(0, el.maxLength);
         }
-        return await setText(el, v) ? { ok: true, shown: v } : fail("The site did not accept the value");
+        if (await setText(el, v)) return { ok: true, shown: v };
+        if (a.iso && await pickMonth(el, a.iso)) return { ok: true, shown: clean(el.value) };
+        return fail("The site did not accept the value");
       },
       clear: () => setText(el, ""),
     };
@@ -75,7 +99,10 @@
       if (hidden && !hidden.value) return "";
       const chosen = box.querySelector("[class*='single-value'], [class*='singleValue']");
       const many = [...box.querySelectorAll("[class*='multi-value__label'], [class*='multiValue']")].map(words);
-      return chosen ? words(chosen) : many.length ? many.join(", ") : box === el ? clean(el.value) : "";
+      if (chosen && /^(select|choose)\b/i.test(words(chosen))) return clean(el.value);
+      if (chosen || many.length) return chosen ? words(chosen) : many.join(", ");
+      if (box === el || el.value) return clean(el.value);
+      return box.matches("[aria-haspopup=listbox]") && !/^(select|choose|search|please)\b/i.test(clean(box.textContent)) ? clean(box.textContent) : "";
     };
     return {
       kind: "combo", el, box, label, required: requiredOf(el, label), get,
@@ -90,8 +117,7 @@
         };
         const nothing = () => all("[class*='no-options'], [class*='noOptions'], [class*='no-results']").some(visible);
         el.focus({ preventScroll: true });
-        press(box);
-        let options = await until(() => { const o = openOptions(el); return o.length ? o : null; }, 700) || [];
+        let options = await D.unfold(el, box) || [];
         let seen = options.map(optionText);
         let done = options.length && await take(options);
         for (const term of [...new Set([asText(a), ...(a.search || []), ...(a.aliases || [])].filter(Boolean))].slice(0, 5)) {
@@ -109,6 +135,7 @@
         }
         if (done?.ok) { el.dispatchEvent(new FocusEvent("focusout", { bubbles: true })); el.blur(); return done; }
         await shut();
+        if (/^address/.test(a.key) && box === el && await setText(el, a.text)) return { ok: true, shown: a.text }; // address suggestions are only a help
         if (box === el && el.value) D.rawSet(el, "");
         return { ...fail("None of the choices clearly matches"), options: seen };
       },
@@ -118,14 +145,21 @@
   // Workday and similar: a button that opens a list.
   function listField(el) {
     const label = labelOf(el);
-    const get = () => { const t = clean(el.textContent); return /^(select( one)?|choose|please select|-*)$/i.test(t) ? "" : t; };
+    const get = () => { const t = clean((el.querySelector("[data-placeholder]") || el).textContent); return /^[-–—\s]*(select( (one|an option|a \w+))?|choose( one)?|please select)?[-–—.…\s]*$/i.test(t) ? "" : t; };
     return {
-      kind: "list", el, box: el, label: label.replace(/\s*select one.*$/i, ""), required: requiredOf(el, label) || /required/i.test(el.getAttribute("aria-label") || ""), get,
+      kind: "list", el, box: el, label: label.replace(/\s*[-–—]*\s*select( one| an option)?[-–—]*\s*(required)?$/i, "") || label, required: requiredOf(el, label) || /required/i.test(el.getAttribute("aria-label") || ""), get,
       set: async (a) => {
-        press(el);
-        const options = await until(() => { const o = openOptions(el); return o.length ? o : null; }, 2500);
+        let options = await D.unfold(el);
         if (!options) return fail("The list did not open");
-        const texts = options.map(optionText), i = pick(a, texts);
+        let texts = options.map(optionText), i = pick(a, texts);
+        // Long lists come with their own search box.
+        const search = i < 0 && a.text && all("input", el.parentElement).concat(all("input", options[0].closest("[role=listbox], ul, [id]")?.parentElement || el)).find((x) => x.type !== "hidden" && visible(x) && x !== el);
+        for (const term of search ? [a.text, ...(a.search || []), ...(a.aliases || [])].slice(0, 5) : []) {
+          D.rawSet(search, term); key(search, "a", "keyup");
+          await sleep(450);
+          options = openOptions(el); texts = options.map(optionText); i = pick(a, texts);
+          if (i >= 0) break;
+        }
         if (i < 0) { key(el, "Escape"); if (el.getAttribute("aria-expanded") === "true") press(el); await sleep(80); return { ...fail("None of the choices clearly matches"), options: texts }; }
         press(options[i]);
         await until(() => get() && norm(get()).startsWith(norm(texts[i]).slice(0, 20)), 1500);
@@ -270,7 +304,7 @@
 
   function collect(from) {
     const out = [], used = new Set();
-    const add = (f, ...els) => { els.forEach((e) => used.add(e)); if (!inChrome(f.el)) out.push(f); };
+    const add = (f, ...els) => { els.forEach((e) => used.add(e)); if (!inChrome(f.el) && !/leave (this|it) (field |box )?(blank|empty)/i.test(f.label)) out.push(f); };
     for (const w of all("[data-automation-id=dateInputWrapper]", from)) {
       const wrap = w.closest("[data-automation-id^=formField]") || w;
       if (visible(w)) add(datePartsField(wrap), ...wrap.querySelectorAll("input"));
@@ -279,10 +313,18 @@
       if (m.parentElement?.closest("[data-automation-id=multiSelectContainer]") || !visible(m)) continue;
       add(promptField(m), ...m.querySelectorAll("input, button"));
     }
-    const controls = all("input, select, textarea, button", from);
+    const controls = all("input, select, textarea, button, [role=button][aria-controls][aria-expanded], [role=combobox]:not(input):not(select), div[aria-haspopup=listbox], span[aria-haspopup=listbox]", from);
     const groups = new Map();
     for (const el of controls) {
       if (used.has(el) || el.disabled || JUNK.test(el.name) || JUNK.test(el.id)) continue;
+      if (!/^(input|select|textarea|button)$/.test(el.localName)) {
+        // A dropdown drawn from plain elements. One that holds a visible text box is handled through that box.
+        const list = D.byId(el, el.getAttribute("aria-controls") || "");
+        const isList = el.matches("[role=combobox], [aria-haspopup=listbox]") || (list && /dropdown|select/i.test(`${el.className} ${list.className} ${el.parentElement?.className}`));
+        const hidden = el.closest("[class*=select2]") && el.closest("[class*=select2]").previousElementSibling?.localName === "select";
+        if (isList && !hidden && visible(el) && !all("input", el).some((x) => x.type !== "hidden" && visible(x))) add(listField(el), el);
+        continue;
+      }
       if (el.localName === "button") {
         if (el.getAttribute("aria-haspopup") === "listbox" && visible(el) && !el.closest(".iti") && !/utility|settings|language/i.test(el.dataset.automationId || "")) add(listField(el), el);
         else if (/^yes$/i.test(clean(el.textContent)) && visible(el)) {
@@ -300,6 +342,7 @@
         continue;
       }
       if (!visible(el) || el.type === "password") { if (!(el.localName === "select" && reachable(el))) continue; }
+      if (el.localName !== "select" && (D.trap(el) || (/^search\b/i.test(el.placeholder) && !el.labels?.length && !isTypeahead(el)))) continue;
       if (el.localName === "select") add(selectField(el), el);
       else if (el.localName === "textarea") add(textField(el), el);
       else if (TEXT.test(el.type) && el.getAttribute("role") !== "searchbox") {

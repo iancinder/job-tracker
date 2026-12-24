@@ -50,7 +50,7 @@
     // A later pass that finds our own value in place must not hide that it was corrected earlier.
     if (old?.was && stateName === "filled" && old.state === "ask") { stateName = "fixed"; extra = { ...extra, was: old.was }; } // took a second try
     if (old && stateName === "filled" && old.state !== "ask" && old.state !== "optional") { mark(field, old.state); return; }
-    items.set(key, { id: old?.id || `f${++ids}`, field, label: clean(field.label).replace(/\s*[*✱]+\s*$/, ""), kind: field.kind, state: stateName, ...extra });
+    items.set(key, { id: old?.id || `f${++ids}`, field, label: clean(field.label).replace(/^[*✱]\s*|\s*[*✱]+\s*(required)?\s*$/gi, ""), kind: field.kind, state: stateName, ...extra });
     mark(field, stateName);
   }
   const note = {
@@ -75,7 +75,8 @@
   // Put one answer in one field, and record what happened.
   async function use(f, a) {
     if (userTouched(f.el) || (f.els || []).some(userTouched)) return;
-    const was = f.get(), past = seen.get(f.el);
+    const now = f.get(), past = seen.get(f.el);
+    const was = f.inputType === "tel" && /^\+?\d{0,3}$/.test(now) ? "" : now; // a lone country code is not an answer
     if (!was && past?.failed) return; // already tried, and nothing fitted
     if (already(f, a, was)) { put(f, "filled", { now: was }); seen.set(f.el, { want: was, tries: past?.tries || 0, a }); return; }
     if (was && a.check) return; // an interpretation never replaces something already there
@@ -110,9 +111,13 @@
       const own = norm(`${el.id} ${el.name} ${D.labelOf(el)}`);
       return [(/resume|\bcv\b/.test(own) ? 2 : 0) + (el.required || el.getAttribute("aria-required") === "true" ? 2 : 0) + (/autofill|parse/.test(norm(el.closest("[class*=autofill]")?.className || own)) ? -3 : 0), el];
     }).sort((a, b) => b[0] - a[0]);
-    return scored[0]?.[1];
+    // Some forms say "Resume" only on the button that opens the file box, a few levels up.
+    return scored[0]?.[1] || (site.known && files.find((el) => {
+      for (let up = el.parentElement, i = 0; up && up !== document.body && i < 10; up = up.parentElement, i++) { const m = /resume|résumé|\bcv\b|cover letter/i.exec(up.innerText || ""); if (m) return !/cover/i.test(m[0]); }
+      return false;
+    }));
   }
-  const hasFile = (el) => el.files?.length > 0 || /\w\.(pdf|docx?)\b/i.test(el.closest("fieldset, [class*=field], [class*=upload], .application-question")?.textContent || "");
+  const hasFile = (el) => el.files?.length > 0 || /[\w)-]{2,}\.(pdf|docx?)\b/i.test(el.closest("fieldset, [class*=field], [class*=upload], .application-question")?.innerText || "");
 
   async function attach() {
     if (attached || !profile.resume?.data) return false;
@@ -157,6 +162,13 @@
   async function skills(f) {
     const want = profile.skills || [];
     if (!want.length) return;
+    if (/enter/i.test(f.el.placeholder || "")) { // tags: each skill is typed, then Enter
+      state.busy++;
+      const box = f.el.parentElement?.parentElement || f.el, has = (s) => letters(box.textContent).includes(letters(s));
+      let n = 0;
+      try { for (const s of want.slice(0, 20)) { if (has(s)) continue; f.el.focus({ preventScroll: true }); D.rawSet(f.el, s); await sleep(60); D.key(f.el, "Enter"); D.key(f.el, "Enter", "keyup"); await sleep(120); if (f.el.value) { D.rawSet(f.el, ""); break; } n++; } } finally { state.busy--; }
+      return put(f, n || has(want[0]) ? "filled" : "optional", { now: want.join(", "), why: "The site did not accept your skills" });
+    }
     if (f.kind !== "prompt") return use(f, { key: "skills", text: want.join(", ") });
     state.busy++;
     try {
@@ -170,14 +182,17 @@
     seen.set(f.el, { want: f.get(), tries: 9 });
   }
 
-  function answer(f) { return A.answerFor(f.label, profile, { kind: f.kind, inputType: f.inputType, required: f.required }); }
+  function answer(f) { return A.answerFor(f.label, profile, { kind: f.kind, inputType: f.inputType, required: f.required, alone }); }
 
+  let alone = false; // the form asks for an address but never for a city
   async function pass() {
     newStep(); // the next step can arrive while the last one is still finishing
     const from = JAF.fields.scope(site.known);
     const handled = await JAF.rows.fillRows({ from, profile, use, note, fromResume, done: rowsDone });
     let count = 0;
-    for (const f of JAF.fields.collect(from)) {
+    const fields = JAF.fields.collect(from);
+    alone = !fields.some((f) => /\b(city|zip|postal)\b/i.test(f.label));
+    for (const f of fields) {
       if (!f.el.isConnected || handled.has(f.el) || JAF.rows.inBlock(f)) { if (!seen.has(f.el)) seen.set(f.el, { want: null, tries: 9 }); continue; }
       const past = seen.get(f.el);
       if (past) { // the site's resume reader can finish late and overwrite an answer
@@ -200,7 +215,7 @@
     for (const el of all("input[type=file]")) {
       if (seen.has(el) || items.has(keyFor(el)) || hasFile(el)) continue;
       const label = D.labelOf(el);
-      if (D.requiredOf(el, label) && !JAF.sites.isResumeInput(el)) { put({ el, box: el.parentElement, label, kind: "file", required: true }, "ask", { why: "This form also wants another file" }); seen.set(el, {}); }
+      if (D.requiredOf(el, label) && !/file-input|^resume$/i.test(label) && !JAF.sites.isResumeInput(el)) { put({ el, box: el.parentElement, label, kind: "file", required: true }, "ask", { why: "This form also wants another file" }); seen.set(el, {}); }
     }
     return count;
   }
@@ -211,7 +226,7 @@
 
   function newStep() {
     if (stepName() === step) return;
-    step = stepName(); items.clear(); rowsDone = new Set(); attached = attached && site.name !== "Workday";
+    step = stepName(); for (const [k, i] of items) if (site.name === "Workday" || !i.field.el?.isConnected) items.delete(k); rowsDone = new Set(); attached = attached && site.name !== "Workday";
   }
 
   function summary() {

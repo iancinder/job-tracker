@@ -43,7 +43,7 @@
   const words = (el) => {
     if (!el) return "";
     const copy = el.cloneNode(true);
-    copy.querySelectorAll("input,select,textarea,button,script,style,svg,[role=listbox],[role=option],[aria-live],[role=tooltip],[class*=tooltip i],[class*=dropdown],[class*=option-description]").forEach((n) => n.remove());
+    copy.querySelectorAll("input,select,textarea,button,script,style,svg,[aria-haspopup=listbox],[role=listbox],[role=option],[aria-live],[role=tooltip],[class*=tooltip i],[class*=dropdown],[class*=option-description]").forEach((n) => n.remove());
     return clean(copy.textContent);
   };
   const ariaLabel = (el) => clean((el.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean).map((id) => words(byId(el, id))).join(" ")) || clean(el.getAttribute("aria-label"));
@@ -58,8 +58,15 @@
     if (!block) return null;
     const first = block === el ? block.querySelector("input:not([type=hidden]), select, textarea, button") : el;
     const isOption = (n) => /option/.test(n.className) || [n.control, n.querySelector("input")].some((c) => c && /^(radio|checkbox)$/.test(c.type) && !/title/.test(n.className));
-    return [...block.querySelectorAll(TITLE)].filter((n) => first && !n.contains(first) && !isOption(n) && (n.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING) && words(n)).pop() || null;
+    const title = [...block.querySelectorAll(TITLE)].filter((n) => first && !n.contains(first) && !isOption(n) && (n.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING) && words(n)).pop();
+    return title && !(block.localName === "fieldset" && taken(title, el, block)) ? title : null;
   }
+  // A heading above several boxes names only the first of them.
+  const FREE = "input:not([type=hidden]):not([type=file]), select, textarea";
+  const taken = (label, el, within) => [...within.querySelectorAll(FREE)].some((x) => x !== el && !el.contains(x) && x.name !== (el.name || el.querySelector?.("input")?.name || null) &&
+    (label.compareDocumentPosition(x) & Node.DOCUMENT_POSITION_FOLLOWING) && (x.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) && visible(x));
+  // True when a section holds other questions besides this group of choices.
+  const shared = (box, el) => { const names = new Set([el.name, ...[...el.querySelectorAll?.("input") || []].map((x) => x.name)]); return [...box.querySelectorAll(FREE)].some((x) => x !== el && !names.has(x.name) && !(x.type === "checkbox" && el.type === "checkbox") && visible(x)); };
 
   // The wording a person would read as this control's question.
   function labelOf(el, group = false) {
@@ -76,7 +83,7 @@
     const own = el.closest("[role=radiogroup],[role=group],fieldset");
     if (own) {
       const t = good(ariaLabel(own)) || good(words(own.querySelector("legend")));
-      if (t && (group || own.querySelectorAll("input,select,textarea").length < 4)) return t;
+      if (t && (group ? !shared(own, el) : own.querySelectorAll("input,select,textarea").length < 4 && !taken(own.querySelector("legend") || own, el, own))) return t;
     }
     const title = titleOf(el);
     if (title) return words(title);
@@ -87,9 +94,11 @@
       if (!up || up === document.body) break;
       const label = [...up.querySelectorAll("label, legend, [class*='label' i], [class*='question' i], [class*='title' i], h3, h4, h5, p")]
         .find((n) => !n.contains(el) && !(group && n.querySelector("input")) && !(n.localName === "label" && n.htmlFor && n.control && n.control !== el && n.control.type !== "hidden") &&
-          (n.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) && good(words(n)));
+          (n.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) && good(words(n)) && !taken(n, el, up));
       if (label) return words(label);
-      const before = [...up.childNodes].slice(0, [...up.childNodes].findIndex((n) => n === box || n.contains?.(box))).map((n) => n.nodeType === 3 ? n.textContent : words(n)).join(" ");
+      const nodes = [...up.childNodes], prior = up.querySelector(FREE);
+      if (prior && prior !== el && !el.contains(prior) && prior.name !== el.name && (prior.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) && visible(prior)) break;
+      const before = nodes.slice(0, nodes.findIndex((n) => n === box || n.contains?.(box))).map((n) => n.nodeType === 3 ? n.textContent : words(n)).join(" ");
       if (good(clean(before))) return clean(before);
       if (up.matches(BLOCK)) break;
       box = up;
@@ -97,12 +106,15 @@
     return good(clean(el.placeholder)) || clean((el.name || el.id || "").replace(/[_\-[\].]+/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2"));
   }
 
-  const starred = (t) => /[*✱]\s*$|^\s*[*✱]|\(required\)/i.test(t || "");
+  const starred = (t) => /[*✱]\s*(required)?\s*$|^\s*[*✱]|[*✱]\s*required\b|\(required\)/i.test(t || "");
   function requiredOf(el, label) {
     if (el.required || el.getAttribute("aria-required") === "true") return true;
+    if (el.getAttribute("aria-required") === "false" || /\(optional\)/i.test(label)) return false;
     const title = titleOf(el);
     if (title) return /_required_|\brequired\b/.test(title.className) || starred(title.textContent) || Boolean(title.querySelector("[class*=required], abbr[title*=equired]"));
-    const block = el.closest(BLOCK);
+    let block = el.closest(BLOCK);
+    // A wrapper around several questions says nothing about this one.
+    if (block && !/^(radio|checkbox)$/.test(el.type) && all("input:not([type=hidden]):not([type=radio]):not([type=checkbox]), select, textarea", block).filter((x) => x !== el && visible(x)).length > 1) block = null;
     return starred(label) || Boolean(block && (block.querySelector("[aria-required=true], [required], abbr[title*=equired]") || /_required_|\brequired\b/.test([...block.querySelectorAll("label")].map((l) => l.className).join(" ")) || starred(words(block.querySelector("label, legend")))));
   }
 
@@ -135,6 +147,16 @@
     el.dispatchEvent(new MouseEvent("mouseup", init));
     el.click();
     return true;
+  }
+
+  // Open a dropdown. Libraries differ in what opens one, so try a click, then the keyboard, then a bare click.
+  async function unfold(el, target = el) {
+    const before = new Set(openOptions(el)); // another dropdown may still be closing
+    if (before.size && el.getAttribute("aria-expanded") === "true") return [...before];
+    const list = () => { const o = openOptions(el); return o.some((x) => !before.has(x)) || o.length && el.getAttribute("aria-expanded") === "true" ? o : null; };
+    const tries = [() => press(target), () => { el.focus({ preventScroll: true }); key(el, "ArrowDown"); }, () => target.click(), () => key(el, "Enter")];
+    for (const t of tries) { t(); const o = await until(list, 700); if (o) return o; }
+    return null;
   }
 
   function key(el, name, type = "keydown") {
@@ -181,18 +203,30 @@
     return el.checked === on;
   }
 
+  // Boxes people cannot see or reach are traps for bots; filling one can get an application thrown out.
+  function trap(el) {
+    if (el.closest("[aria-hidden=true]")) return true;
+    if (el.tabIndex === -1 && !el.closest("[role=combobox], [class*=select], [aria-haspopup]")) return true;
+    const r = el.getBoundingClientRect();
+    if (r.right + scrollX < 0 || r.bottom + scrollY < 0) return true;
+    for (let n = el, i = 0; n && i < 4; n = n.parentElement, i++) { const s = getComputedStyle(n); if (s.opacity === "0" || (s.overflow !== "visible" && n.offsetHeight < 3)) return true; }
+    return false;
+  }
+
   // Lists that belong to a dropdown, across the job sites and the common widget libraries.
   const OPTION = "[role=option], [data-automation-id=promptOption], [data-automation-id=promptLeafNode], .select__option, .select2-results__option, .dropdown-results > div, .dropdown-location, .chosen-results li, .ui-menu-item, .pac-item, [class*='MenuItem']";
   function openOptions(el) {
-    const ids = [el.getAttribute("aria-controls"), el.getAttribute("aria-owns"), el.querySelector?.("input")?.getAttribute("aria-controls")].filter(Boolean).join(" ").split(/\s+/);
+    const outer = el.closest("[aria-owns], [aria-haspopup=listbox]");
+    const ids = [el.getAttribute("aria-controls"), outer?.getAttribute("aria-owns"), outer?.getAttribute("aria-controls"), el.getAttribute("aria-owns"), el.querySelector?.("input")?.getAttribute("aria-controls")].filter(Boolean).join(" ").split(/\s+/);
     for (const id of ids) {
       const list = id && byId(el, id);
-      if (list && visible(list)) { const o = [...list.querySelectorAll(OPTION)].filter(visible); if (o.length) return innermost(o); }
+      if (list && visible(list)) { const o = [...list.querySelectorAll(OPTION)].filter(visible); if (o.length) return innermost(o); const items = [...list.querySelectorAll("li, [data-value], [data-option]")].filter(visible); if (items.length) return innermost(items);
+        const leaves = [...list.querySelectorAll("*")].filter((n) => !n.children.length && clean(n.textContent) && !n.matches("input, button, style") && visible(n)); if (leaves.length) return leaves.filter((n) => !/^no (results|options|matches)/i.test(clean(n.textContent))); }
     }
     return innermost(all(OPTION).filter((o) => visible(o) && !o.closest("[data-automation-id=selectedItemList], [data-automation-id=selectedItem], .iti__country-list")));
   }
   const innermost = (list) => list.filter((o) => !list.some((p) => p !== o && o.contains(p)));
   const optionText = (o) => clean(o.getAttribute("aria-label") && !clean(o.textContent) ? o.getAttribute("aria-label") : o.innerText || o.textContent);
 
-  JAF.dom = { sleep, until, all, visible, reachable, words, labelOf, requiredOf, starred, BLOCK, state, quiet, userTouched, press, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, letters, norm, clean };
+  JAF.dom = { sleep, until, all, visible, reachable, words, labelOf, requiredOf, starred, BLOCK, state, quiet, userTouched, trap, unfold, press, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, letters, norm, clean };
 })();

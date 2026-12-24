@@ -10,10 +10,11 @@
     ["Ashby", /(^|\.)ashbyhq\.com$/],
     ["SmartRecruiters", /(^|\.)smartrecruiters\.com$/], ["Workable", /(^|\.)workable\.com$/], ["iCIMS", /(^|\.)icims\.com$/],
     ["Jobvite", /(^|\.)jobvite\.com$/], ["Oracle", /(^|\.)oraclecloud\.com$/], ["SuccessFactors", /(^|\.)(successfactors|sapsf)\.(com|eu)$/],
-    ["UKG", /(^|\.)(ultipro|ukg)\.com$/], ["Paylocity", /(^|\.)paylocity\.com$/], ["Rippling", /(^|\.)rippling\.com$/],
+    ["UKG", /(^|\.)(ultipro|ukg)\.(com|net)$/], ["Paylocity", /(^|\.)paylocity\.com$/], ["Rippling", /(^|\.)rippling\.com$/],
     ["Dayforce", /(^|\.)dayforcehcm\.com$/], ["Taleo", /(^|\.)taleo\.net$/], ["BambooHR", /(^|\.)bamboohr\.com$/],
     ["Eightfold", /(^|\.)eightfold\.ai$/], ["Avature", /(^|\.)avature\.net$/], ["BrassRing", /(^|\.)brassring\.com$/],
     ["ADP", /(^|\.)adp\.com$/], ["Teamtailor", /(^|\.)teamtailor\.com$/], ["Pinpoint", /(^|\.)pinpointhq\.com$/],
+    ["JazzHR", /(^|\.)applytojob\.com$/], ["Breezy", /(^|\.)breezy\.hr$/], ["Recruitee", /(^|\.)recruitee\.com$/], ["Personio", /(^|\.)personio\.(com|de)$/],
   ];
   const known = SYSTEMS.find(([, host]) => host.test(here));
 
