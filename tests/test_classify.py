@@ -1,9 +1,10 @@
 import unittest
 from datetime import date
+from unittest.mock import patch
 
 from tracker.classify import area_of, classify, graduation, is_intern, past, place, region, terms, title_screen
 from tracker.main import same_firm
-from tracker.sources import parse_link, req_id
+from tracker.sources import parse_link, read_detail, req_id
 
 TODAY = date(2026, 12, 23)
 
@@ -60,6 +61,39 @@ class Places(unittest.TestCase):
             self.assertEqual(place(s), "foreign", s)
         self.assertEqual(place("Flexible - Any Site"), "unknown")
         self.assertEqual(region(["London, UK", "Austin, TX"]), "us")
+
+    def test_real_strings(self):
+        """Copied from collected jobs; the country was checked on the employer's page where there was doubt."""
+        for s in ("CHN - WUHAN", "SGP - Woodlands", "Treviso,ITA", "Seneffe (BEL)", "GBR -Stansted", "CN Nantong",
+                  "IT-FI-FLORENCE-VIA PERFETTI RICASOLI 78", "HK.Kowloon_Harbour City", "SG.50 Cuscaden Road.HPL House",
+                  "Emmen, NL", "CH - Adliswil", "Sparwood, BC", "Rexdale, Ontario", "Ontario", "CA | BC | Victoria - 1515 Douglas Street",
+                  "CA - Edmonton - Office", "IN - Bangalore", "IL - Petah Tikva", "DE-CELLE-BAKER-HUGHES-STRASSE 1",
+                  "CO - MEDELLIN II GLOBAL BUSINESS SERVICES-GBS (COMEL)", "PA - Panama City, Panama", "AZ - Baku, Azerbaijan",
+                  "MA - Casablanca, Morocco", "Tijuana, Baja California", "London OR Brussels", "Beirut, Lebanon", "Cardiff, Wales", "Luanda, Angola",
+                  "800 RUE DE LA GAUCHETIÈRE O, SUITE 4021:MONTRÉAL", "United Kingdom, Edinburgh, SC, Freer", "Basel", "无锡"):
+            self.assertEqual(place(s), "foreign", s)
+        for s in ("IN - Lebanon", "PA - Lebanon", "FL - Lake Wales", "FL, Panama City", "OH-Dublin-Cardinal Place", "GA - Athens",
+                  "CA-Ontario-Med Prod #4551", "IN - Alexandria", "MI - Holland", "FL - Melbourne", "London, NYC", "SF", "Minneapolis",
+                  "Peachtree City", "HQ_Louisville", "CINCINNATI GENERAL OFFICES", "Flexible - Any SpaceX Site", "MA - Belmont",
+                  "US-LA-BROUSSARD-1046 ALLIER ROAD", "US PA Lock Haven", "Hillsboro", "Waltham Office (POST)", "SC - Florence"):
+            self.assertEqual(place(s), "us", s)
+        # Same name in several countries, or no place at all: keep it until the posting gives a country.
+        for s in ("Remote", "Moscow", "Belleville", "Newcastle - Bank", "Beaver Valley", "7 E Redwood St", ""):
+            self.assertEqual(place(s), "unknown", s)
+
+    def test_city_shared_with_a_state(self):
+        for s in ("Warsaw, IN", "Geneva, IL", "Dublin, CA", "Lebanon, NH", "Angola, IN", "Milan, MI", "Moscow, ID"):
+            self.assertEqual(place(s), "us", s)
+
+    def test_country_from_posting(self):
+        def locs(country, first, *more):
+            info = dict(jobPostingInfo=dict(country=dict(descriptor=country), location=first, additionalLocations=list(more)))
+            with patch("tracker.sources.fetch_json", return_value=info):
+                return read_detail(dict(detail="x", loc=[]))[1]
+        self.assertEqual(region(locs("Russian Federation", "Moscow")), "foreign")
+        self.assertEqual(region(locs("United States of America", "Beaver Valley")), "us")
+        self.assertEqual(region(locs("United States of America", "Batavia", "Aurora")), "us")
+        self.assertEqual(region(locs("Netherlands", "Son", "Austin, TX")), "us")
 
 
 class Dates(unittest.TestCase):
