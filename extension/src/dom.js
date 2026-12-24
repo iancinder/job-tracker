@@ -93,10 +93,14 @@
   // The wording a person would read as this control's question.
   function labelOf(el, group = false) {
     const good = (t) => t && t.length < 1500 && !GENERIC.test(t) ? t : "";
+    // Month, day and year boxes side by side share the first one's label.
+    const lead = el.localName === "select" && !el.labels?.length && el.parentElement?.querySelector("select");
+    if (lead && lead !== el && visible(lead) && datePart(el) && datePart(lead) && [...el.parentElement.children].every((n) => !n.matches("input:not([type=hidden]), textarea"))) return labelOf(lead, group);
     if (!group) {
       for (const l of el.labels || []) {
         const heading = l.contains(el) ? titleOf(el) : null; // a label wrapped round the whole block, notes and all
         const t = good(words(heading && l.contains(heading) ? heading : l));
+        if (t && /^(number|type)$/i.test(t) && /phone/i.test(el.id + el.name)) return `Phone ${t.toLowerCase()}`; // iCIMS says "Number" under a "Phones" heading
         if (t) return t;
       }
       const t = good(ariaLabel(el));
@@ -120,7 +124,7 @@
       if (label) return words(label);
       const nodes = [...up.childNodes], prior = up.querySelector(FREE);
       if (prior && prior !== el && !el.contains(prior) && prior.name !== el.name && (prior.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) && visible(prior)) break;
-      const before = nodes.slice(0, nodes.findIndex((n) => n === box || n.contains?.(box))).map((n) => n.nodeType === 3 ? n.textContent : words(n)).join(" ");
+      const before = nodes.slice(0, nodes.findIndex((n) => n === box || n.contains?.(box))).map((n) => n.nodeType === 3 ? n.textContent : n.matches?.("select, input, textarea, button") ? "" : words(n)).join(" ");
       if (good(clean(before))) return clean(before);
       if (up.matches(BLOCK)) break;
       box = up;
@@ -128,9 +132,23 @@
     return good(clean(el.placeholder)) || clean((el.name || el.id || "").replace(/[_\-[\].]+/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2"));
   }
 
+  // "Month", "Day" or "Year", told by what the dropdown offers.
+  function datePart(el) {
+    const texts = [...el.options || []].map((o) => clean(o.text)), n = (re) => texts.filter((t) => re.test(t)).length;
+    if (n(/^jan(uary)?$/i) || /^month/i.test(texts[0])) return "Month";
+    if (n(/^(19|20)\d\d$/) > 3 || /^year/i.test(texts[0])) return "Year";
+    if (/^day/i.test(texts[0]) || n(/^\d{1,2}$/) >= 28 && n(/^\d{1,2}$/) <= 31) return "Day";
+    return "";
+  }
+
   const starred = (t) => /[*✱]\s*(required)?\s*$|^\s*[*✱]|[*✱]\s*required\b|\(required\)/i.test(t || "");
   function requiredOf(el, label) {
     if (el.required || el.getAttribute("aria-required") === "true") return true;
+    // Older systems mark it with an image in the label, a star next to the label, or on the hidden list behind a drawn one.
+    const twin = el.previousElementSibling?.localName === "select" ? el.previousElementSibling : el;
+    if (twin.getAttribute("i_required") === "true") return true;
+    const said = [...(twin.labels || []), ...(el.getAttribute("aria-labelledby") || "").split(/\s+/).map((id) => id && byId(el, id))].filter((l) => l && !/^(radio|checkbox)$/.test(l.control?.type));
+    if (said.some((l) => l.querySelector("img[alt*=mandatory i], img[alt*=required i]") || [l.previousElementSibling, l.nextElementSibling].some((n) => n && /required/i.test(n.className) && /^[*✱]/.test(clean(n.textContent))))) return true;
     if (el.getAttribute("aria-required") === "false" || /\(optional\)/i.test(label)) return false;
     const title = titleOf(el);
     if (title) return /_required_|\brequired\b/.test(title.className) || starred(title.textContent) || Boolean(title.querySelector("[class*=required], abbr[title*=equired]"));
@@ -252,5 +270,5 @@
   const innermost = (list) => list.filter((o) => !list.some((p) => p !== o && o.contains(p)));
   const optionText = (o) => clean(o.getAttribute("aria-label") && !clean(o.textContent) ? o.getAttribute("aria-label") : o.innerText || o.textContent);
 
-  JAF.dom = { sleep, until, all, visible, reachable, words, labelOf, requiredOf, starred, BLOCK, state, quiet, focus, forget, userTouched, trap, unfold, press, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, letters, norm, clean };
+  JAF.dom = { sleep, until, all, visible, reachable, words, labelOf, requiredOf, starred, BLOCK, datePart, state, quiet, focus, forget, userTouched, trap, unfold, press, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, letters, norm, clean };
 })();

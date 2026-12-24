@@ -24,6 +24,12 @@
     return /resume|résumé|\bcv\b|curriculum/.test(near);
   };
 
+  // Some forms say "Resume" only on a heading or button a few levels up.
+  const underResume = (el) => {
+    for (let up = el.parentElement, i = 0; up && up !== document.body && i < 10; up = up.parentElement, i++) { const m = /resume|résumé|\bcv\b|cover letter/i.exec(up.innerText || ""); if (m) return !/cover/i.test(m[0]); }
+    return false;
+  };
+
   function detect() {
     const name = known?.[0] || "";
     if (known?.[2] && !known[2]()) return null;
@@ -38,7 +44,7 @@
     const labels = shown.slice(0, 120).map((el) => norm(labelOf(el)));
     const has = (re) => labels.some((l) => re.test(l));
     let score = 0;
-    if (files.some(isResumeInput)) score += 3;
+    if (files.some((el) => isResumeInput(el) || known && underResume(el))) score += 3;
     if (has(/(first|last|full|legal) ?name|^name$/)) score += 1;
     if (has(/e-?mail/)) score += 1;
     if (has(/phone/)) score += 1;
@@ -49,5 +55,5 @@
     return score >= (known ? 3 : 5) ? { name: name || here.replace(/^www\./, ""), known: Boolean(known) } : null;
   }
 
-  JAF.sites = { detect, isResumeInput, known: known?.[0] || "", visible };
+  JAF.sites = { detect, isResumeInput, underResume, known: known?.[0] || "", visible };
 })();
