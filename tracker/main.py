@@ -335,6 +335,18 @@ def main():
         prev = old.get(j["id"])
         same = prev and prev["title"] == j["title"]
         known = same and not prev.get("nodesc") and not prev.get("closed") and (prev.get("b") or not j.get("b"))
+        # Some lists hold the description but not the date, which only the job's own page shows.
+        # Look once: "undated" marks a page that was read and shows none.
+        if known:
+            j.update({k: prev[k] for k in ("undated",) if k in prev})
+        if j.get("detail") and not j["posted"] and not j.get("undated") and not (known and prev.get("posted")) \
+                and ("text" in j or known and prev.get("v") == RULES) and not title_screen(j["title"], j["loc"], j["company"]):
+            try:
+                j["posted"] = S.read_detail(j)[2]
+                if not j["posted"]:
+                    j["undated"] = 1
+            except Exception:
+                pass  # try again next time
         if known and prev.get("v") == RULES:
             return j, None
         text = j.get("text") or ""

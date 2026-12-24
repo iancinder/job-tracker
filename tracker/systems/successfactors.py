@@ -109,7 +109,7 @@ CLOSED = re.compile(r"no longer|has been filled|been filled or|is filled|not (cu
 
 def posted_day(page):
     for pattern, form in ((r'itemprop="datePosted" content="\w{3} (\w{3} \d\d) [\d:]+ \w+ (\d{4})', "%b %d %Y"),
-                          (r"Posting Start Date:\s*(?:<[^>]*>\s*)*(\d+/\d+/)(?:20)?(\d\d)\b", "%m/%d/ %y")):
+                          (r"Posting (?:Start )?Date:\s*(?:<[^>]*>\s*)*(\d+/\d+/)(?:20)?(\d\d)\b", "%m/%d/ %y")):
         m = re.search(pattern, page)
         if m:
             try:

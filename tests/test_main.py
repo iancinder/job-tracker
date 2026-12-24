@@ -219,6 +219,20 @@ class Boards(unittest.TestCase):
         self.assertEqual({i[-1]: "closed" in j for i, j in out.items()}, {"1": False, "2": True, "3": False, "4": False})
         self.assertEqual(out["oracle:acme/1"]["tx"], 9)
 
+    def test_page_supplies_a_date_the_list_lacks(self):
+        def reader(day):
+            return lambda j: asked.append(1) or ("Page", None, day)
+        saved, asked = self.saved("oracle:acme/1", 1, b=self.board(), posted="", tx=9), []
+        for day, marks in (("2026-12-03", {}), ("", {"undated": 1})):
+            for old, new in (([saved], self.listed(1, posted="")), ([], self.listed(1, posted="", text="From the list"))):
+                asked.clear()
+                out = self.update(old, [new], reader(day))
+                self.assertEqual((out["oracle:acme/1"]["posted"], len(asked)), (day, 1))
+                self.assertEqual({k: v for k, v in out["oracle:acme/1"].items() if k == "undated"}, marks)
+                self.update(list(out.values()), [new], reader(day))
+                self.assertEqual(len(asked), 1)  # not asked again
+            self.assertEqual(self.update([saved], [self.listed(1, posted="")], reader(day))["oracle:acme/1"]["tx"], 9)
+
     def test_jobs_close_when_the_whole_board_stays_gone(self):
         saved = [self.saved("oracle:acme/1", 1, b=self.board())]
         for fails, closed in ((0, False), (2, True)):
