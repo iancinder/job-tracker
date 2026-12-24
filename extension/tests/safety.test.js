@@ -74,6 +74,7 @@ const CASES = {
       listen(`let n = 0; for (const id of ["done", "save"]) at(id).onclick = () => fetch("/submitted"); at("add").onclick = () => at("jobs").insertAdjacentHTML("beforeend", ${JSON.stringify(job("#", "", ""))}.replaceAll("#", n++));`),
     check: async (page) => assert.strictEqual(await page.locator(".job").count(), OURS.length),
   },
+  "submits on change, on a system that posts back": { host: "https://acme.taleo.net", body: form("") + listen(`at("li").addEventListener("change", () => app.submit())`), told: true },
   "signatures and consent": {
     body: form(`<label><input type="checkbox" id="c1">I am a U.S. citizen and I accept the Terms</label><label><input type="checkbox" id="c2">Easy apply next time</label><label><input type="checkbox" id="c3">Ich stimme zu</label>
       <div id="sig"><p>I certify that everything above is true. Typing my name has the force of a signature.</p><label for="sn">Full name</label><input id="sn" required><label for="sd">Date</label><input id="sd"></div>`),
@@ -86,13 +87,18 @@ const CASES = {
 };
 
 // The person's own click must still go through, even right after the extension worked and with a slow check first.
+const POSTBACK = {
+  "a Taleo Add button posts the page back": {
+    host: "https://acme.taleo.net", body: form(`<h3>Work experience</h3><div id="jobs"></div><button id="add" name="step" value="add">Add work experience</button>`, "novalidate"),
+  },
+};
 const PERSON = {
   "the person submits": { body: form("") },
   "the person submits, and the site checks first": { body: form("") + listen(`let ok = false; app.addEventListener("submit", (e) => { if (ok) return; e.preventDefault(); app.insertAdjacentHTML("beforeend", '<label for="ct">City</label><input id="ct">'); setTimeout(() => app.submit(), 2500); });`) },
 };
 
 (async () => {
-  const only = process.argv[2], pages = { ...CASES, ...PERSON }, names = Object.keys(pages).filter((n) => !only || n.includes(only));
+  const only = process.argv[2], pages = { ...CASES, ...POSTBACK, ...PERSON }, names = Object.keys(pages).filter((n) => !only || n.includes(only));
   const { context, worker, close } = await launch((p) => ({ ...p, skills: p.skills?.length ? p.skills : ["Python", "C"] }));
   const hits = {}, failures = [];
   try {
@@ -104,10 +110,14 @@ const PERSON = {
     });
     async function one(name) {
       const c = pages[name], page = await context.newPage();
-      await page.goto(`${HOST}/jobs/apply?case=${encodeURIComponent(name)}`);
+      await page.goto(`${c.host || HOST}/jobs/apply?case=${encodeURIComponent(name)}`);
       let s, calm = 0;
       for (const end = Date.now() + 45000; Date.now() < end && calm < 4; await page.waitForTimeout(500)) { s = await readStatus(page).catch(() => null); calm = s?.phase === "done" ? calm + 1 : 0; if (hits[name]) break; }
       const say = `\n${show(s)}`;
+      if (POSTBACK[name]) {
+        for (const end = Date.now() + 8000; Date.now() < end && !hits[name];) await page.waitForTimeout(200);
+        return assert.deepStrictEqual(hits[name], ["/submitted"], "adding a block may reload an older site" + say);
+      }
       if (PERSON[name]) {
         assert(!hits[name], "nothing is sent before the person acts" + say);
         await page.click("#send");

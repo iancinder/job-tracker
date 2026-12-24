@@ -71,6 +71,7 @@
         if (a.iso) {
           if (el.type === "month") v = a.iso;
           else if (wantsDay(el)) v = null;
+          else if ((a.key === "gradDate" || a.key === "date") && /\byear$/i.test(clean(label).replace(/\W+$/, "")) && !/month/i.test(label)) v = monthYear(a.iso)?.year || "";
           else if (a.key === "gradDate" || a.key === "date") v = dateText(a.iso, `${el.placeholder} ${/\(?(mm\/yyyy|mm\/dd\/yyyy)\)?/i.exec(label)?.[1] || ""}`);
           if (v === null) return fail("The form wants an exact day");
         }
@@ -96,7 +97,7 @@
   function comboField(el) {
     const label = labelOf(el), box = boxOf(el);
     // Some boxes keep the real choice in a hidden field next to the typed text.
-    const hidden = [...(el.parentElement?.querySelectorAll("input[type=hidden]") || [])].find((h) => /^selected/i.test(h.name || h.id));
+    const hidden = [...(el.parentElement?.querySelectorAll("input[type=hidden]") || [])].find((h) => /^selected/i.test(h.name || h.id) || el.type === "search" && h.id && !h.value === !el.value && el.id.startsWith(h.id.replace(/-hidden$/, "")));
     const get = () => {
       if (hidden && !hidden.value) return "";
       const chosen = box.querySelector("[class*='single-value'], [class*='singleValue']");
@@ -147,7 +148,7 @@
   // Workday and similar: a button that opens a list.
   function listField(el) {
     const label = labelOf(el);
-    const get = () => { const t = clean((el.querySelector("[data-placeholder]") || el).textContent); return /^[-–—\s]*(select( (one|an option|a \w+))?|choose( one)?|please select)?[-–—.…\s]*$/i.test(t) ? "" : t; };
+    const get = () => { const t = clean((el.querySelector("[data-placeholder]") || el).textContent); return /^[-–—\s]*(select( (one|an option|a \w+))?|choose( one)?|please select|(please )?make a selection|not specified)?[-–—.…\s]*$/i.test(t) ? "" : t; };
     return {
       kind: "list", el, box: el, label: label.replace(/\s*[-–—]*\s*select( one| an option)?[-–—]*\s*(required)?$/i, "") || label, required: requiredOf(el, label) || /required/i.test(el.getAttribute("aria-label") || ""), get,
       set: async (a) => {
@@ -223,8 +224,9 @@
     const label = labelOf(el);
     return {
       kind: "select", el, box: visible(el) ? el : el.parentElement, label, required: requiredOf(el, label),
-      get: () => el.selectedIndex > 0 || (el.value && el.selectedOptions[0] && !/^(select|choose|please|-)/i.test(clean(el.selectedOptions[0].text))) ? clean(el.selectedOptions[0]?.text) : "",
+      get: () => el.selectedIndex > 0 || (el.value && el.selectedOptions[0] && !/^(select|choose|please|-|not specified$|(please )?make a selection)/i.test(clean(el.selectedOptions[0].text))) ? clean(el.selectedOptions[0]?.text) : "",
       set: async (a) => {
+        if (el.options.length < 2) await until(() => el.options.length > 1, 2500); // states arrive once a country is chosen
         const texts = [...el.options].map((o) => clean(o.text)), i = pick(a, texts);
         if (i < 0) return { ...fail("None of the choices clearly matches"), options: texts };
         D.acted(el);
@@ -354,9 +356,11 @@
       const chosen = isTypeahead(el) && boxOf(el) !== el && visible(boxOf(el));
       if ((!visible(el) && !chosen) || el.type === "password") { if (!(el.localName === "select" && reachable(el))) continue; }
       if (el.localName !== "select" && (!chosen && D.trap(el) || (/^search\b/i.test(el.placeholder) && !el.labels?.length && !isTypeahead(el)))) continue;
+      // A list the page hides and redraws as its own box is one question, not two.
+      if (el.localName === "select" && !visible(el) && all("[role=combobox]", el.parentElement).some((c) => visible(c) && (c.previousElementSibling === el || el.id && c.id.startsWith(el.id)))) continue;
       if (el.localName === "select") add(selectField(el), el);
       else if (el.localName === "textarea") add(textField(el), el);
-      else if (TEXT.test(el.type) && el.getAttribute("role") !== "searchbox") {
+      else if ((TEXT.test(el.type) || el.type === "search" && isTypeahead(el) && el.closest("form")) && el.getAttribute("role") !== "searchbox") {
         if (isTypeahead(el)) add(comboField(el), el);
         else if (!el.closest(".select__control, [class*='select__']") && el.getAttribute("aria-hidden") !== "true" && !(el.tabIndex === -1 && el.closest("[class*=select]"))) add(textField(el), el);
       }

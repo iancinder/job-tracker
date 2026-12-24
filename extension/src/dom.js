@@ -71,10 +71,14 @@
   // The wording a person would read as this control's question.
   function labelOf(el, group = false) {
     const good = (t) => t && t.length < 1500 && !GENERIC.test(t) ? t : "";
+    // Month, day and year boxes side by side share the first one's label.
+    const lead = el.localName === "select" && !el.labels?.length && el.parentElement?.querySelector("select");
+    if (lead && lead !== el && visible(lead) && datePart(el) && datePart(lead) && [...el.parentElement.children].every((n) => !n.matches("input:not([type=hidden]), textarea"))) return labelOf(lead, group);
     if (!group) {
       for (const l of el.labels || []) {
         const heading = l.contains(el) ? titleOf(el) : null; // a label wrapped round the whole block, notes and all
         const t = good(words(heading && l.contains(heading) ? heading : l));
+        if (t && /^(number|type)$/i.test(t) && /phone/i.test(el.id + el.name)) return `Phone ${t.toLowerCase()}`; // iCIMS says "Number" under a "Phones" heading
         if (t) return t;
       }
       const t = good(ariaLabel(el));
@@ -98,7 +102,7 @@
       if (label) return words(label);
       const nodes = [...up.childNodes], prior = up.querySelector(FREE);
       if (prior && prior !== el && !el.contains(prior) && prior.name !== el.name && (prior.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) && visible(prior)) break;
-      const before = nodes.slice(0, nodes.findIndex((n) => n === box || n.contains?.(box))).map((n) => n.nodeType === 3 ? n.textContent : words(n)).join(" ");
+      const before = nodes.slice(0, nodes.findIndex((n) => n === box || n.contains?.(box))).map((n) => n.nodeType === 3 ? n.textContent : n.matches?.("select, input, textarea, button") ? "" : words(n)).join(" ");
       if (good(clean(before))) return clean(before);
       if (up.matches(BLOCK)) break;
       box = up;
@@ -106,9 +110,23 @@
     return good(clean(el.placeholder)) || clean((el.name || el.id || "").replace(/[_\-[\].]+/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2"));
   }
 
+  // "Month", "Day" or "Year", told by what the dropdown offers.
+  function datePart(el) {
+    const texts = [...el.options || []].map((o) => clean(o.text)), n = (re) => texts.filter((t) => re.test(t)).length;
+    if (n(/^jan(uary)?$/i) || /^month/i.test(texts[0])) return "Month";
+    if (n(/^(19|20)\d\d$/) > 3 || /^year/i.test(texts[0])) return "Year";
+    if (/^day/i.test(texts[0]) || n(/^\d{1,2}$/) >= 28 && n(/^\d{1,2}$/) <= 31) return "Day";
+    return "";
+  }
+
   const starred = (t) => /[*✱]\s*(required)?\s*$|^\s*[*✱]|[*✱]\s*required\b|\(required\)/i.test(t || "");
   function requiredOf(el, label) {
     if (el.required || el.getAttribute("aria-required") === "true") return true;
+    // Older systems mark it with an image in the label, a star next to the label, or on the hidden list behind a drawn one.
+    const twin = el.previousElementSibling?.localName === "select" ? el.previousElementSibling : el;
+    if (twin.getAttribute("i_required") === "true") return true;
+    const said = [...(twin.labels || []), ...(el.getAttribute("aria-labelledby") || "").split(/\s+/).map((id) => id && byId(el, id))].filter((l) => l && !/^(radio|checkbox)$/.test(l.control?.type));
+    if (said.some((l) => l.querySelector("img[alt*=mandatory i], img[alt*=required i]") || [l.previousElementSibling, l.nextElementSibling].some((n) => n && /required/i.test(n.className) && /^[*✱]/.test(clean(n.textContent))))) return true;
     if (el.getAttribute("aria-required") === "false" || /\(optional\)/i.test(label)) return false;
     const title = titleOf(el);
     if (title) return /_required_|\brequired\b/.test(title.className) || starred(title.textContent) || Boolean(title.querySelector("[class*=required], abbr[title*=equired]"));
@@ -140,22 +158,25 @@
     if (!c.matches(BUTTON)) return false;
     // A dropdown shows its value and is often labelled with the whole question ("...in the next year?"), so only short text is a name.
     if (c.matches("[aria-haspopup=listbox], [role=combobox], [aria-expanded][aria-controls]")) { const t = clean(c.textContent); return t.split(" ").length < 5 && NEVER.test(t); }
-    return [nameOf(c), c.getAttribute("aria-label") || "", clean(c.textContent)].some((t) => NEVER.test(t)) || c.localName === "input" && /^(submit|image)$/.test(c.type) && !/^\W*(add|new|delete|remove|save)\b/i.test(nameOf(c));
+    return [nameOf(c), c.getAttribute("aria-label") || "", clean(c.textContent)].some((t) => NEVER.test(t)) || c.localName === "input" && /^(submit|image)$/.test(c.type) && !/^\W*(add|new|delete|remove|save|attach|upload)\b/i.test(nameOf(c));
   }
 
   // Pages can submit by themselves when a value changes, at once or a moment later. After the extension has acted,
   // a submit or a move to another page only goes through once the person has clicked something or pressed a key.
-  let mine = false, actedAt = 0, goAt = -1e9, openTo = 0, pressed = null;
+  let mine = false, actedAt = 0, goAt = -1e9, openTo = 0, reloadTo = 0, pressed = null;
   const guarded = new WeakSet([window]);
-  function acted(el) {
+  // These send the page to the server and back to add a block or take a file, long before anything is submitted.
+  const RELOADS = /^(Taleo|iCIMS|BrassRing|SuccessFactors|Avature)$/;
+  function acted(el, reloads = false) {
     mine = true; actedAt = performance.now();
+    reloadTo = reloads && RELOADS.test(JAF.sites?.known) ? actedAt + 9000 : 0; // over as soon as anything else is done
     // Submit events do not leave a web component, so listen inside each one that is used.
     for (let r = el?.getRootNode?.(); r?.host; r = r.host.getRootNode()) if (!guarded.has(r)) { guarded.add(r); r.addEventListener("submit", stopSubmit, true); }
   }
   const alone = () => mine && performance.now() - goAt > 8000;
   state.arrived = () => { goAt = -1e9; };
   function stopSubmit(e) {
-    if (!alone()) return;
+    if (!alone() || performance.now() < reloadTo) return;
     e.preventDefault(); e.stopImmediatePropagation();
     if (!e.submitter || e.submitter !== pressed) state.stopped?.(); // an Add button that is technically a submit button is no news
   }
@@ -164,6 +185,7 @@
   window.navigation?.addEventListener("navigate", (e) => {
     if (!e.cancelable || e.navigationType === "traverse" || e.navigationType === "reload" && !e.formData || e.destination.sameDocument || e.hashChange || e.downloadRequest !== null && e.downloadRequest !== undefined) return;
     if (!alone() || !e.formData && (performance.now() < openTo || performance.now() - actedAt > 15000)) return;
+    if (performance.now() < reloadTo && new URL(e.destination.url).origin === location.origin) return;
     e.preventDefault();
     state.stopped?.();
   });
@@ -180,16 +202,16 @@
   for (const type of ["pointerdown", "click", "keydown"]) window.addEventListener(type, gesture, true);
 
   // Every click the extension makes ends here.
-  function tap(el) {
+  function tap(el, reloads = false) {
     const c = el.closest(BUTTON);
     const choice = el.closest("[role=option], li, label, input[type=radio], input[type=checkbox]");
     if (c && !(choice && c.contains(choice)) && forbidden(c)) return false;
-    acted(el);
+    acted(el, reloads);
     pressed = c;
     try { el.click(); } finally { pressed = null; }
     return true;
   }
-  function press(el, { leaves = false } = {}) {
+  function press(el, { leaves = false, reloads = false } = {}) {
     if (!el) return false;
     const control = el.closest(BUTTON) || el;
     if (!el.matches("[role=option], li, option, label, input[type=radio], input[type=checkbox]") && forbidden(control)) return false;
@@ -201,7 +223,7 @@
     el.dispatchEvent(new MouseEvent("mousedown", init));
     el.dispatchEvent(new PointerEvent("pointerup", { ...init, pointerId: 1, isPrimary: true }));
     el.dispatchEvent(new MouseEvent("mouseup", init));
-    return tap(el);
+    return tap(el, reloads);
   }
 
   // Open a dropdown. Libraries differ in what opens one, so try a click, then the keyboard, then a bare click.
@@ -285,5 +307,5 @@
   const innermost = (list) => list.filter((o) => !list.some((p) => p !== o && o.contains(p)));
   const optionText = (o) => clean(o.getAttribute("aria-label") && !clean(o.textContent) ? o.getAttribute("aria-label") : o.innerText || o.textContent);
 
-  JAF.dom = { sleep, until, all, visible, reachable, words, labelOf, requiredOf, starred, BLOCK, state, quiet, userTouched, trap, unfold, press, tap, acted, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, letters, norm, clean };
+  JAF.dom = { sleep, until, all, visible, reachable, words, labelOf, requiredOf, starred, BLOCK, datePart, state, quiet, userTouched, trap, unfold, press, tap, acted, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, letters, norm, clean };
 })();
