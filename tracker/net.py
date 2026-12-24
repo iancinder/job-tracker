@@ -18,6 +18,8 @@ HEADERS = {
     "Accept-Encoding": "gzip",
 }
 PER_HOST = 8
+# Seconds between requests to hosts that serve hundreds of companies and answer 429 to a burst.
+GAPS = {"boards-api.greenhouse.io": 0.15, "recruiting.paylocity.com": 0.5}
 
 
 def _tls():
@@ -34,6 +36,17 @@ def _tls():
 TLS = _tls()
 _lock = threading.Lock()
 _slots = defaultdict(lambda: threading.BoundedSemaphore(PER_HOST))
+
+
+_due = defaultdict(float)
+
+
+def take_turn(host):
+    if host in GAPS:
+        with _lock:
+            at = max(_due[host], time.monotonic())
+            _due[host] = at + GAPS[host]
+        time.sleep(max(0, at - time.monotonic()))
 
 
 class Skipped(Exception):
@@ -113,6 +126,7 @@ def fetch(url, body=None, timeout=40, tries=3, headers=None):
         slot = _slots[urlsplit(url).netloc]
     for attempt in range(tries):
         wait = 2 * (attempt + 1)
+        take_turn(urlsplit(url).netloc)
         try:
             with slot:
                 if paced:
