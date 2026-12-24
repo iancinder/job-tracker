@@ -26,9 +26,10 @@ const SHAPE = {
 let next = 0;
 function add(ds, v = {}, sample) {
   const n = sample ? "sample" : next++;
-  const r = el(`<div class="row ${sample ? "sample" : ""}" ${sample ? 'aria-hidden="true"' : ""} id="multipleDatasetEntry_${ds}_${n}">${SHAPE[ds].map(([k, l, t]) => { const id = `${ds}-${k}-${n}`; return `<div class="WizardFieldInputContainer"><label id="${id}-label" for="${id}">${l}</label>${Array.isArray(t) ? `<select id="${id}">${t.map((o) => `<option ${o === v[k] ? "selected" : ""}>${o || "Select an option"}</option>`).join("")}</select>` : t === "area" ? `<textarea id="${id}">${v[k] || ""}</textarea>` : `<input id="${id}" type="${t || "text"}" value="${v[k] || ""}">`}</div>`; }).join("")}<a href="javascript:void(0)" class="removeDatasetRow" role="button" aria-label="remove this row in ${ds === 172 ? "Work" : "Education"} history">remove</a></div>`);
+  const r = el(`<div class="row ${sample ? "sample" : ""}" ${sample ? 'aria-hidden="true"' : ""} id="multipleDatasetEntry_${ds}_${n}">${SHAPE[ds].map(([k, l, t]) => { const id = `${ds}-${k}-${n}`; return `<div class="WizardFieldInputContainer"><label id="${id}-label" for="${id}">${l}</label>${Array.isArray(t) ? `<select id="${id}">${t.map((o) => `<option ${o === v[k] ? "selected" : ""}>${o || "Select an option"}</option>`).join("")}</select>` : t === "area" ? `<textarea id="${id}" style="display:none"></textarea><div class="tox-tinymce"><iframe id="${id}_ifr" class="tox-edit-area__iframe" aria-label="Rich Text Area. Press ALT-0 for help. ${l}" width="300" height="80"></iframe></div>` : `<input id="${id}" type="${t || "text"}" value="${v[k] || ""}">`}</div>`; }).join("")}<a href="javascript:void(0)" class="removeDatasetRow" role="button" aria-label="remove this row in ${ds === 172 ? "Work" : "Education"} history">remove</a></div>`);
   r.querySelector("a").onclick = () => r.remove();
   document.getElementById(`ds${ds}`).append(r);
+  for (const i of r.querySelectorAll("iframe")) { const b = i.contentDocument.body; b.contentEditable = "true"; b.innerHTML = `<p>${v[6] || "<br>"}</p>`; } // TinyMCE keeps the words in a page of their own
 }
 add(172, {}, true); add(174, {}, true);
 add(172, { 1: "Undergraduate Researcher Power Systems Lab", 2: "Example State University 2026-01", 3: "Yes", 4: "2026-08", 6: "Trained a regression model" });
@@ -54,5 +55,5 @@ for (const id of [11, 12, 13]) {
   w.querySelector("input")?.addEventListener("input", (e) => { if (!drop) open(); ask(e.target.value); });
   w.addEventListener("keydown", (e) => { if (e.key === "Escape") shut(); });
 }
-window.rowsOf = (ds) => [...document.querySelectorAll(`#ds${ds} .row:not(.sample)`)].map((r) => Object.fromEntries([...r.querySelectorAll("input, select, textarea")].map((x) => [x.id.split("-")[1], x.value])));
+window.rowsOf = (ds) => [...document.querySelectorAll(`#ds${ds} .row:not(.sample)`)].map((r) => Object.fromEntries([...r.querySelectorAll("input, select, textarea")].map((x) => [x.id.split("-")[1], x.localName === "textarea" ? document.getElementById(`${x.id}_ifr`).contentDocument.body.innerText : x.value])));
 </script>

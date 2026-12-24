@@ -265,6 +265,26 @@
     };
   }
 
+  // TinyMCE: the words live in a small page of their own, and a hidden box takes a copy when the form is sent.
+  const watched = new WeakSet();
+  function richField(frame, el) {
+    const label = labelOf(el) || clean(frame.getAttribute("aria-label")?.replace(/^rich text area\.?( press \S+ for help\.?)?/i, ""));
+    const page = () => { try { return frame.contentDocument?.body; } catch { return null; } };
+    if (page() && !watched.has(page())) { watched.add(page()); page().addEventListener("input", (e) => { if (e.isTrusted && !D.state.busy) D.touch(el); }); }
+    const get = () => clean(page()?.innerText);
+    const write = async (v) => {
+      const body = page();
+      if (!body?.isContentEditable) return false;
+      body.replaceChildren(...v.split("\n").map((line) => { const p = body.ownerDocument.createElement("p"); if (line) p.textContent = line; else p.append(body.ownerDocument.createElement("br")); return p; }));
+      body.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText" }));
+      body.dispatchEvent(new Event("change", { bubbles: true }));
+      await sleep(40);
+      return get() === clean(v);
+    };
+    return { kind: "textarea", el, box: frame.closest(".tox-tinymce") || frame, label, required: requiredOf(el, label) || D.starred(label), get,
+      set: async (a) => { const v = asText(a); return !v ? fail("Not in your profile yet") : await write(v) ? { ok: true, shown: v } : fail("The site did not accept the value"); }, clear: () => write("") };
+  }
+
   // select2 with several choices, each drawn as a tag: skills, languages.
   function tagsField(select, wrap) {
     const el = wrap.querySelector("input.select2-search__field") || wrap, label = labelOf(select);
@@ -424,6 +444,10 @@
     for (const box of all("[role=radiogroup], .cx-select-pills-container", from)) {
       const pills = all("button[role=radio], button[aria-pressed]", box).filter(visible);
       if (pills.length > 1 && !box.querySelector("input:not([type=hidden])")) add(pillsField(box, pills), ...pills);
+    }
+    for (const frame of all("iframe.tox-edit-area__iframe", from)) {
+      const el = D.byId(frame, frame.id.replace(/_ifr$/, ""));
+      if (el && visible(frame)) add(richField(frame, el), el);
     }
     // select2 hides the real dropdown. One that already holds its choices is set directly; one that asks a server is worked through its list.
     for (const select of all("select.select2-hidden-accessible", from)) {

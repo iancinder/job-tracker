@@ -406,5 +406,5 @@
   const innermost = (list) => list.filter((o) => !list.some((p) => p !== o && o.contains(p)));
   const optionText = (o) => clean(o.getAttribute("aria-label") && !clean(o.textContent) ? o.getAttribute("aria-label") : o.innerText || o.textContent);
 
-  JAF.dom = { sleep, until, all, visible, reachable, words, labelOf, labelsFor, requiredOf, starred, BLOCK, datePart, state, quiet, focus, forget, userTouched, trap, concealed, face, unfold, press, tap, acted, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, up, holds, buttonText, letters, norm, clean };
+  JAF.dom = { touch: (el) => touched.add(el), sleep, until, all, visible, reachable, words, labelOf, labelsFor, requiredOf, starred, BLOCK, datePart, state, quiet, focus, forget, userTouched, trap, concealed, face, unfold, press, tap, acted, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, up, holds, buttonText, letters, norm, clean };
 })();

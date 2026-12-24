@@ -53,6 +53,7 @@ const CHECKS = {
       ["Embedded Engineer", "Longhorn Solar Racing", "Yes", "2026-08", ""],
       ["Undergraduate Researcher", "Power Systems Lab, Example State University", "No", "2026-01", "2026-05"],
       ["Workshop Officer", "IEEE Student Branch, Example State University", "No", "2025-09", "2026-06"]]);
+    assert(got.exp.every((e) => /^• (Wrote CAN|Trained|Led soldering)/.test(e[6])), "descriptions go into the rich text boxes");
     assert.deepStrictEqual(got.edu, [{ 1: "Electrical and Computer Engineering", 2: "Bachelor's degree", 3: "The University of Texas at Austin", 4: "2028" }]);
     assert.deepStrictEqual([got.auth, got.skills.sort(), got.photon], ["Yes", ["C", "Git", "Python"], ""]);
     assert.strictEqual(s.items.filter((i) => /authorized to work/.test(i.label)).length, 1, "one line per question");
