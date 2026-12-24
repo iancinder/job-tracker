@@ -113,7 +113,9 @@ async function yes() {
     let s = await w.settled("My Information"), m = await w.model();
     assert.equal((m.pills["source--source"] || []).length, 0, "a source that is not listed must not be guessed");
     assert.equal(by(s, "How Did You Hear").state, "ask");
-    assert.equal(m.radios.candidateIsPreviousWorker, "Yes");
+    // A saved yes cannot hold for every company, so the person answers it.
+    assert(!m.radios.candidateIsPreviousWorker);
+    assert(s.items.some((i) => i.state === "ask" && /previously/i.test(i.label)), "the previous worker question must be reported");
     await w.at(4);
     s = await w.settled("Application Questions"); m = await w.model();
     values(m, "q-", { 18: "No" });
