@@ -2,7 +2,7 @@
 //   { kind, el, box, label, required, get(), set(answer) }
 // set() returns { ok, shown, exact, why }. It never guesses: no matching choice means ok is false.
 (function () {
-  const D = JAF.dom, { pick, monthYear, MONTHS } = JAF.answers;
+  const D = JAF.dom, shown = (el) => D.visible(el) && !D.concealed(el), { pick, monthYear, MONTHS } = JAF.answers;
   const { all, visible, reachable, words, labelOf, requiredOf, press, key, setText, setChecked, openOptions, optionText, until, sleep, clean, norm } = D;
 
   const TEXT = /^(text|email|tel|url|number|month|date|)$/;
@@ -72,6 +72,7 @@
           else if (el.type === "date" && a.iso.length === 10) v = a.iso;
           else if (a.iso.length === 10) v = wantsDay(el) || /d{1,2}[-/.]|[-/.]d{1,2}/i.test(el.placeholder) ? dateText(a.iso, /d/i.test(el.placeholder) && /y{4}/i.test(el.placeholder) ? el.placeholder : "mm/dd/yyyy") : v;
           else if (wantsDay(el)) v = null;
+          else if ((a.key === "gradDate" || a.key === "date") && /\byear$/i.test(clean(label).replace(/\W+$/, "")) && !/month/i.test(label)) v = monthYear(a.iso)?.year || "";
           else if (a.key === "gradDate" || a.key === "date") v = dateText(a.iso, `${el.placeholder} ${/\(?(mm\/yyyy|mm\/dd\/yyyy)\)?/i.exec(label)?.[1] || ""}`);
           if (v === null) return fail("The form wants an exact day");
         }
@@ -97,7 +98,7 @@
   function comboField(el) {
     const label = labelOf(el), box = boxOf(el);
     // Some boxes keep the real choice in a hidden field next to the typed text.
-    const hidden = [...(el.parentElement?.querySelectorAll("input[type=hidden]") || [])].find((h) => /^selected/i.test(h.name || h.id));
+    const hidden = [...(el.parentElement?.querySelectorAll("input[type=hidden]") || [])].find((h) => /^selected/i.test(h.name || h.id) || el.type === "search" && h.id && !h.value === !el.value && el.id.startsWith(h.id.replace(/-hidden$/, "")));
     const get = () => {
       if (hidden && !hidden.value) return "";
       const chosen = box.querySelector("[class*='single-value'], [class*='singleValue']");
@@ -148,13 +149,14 @@
   // Workday and similar: a button that opens a list.
   function listField(el) {
     const label = labelOf(el);
-    const get = () => { const t = clean((el.querySelector("[data-placeholder]") || el).textContent); return /^[-–—\s]*(select( (one|an option|a \w+))?|choose( one)?|please select)?[-–—.…\s]*$/i.test(t) ? "" : t; };
+    const get = () => { const t = clean((el.querySelector("[data-placeholder]") || el).textContent); return /^[-–—\s]*(select( (one|an option|a \w+))?|choose( one)?|please select|(please )?make a selection|not specified)?[-–—.…\s]*$/i.test(t) ? "" : t; };
     return {
       kind: "list", el, box: el, label: label.replace(/\s*[-–—]*\s*select( one| an option)?[-–—]*\s*(required)?$/i, "") || label, required: requiredOf(el, label) || /required/i.test(el.getAttribute("aria-label") || ""), get,
       set: async (a) => {
         let options = await D.unfold(el);
         if (!options) return fail("The list did not open");
         let texts = options.map(optionText), i = pick(a, texts);
+        const offered = texts; // what a search narrows the list to would give away what was searched for
         // Long lists come with their own search box.
         const search = i < 0 && a.text && all("input", el.parentElement).concat(all("input", options[0].closest("[role=listbox], ul, [id]")?.parentElement || el)).find((x) => x.type !== "hidden" && visible(x) && x !== el);
         for (const term of search ? [a.text, ...(a.search || []), ...(a.aliases || [])].slice(0, 5) : []) {
@@ -163,7 +165,7 @@
           options = openOptions(el); texts = options.map(optionText); i = pick(a, texts);
           if (i >= 0) break;
         }
-        if (i < 0) { key(el, "Escape"); if (el.getAttribute("aria-expanded") === "true") press(el); await sleep(80); return { ...fail("None of the choices clearly matches"), options: texts }; }
+        if (i < 0) { key(el, "Escape"); if (el.getAttribute("aria-expanded") === "true") press(el); await sleep(80); return { ...fail("None of the choices clearly matches"), options: offered }; }
         press(options[i]);
         await until(() => get() && norm(get()).startsWith(norm(texts[i]).slice(0, 20)), 1500);
         return { ok: Boolean(get()), shown: texts[i], options: texts };
@@ -187,8 +189,10 @@
       press(el);
       D.rawSet(el, term);
       key(el, "Enter"); key(el, "Enter", "keyup");
-      const tried = new Set();
-      const ready = () => { if (pills().length > count) return []; const o = openOptions(el).filter((x) => !/^(no items|search results|loading)/i.test(optionText(x))); return o.length ? o : null; };
+      const tried = new Set(), asked = Date.now();
+      // "No Items" is the final word once the search has had time to run.
+      const none = () => Date.now() - asked > 700 && all("[data-automation-id=activeListContainer], [data-automation-activepopup=true]").some((p) => visible(p) && /^no (items|results|matches)\b/i.test(clean(p.textContent)));
+      const ready = () => { if (pills().length > count || none()) return []; const o = openOptions(el).filter((x) => !/^(no items|search results|loading)/i.test(optionText(x))); return o.length ? o : null; };
       const options = await until(ready, 3500);
       if (pills().length > count) return { ok: true, shown: pillText(pills().at(-1)) };
       await sleep(200);
@@ -222,8 +226,9 @@
     const label = labelOf(el);
     return {
       kind: "select", el, box: visible(el) ? el : el.parentElement, label, required: requiredOf(el, label),
-      get: () => el.selectedIndex > 0 || (el.value && el.selectedOptions[0] && !/^(select|choose|please|-)/i.test(clean(el.selectedOptions[0].text))) ? clean(el.selectedOptions[0]?.text) : "",
+      get: () => el.selectedIndex > 0 || (el.value && el.selectedOptions[0] && !/^(select|choose|please|-|not specified$|(please )?make a selection)/i.test(clean(el.selectedOptions[0].text))) ? clean(el.selectedOptions[0]?.text) : "",
       set: async (a) => {
+        if (el.options.length < 2) await until(() => el.options.length > 1, 2500); // states arrive once a country is chosen
         const texts = [...el.options].map((o) => clean(o.text)), i = pick(a, texts);
         if (i < 0) return { ...fail("None of the choices clearly matches"), options: texts };
         el.selectedIndex = i;
@@ -306,12 +311,14 @@
         const want = part("Month") ? `${String(d.month).padStart(2, "0")}/${d.year}` : d.year;
         return get() === want ? { ok: true, shown: want } : fail("The site did not accept the date");
       },
+      clear: async () => { await type("Year", ""); if (part("Month")) await type("Month", ""); },
     };
   }
 
   // One box to tick. A box that says only "Yes" is about the heading above it.
   function tick(el) {
-    const own = choiceText(el), label = /^(yes|i agree)[.!]?$/i.test(own) ? labelOf(el, true) || own : own;
+    const own = choiceText(el), above = /^(yes|no|i (agree|accept|acknowledge|understand|confirm|consent)|agree|accept|acknowledge(\/accept)?|confirm(ed)?|true)[.!]?$/i.test(own) ? clean(labelOf(el, true)) : "";
+    const label = above && above !== own ? `${above} (${own})` : own;
     return { kind: "check", el, box: el.labels?.[0] || el.parentElement, label, required: requiredOf(el, label), get: () => el.checked ? "Yes" : "", set: async (a) => typeof a.yes === "boolean" ? { ok: await setChecked(el, a.yes), shown: a.yes ? "Checked" : "Not checked" } : fail("Not in your profile yet") };
   }
 
@@ -320,10 +327,10 @@
     const add = (f, ...els) => { els.forEach((e) => used.add(e)); if (!inChrome(f.el) && !/leave (this|it) (field |box )?(blank|empty)/i.test(f.label)) out.push(f); };
     for (const w of all("[data-automation-id=dateInputWrapper]", from)) {
       const wrap = w.closest("[data-automation-id^=formField]") || w;
-      if (visible(w)) add(datePartsField(wrap), ...wrap.querySelectorAll("input"));
+      if (shown(w)) add(datePartsField(wrap), ...wrap.querySelectorAll("input"));
     }
     for (const m of all("[data-automation-id=multiSelectContainer], [data-automation-id=multiselectInputContainer]", from)) {
-      if (m.parentElement?.closest("[data-automation-id=multiSelectContainer]") || !visible(m)) continue;
+      if (m.parentElement?.closest("[data-automation-id=multiSelectContainer]") || !shown(m)) continue;
       add(promptField(m), ...m.querySelectorAll("input, button"));
     }
     const controls = all("input, select, textarea, button, [role=button][aria-controls][aria-expanded], [role=combobox]:not(input):not(select), div[aria-haspopup=listbox], span[aria-haspopup=listbox]", from);
@@ -335,19 +342,19 @@
         const list = D.byId(el, el.getAttribute("aria-controls") || "");
         const isList = el.matches("[role=combobox], [aria-haspopup=listbox]") || (list && /dropdown|select/i.test(`${el.className} ${list.className} ${el.parentElement?.className}`));
         const hidden = el.closest("[class*=select2]") && el.closest("[class*=select2]").previousElementSibling?.localName === "select";
-        if (isList && !hidden && visible(el) && !all("input", el).some((x) => x.type !== "hidden" && visible(x))) add(listField(el), el);
+        if (isList && !hidden && shown(el) && !all("input", el).some((x) => x.type !== "hidden" && visible(x))) add(listField(el), el);
         continue;
       }
       if (el.localName === "button") {
-        if (el.getAttribute("aria-haspopup") === "listbox" && visible(el) && !el.closest(".iti") && (!/utility|settings|language/i.test(el.dataset.automationId || "") || el.closest("[data-automation-id^=formField]"))) add(listField(el), el);
-        else if (/^yes$/i.test(clean(el.textContent)) && visible(el)) {
+        if (el.getAttribute("aria-haspopup") === "listbox" && shown(el) && !el.closest(".iti") && (!/utility|settings|language/i.test(el.dataset.automationId || "") || el.closest("[data-automation-id^=formField]"))) add(listField(el), el);
+        else if (/^yes$/i.test(clean(el.textContent)) && shown(el)) {
           const no = el.nextElementSibling;
           if (no?.localName === "button" && /^no$/i.test(clean(no.textContent))) add(buttonsField(el, no), el, no, ...el.parentElement.querySelectorAll("input"));
         }
         continue;
       }
       if (/^(radio|checkbox)$/.test(el.type)) {
-        if (!reachable(el) || el.closest("[role=option], [role=listbox]")) continue;
+        if (!reachable(el) || D.concealed(D.face(el)) || el.closest("[role=option], [role=listbox]")) continue;
         const wrap = el.closest("fieldset, [role=radiogroup], [role=group], [class*=fieldEntry], [data-automation-id^=formField], .application-question") ;
         // The same box again, as in a second school's "Still a student?", is a question of its own.
         const twin = el.type === "checkbox" && wrap && (groups.get(wrap) || []).some((x) => choiceText(x) === choiceText(el));
@@ -356,11 +363,16 @@
         groups.get(id).push(el);
         continue;
       }
-      if (!visible(el) || el.type === "password") { if (!(el.localName === "select" && reachable(el))) continue; }
-      if (el.localName !== "select" && (D.trap(el) || (/^search\b/i.test(el.placeholder) && !el.labels?.length && !isTypeahead(el)))) continue;
+      // Once a choice is made, react-select hides its text box but the question is still there.
+      const chosen = isTypeahead(el) && boxOf(el) !== el && shown(boxOf(el));
+      if ((!visible(el) && !chosen) || el.type === "password") { if (!(el.localName === "select" && reachable(el))) continue; }
+      if (el.localName === "select" && D.concealed(D.face(el))) continue;
+      if (el.localName !== "select" && (!chosen && D.trap(el) || (/^search\b/i.test(el.placeholder) && !el.labels?.length && !isTypeahead(el)))) continue;
+      // A list the page hides and redraws as its own box is one question, not two.
+      if (el.localName === "select" && !visible(el) && all("[role=combobox]", el.parentElement).some((c) => visible(c) && (c.previousElementSibling === el || el.id && c.id.startsWith(el.id)))) continue;
       if (el.localName === "select") add(selectField(el), el);
       else if (el.localName === "textarea") add(textField(el), el);
-      else if (TEXT.test(el.type) && el.getAttribute("role") !== "searchbox") {
+      else if ((TEXT.test(el.type) || el.type === "search" && isTypeahead(el) && el.closest("form")) && el.getAttribute("role") !== "searchbox") {
         if (isTypeahead(el)) add(comboField(el), el);
         else if (!el.closest(".select__control, [class*='select__']") && el.getAttribute("aria-hidden") !== "true" && !(el.tabIndex === -1 && el.closest("[class*=select]"))) add(textField(el), el);
       }

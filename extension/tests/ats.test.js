@@ -20,7 +20,7 @@ const LEVER = `<!doctype html><title>Example Rockets - Avionics Intern</title><b
 <div class="application-question"><label><div class="application-label">Disability status</div><div class="application-field"><select name="eeo[disability]"><option value="">Select ...</option><option>Yes, I have a disability, or have had one in the past</option><option>No, I do not have a disability and have not had one in the past</option></select></div></label></div>
 <div class="application-question"><label><div class="application-label">Name</div><div class="application-field"><input type="text" name="eeo[disabilitySignature]" placeholder="Enter your full name"></div></label></div>
 <div class="application-question"><label><div class="application-label">Date</div><div class="application-field"><input type="text" name="eeo[disabilitySignatureDate]" placeholder="MM/DD/YYYY"></div></label></div></fieldset>
-<div class="application-question"><label><div class="application-label multiple-choice">Which office can you commute to on-site?</div><div class="application-field"><ul><li><label><input type="radio" name="office" value="y"><span>Yes, any of them</span></label></li><li><label><input type="radio" name="office" value="n"><span>No, none</span></label></li></ul></div></label></div>
+<div class="application-question"><label><div class="application-label multiple-choice">Are you willing to work on-site?</div><div class="application-field"><ul><li><label><input type="radio" name="office" value="y"><span>Yes, I am</span></label></li><li><label><input type="radio" name="office" value="n"><span>No, I am not</span></label></li></ul></div></label></div>
 <div id="more"></div><button type="submit" id="btn-submit">Submit application</button></form>
 <footer>We may use tools for reviewing applications, analyzing resumes, or assessing responses.</footer>
 <script>
@@ -53,7 +53,7 @@ ${entry("Expected Graduation Date", '<div class="react-datepicker-wrapper"><inpu
 ${entry("Phone", `<input type="tel" name="phone" required><div><p>Check <strong>Yes</strong> or <strong>No</strong> to agree to messages from Example Labs.</p>
  <ul>${["SMS", "WhatsApp"].map((n) => `<li><p class="_consentRadioGroupItemLabel_x">${n}</p><div>${["Yes", "No"].map((v) => `<label><input type="radio" name="${n}" value="${v}"><div><p>${v} - I ${v === "No" ? "do not " : ""}consent</p></div></label>`).join("")}</div></li>`).join("")}</ul></div>`, true)}
 ${entry("I certify that everything here is true", '<div><label><input type="checkbox" name="cert">Yes</label></div>', true)}
-${entry("Start Date", '<div class="react-datepicker-wrapper"><input type="text" id="from" placeholder="Pick date..."></div>', true)}
+${entry("Available Start Date", '<div class="react-datepicker-wrapper"><input type="text" id="from" placeholder="Pick date..."></div>', true)}
 ${entry("Education History", '<div id="schools"></div><button type="button" id="addSchool">+ Add Education</button>', true)}
 <button type="submit" id="go">Submit Application</button></div>
 <template id="tpl"><div class="edu"><div><label class="ashby-application-form-question-title _required_x">School</label><div><input class="ashby-application-form-input-autocomplete" placeholder="Search schools..." aria-autocomplete="list" role="combobox" id="schoolNN"></div></div>

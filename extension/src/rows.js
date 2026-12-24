@@ -14,7 +14,10 @@
     schoolname: "school", school: "school", degree: "degree", fieldofstudy: "field", discipline: "field", gradeaverage: "gpa", gpa: "gpa", "field-of-study": "field", firstyearattended: "start", lastyearattended: "end",
     "start-month": "startMonth", "start-year": "startYear", "end-month": "endMonth", "end-year": "endYear",
   };
+  // Taleo names what each box holds in its id, whatever the employer calls it on screen.
+  const TALEO = { employer: "org", otheremployer: "org", jobtitle: "title", begindate: "start", enddate: "end", currentemployer: "current", responsibility: "desc", institution: "school", program: "field", graduationdate: "end", gpa: "gpa" };
   const LABELS = [
+    ["recent", /^this is my most recent (work experience|job|education|school)/],
     ["current", /^(i )?(am )?currently (work|employ|attend|enrol|stud)|^(this is my )?current (job|position|role|employer)\??$|^(i )?(am )?still (work|attend|a student|student)|^present$/],
     ["startMonth", /^(start|from)( date)?:? ?month|^month started/], ["startYear", /^(start|from)( date)?:? ?year|^year started/],
     ["endMonth", /^(end|to)( date)?:? ?month/], ["endYear", /^(end|to)( date)?:? ?year/],
@@ -22,7 +25,7 @@
     ["title", /^(your |job |position |role )*(title|position|role)( title| held)?$/], ["org", /^(name of )?(company|employer|organi[sz]ation)( ?\/ ?(company|employer|organi[sz]ation))?( name)?$/],
     ["desc", /^(role |job |work |position )*(description|responsibilities|duties|summary)\b|responsibilities|^describe your (role|duties)/],
     ["school", /^(name of )?(school|university|college|institution)( ?(\/|or) ?(school|university|college|institution))*( name| attended)?$/],
-    ["degree", /^(type of )?degree( type| level| obtained| earned)?$|^level of education$|^qualification$/], ["field", /^(field|area) of study$|^major$|^discipline$|^(major|field) ?\/.*$|^concentration$/],
+    ["degree", /^(type of )?degree( type| level| obtained| earned)?$|^level of education$|^qualification$/], ["field", /^(field|area) of study$|^major( area of study)?$|^discipline$|^(major|field) ?\/.*$|^concentration$/],
     ["gpa", /^(gpa|overall result|grade)\b/], ["location", /^(location|city|state|country|city, state)$/],
   ];
   const WORK = new Set(["title", "org", "desc"]), STUDY = new Set(["school", "degree", "field", "gpa"]);
@@ -31,9 +34,8 @@
   function keyOf(f) {
     const k = rawKey(f);
     if (f.kind !== "select" || !/^(start|end)$/.test(k.key)) return k;
-    const texts = [...f.el.options].map((o) => clean(o.text));
-    if (texts.some((t) => /^jan(uary)?$/i.test(t)) || /^month/i.test(texts[0])) return { ...k, key: `${k.key}Month` };
-    if (texts.filter((t) => /^(19|20)\d\d$/.test(t)).length > 3 || /^year/i.test(texts[0])) return { ...k, key: `${k.key}Year` };
+    const part = D.datePart(f.el);
+    if (part) return { ...k, key: `${k.key}${part}` };
     return k;
   }
   function rawKey(f) {
@@ -42,6 +44,11 @@
     if (wd) return { type: wd[1] === "education" ? "edu" : "exp", group: wd[1] + wd[2], key: ID_KEYS[wd[3].toLowerCase()] };
     const gh = /^(school|degree|discipline|start-month|start-year|end-month|end-year|company-name|title|current-role)--(\d+)/.exec(f.el.id || "");
     if (gh && ID_KEYS[gh[1]] && !/^(title)$/.test(gh[1])) return { type: f.el.closest("[class*=employment]") ? "exp" : "edu", group: `gh${gh[2]}${f.el.closest("[class*=employment]") ? "x" : "e"}`, key: ID_KEYS[gh[1]] };
+    const taleo = /^(.*)dv_cs_(experience|education)_([a-z]+)/i.exec(f.el.id || "");
+    if (taleo) return { type: taleo[2] === "education" ? "edu" : "exp", group: taleo[1], key: TALEO[taleo[3].toLowerCase()] };
+    const set = f.el.closest("[data-collection][data-index]"), about = set?.dataset.collection.split(".").pop() || ""; // iCIMS
+    const type = /education|school/i.test(about) ? "edu" : /experience|employ|work|job/i.test(about) ? "exp" : "";
+    if (type) return { type, group: `${about}${set.dataset.index}`, key: LABELS.find(([, re]) => re.test(norm(f.label)))?.[0] };
     const form = f.el.closest("[data-automation-id^=formField-]")?.dataset.automationId.slice(10).toLowerCase();
     // Older Workday pages number the block itself and name the box inside it.
     const block = f.el.closest("[data-automation-id^=workExperience-], [data-automation-id^=education-]")?.dataset.automationId;
@@ -62,12 +69,12 @@
       if (group) {
         if (!byGroup.has(group)) { const r = { type, sure: true, fields: {}, extra: [] }; byGroup.set(group, r); rows.push(r); }
         const r = byGroup.get(group);
-        if (key) r.fields[key] = f; else r.extra.push(f);
+        if (key && !r.fields[key]) r.fields[key] = f; else r.extra.push(f);
         open = null;
         continue;
       }
       const q = norm(f.label);
-      const kind = WORK.has(key) ? "exp" : STUDY.has(key) ? "edu" : key === "current" ? (/work|employ|job|role/.test(q) ? "exp" : /attend|enrol|stud/.test(q) ? "edu" : null) : null;
+      const kind = WORK.has(key) ? "exp" : STUDY.has(key) ? "edu" : key === "current" || key === "recent" ? (/work|employ|job|role/.test(q) ? "exp" : /attend|enrol|stud|education|school/.test(q) ? "edu" : null) : null;
       if (open && (!key || key === "location") && ABOUT.test(q)) { if (TRAILING.test(q)) open.extra.push(f); else pending.push(f); continue; }
       if (!key || (!open && key === "location")) { if (!open) outside.add(q); else if (f.kind !== "check") { close(); outside.add(q); } continue; }
       // A date on its own ("Expected graduation date") is a question, not the start of a block.
@@ -91,13 +98,27 @@
   const list = (r) => [...Object.values(r.fields), ...r.extra];
   const textOf = (r) => list(r).map((f) => f.get()).join(" ");
   const isTouched = (r) => list(r).some((f) => userTouched(f.el) || (f.els || []).some(userTouched));
-  const bag = (s) => new Set(letters(s).split(" ").filter((w) => w.length > 2 && !/^(the|and|for|with|university|team|engineering|present)$/.test(w)));
+  // The same block after a site redraws it.
+  const sameEl = (a, b) => a === b || Boolean(a.id) && a.id === b.id;
+  const wipe = async (f) => { D.state.busy++; try { await f.clear(); } finally { D.state.busy--; } };
+  const typed = (r) => list(r).filter((f) => /^(text|textarea|prompt|combo)$/.test(f.kind)).map((f) => f.get()).join(" ");
+  const bag = (s) => new Set(letters(s.normalize("NFKC")).split(" ").filter((w) => w.length > 2 && !/^(the|and|for|with|university|team|engineering|present)$/.test(w)));
+  const squash = (s) => letters(s.normalize("NFKC")).replace(/ /g, "");
 
   const description = (e) => (e.bullets || []).map((b) => `• ${b}`).join("\n");
-  function likeness(row, e) {
-    const mine = bag(textOf(row)), title = bag(`${e.title || e.school} ${e.org || ""}`), body = bag(description(e));
-    const share = (set) => set.size ? [...set].filter((w) => mine.has(w)).length / set.size : 0;
-    return share(title) * 2 + share(body);
+  const nameOf = (e) => `${e.title || e.school} ${e.org || ""}`;
+  // How much of an entry a block holds. Words that several entries share, such as a university, count for less,
+  // and words the reader ran together or split apart still count.
+  function likeness(row, e, entries) {
+    const text = textOf(row), mine = bag(text), run = squash(text);
+    const names = entries.map((x) => bag(nameOf(x)));
+    const share = (set, weight) => { let got = 0, sum = 0; for (const w of set) { const k = weight(w); sum += k; if (mine.has(w) || w.length > 3 && run.includes(w)) got += k; } return sum ? got / sum : 0; };
+    const title = share(bag(nameOf(e)), (w) => 1 / names.filter((n) => n.has(w)).length);
+    // Something the profile would not add by itself must be clearly there to be kept.
+    if (e.add === false && title < 0.6) return 0;
+    const start = row.fields.start?.get(), d = A.monthYear(e.start);
+    const dated = start && d && start.endsWith(d.year) && (!d.month || !start.includes("/") || Number(start.split("/")[0]) === d.month);
+    return title * 2 + share(bag(description(e)), () => 1) + (dated ? 0.4 : 0) + (e.add === false ? 0 : 0.1);
   }
 
   function container(row, others) {
@@ -134,7 +155,13 @@
     return null;
   }
 
-  function wanted(type, e) {
+  // The newest entry: a current one first, then the latest end, then the latest start.
+  const newest = (entries) => entries.slice().sort((a, b) => `${b.current ? 1 : 0}${b.end || ""}|${b.start || ""}`.localeCompare(`${a.current ? 1 : 0}${a.end || ""}|${a.start || ""}`))[0];
+
+  function wanted(type, e, entries) {
+    return { ...answersFor(type, e), recent: { key: "recent", yes: newest(entries) === e } };
+  }
+  function answersFor(type, e) {
     const date = (iso) => iso ? { key: "date", iso, text: iso } : null;
     const parts = (iso, name) => { const d = A.monthYear(iso); return d ? { [`${name}Month`]: d.month ? { key: "month", text: A.MONTHS[d.month - 1], aliases: [A.MONTHS[d.month - 1].slice(0, 3), String(d.month).padStart(2, "0"), String(d.month)] } : null, [`${name}Year`]: { key: "year", text: d.year } } : {}; };
     if (type === "exp") return {
@@ -149,7 +176,7 @@
     };
   }
 
-  const ORDER = ["title", "org", "school", "degree", "field", "current", "startYear", "startMonth", "start", "endYear", "endMonth", "end", "location", "gpa", "desc"];
+  const ORDER = ["title", "org", "school", "degree", "field", "current", "recent", "startYear", "startMonth", "startDay", "start", "endYear", "endMonth", "endDay", "end", "location", "gpa", "desc"];
 
   // Runs both kinds of block. `use` is the caller's fill-one-field function, which also reports.
   async function fillRows({ from, profile, use, note, fromResume, done }) {
@@ -163,44 +190,52 @@
       if (!entries.length) continue;
 
       // Pair each block with the entry it most resembles, best pairs first.
-      const pairs = rows.flatMap((r) => entries.map((e) => [likeness(r, e), r, e])).filter(([s]) => s >= 0.7).sort((a, b) => b[0] - a[0]);
+      const pairs = rows.flatMap((r) => entries.map((e) => [likeness(r, e, entries), r, e])).filter(([s]) => s >= 0.7).sort((a, b) => b[0] - a[0]);
       const plan = new Map(), taken = new Set();
       done.at ||= new Map(); // which entry went into which block, for later passes
-      for (const r of rows) { const e = done.at.get(anchor(r)); if (e && !taken.has(e)) { plan.set(r, e); taken.add(e); } }
+      for (const r of rows) { const e = done.at.get(anchor(r).id || anchor(r)); if (e && !taken.has(e)) { plan.set(r, e); taken.add(e); } }
       for (const [, r, e] of pairs) if (!plan.has(r) && !taken.has(e)) { plan.set(r, e); taken.add(e); }
       const missing = entries.filter((e) => !taken.has(e) && e.add !== false && !done.has(e));
       const spare = rows.filter((r) => !plan.has(r) && !isTouched(r));
       const single = !adder() && rows.length <= 1; // one fixed block: it wants the most relevant entry
       for (const r of spare.slice()) {
-        const t = textOf(r);
-        const mine = !clean(t) || fromResume(t);
+        const t = typed(r);
+        const mine = !letters(t) || fromResume(t);
         if (missing.length && (mine || single)) { plan.set(r, missing.shift()); spare.splice(spare.indexOf(r), 1); }
-        else if (!mine) spare.splice(spare.indexOf(r), 1);
+        else if (!mine) { spare.splice(spare.indexOf(r), 1); note.ask({ ...(r.fields.title || r.fields.school), required: true }, "I could not match this one to your resume, so I left it alone. Please check it."); }
       }
-      for (const r of spare) { // leftovers split off from another entry
-        const box = container(r, rows), t = textOf(r).slice(0, 80), bin = box && findIn(box, /^(delete|remove)/i);
-        if (!bin) { if (clean(t)) note.ask(r.fields.title || r.fields.school, "This looks like a leftover from the resume. Please remove it."); continue; }
-        const count = rows.length;
-        press(bin);
-        if (await until(() => read(type).length < count, 2000) && clean(t)) note.fixed({ label: type === "exp" ? "Work experience" : "Education", el: null }, t, "Removed a leftover the site created");
+      for (const old of spare) { // leftovers split off from another entry
         rows = read(type);
+        const r = rows.find((x) => sameEl(anchor(x), anchor(old)));
+        if (!r) continue;
+        const box = container(r, rows), t = textOf(r).slice(0, 80), bin = box && findIn(box, /^(delete|remove)/i);
+        const gone = bin && press(bin) && await until(() => !read(type).some((x) => sameEl(anchor(x), anchor(r))), 2000);
+        if (!clean(t)) continue;
+        if (gone) note.fixed({ label: type === "exp" ? "Work experience" : "Education", el: null }, t, "Removed a leftover the site created");
+        else note.ask({ ...(r.fields.title || r.fields.school), required: true }, "This looks like a leftover from the resume. Please remove it.");
       }
 
       const write = async (at, e) => {
-        done.at.set(at, e);
-        const first = read(type).find((r) => anchor(r) === at)?.fields || {}, blank = new Set(Object.keys(first).filter((k) => !first[k].get()));
+        done.at.set(at.id || at, e);
+        const mine = () => { const now = read(type); return now.find((r) => anchor(r) === at) || now.find((r) => sameEl(anchor(r), at)); };
+        const first = mine()?.fields || {}, blank = new Set(Object.keys(first).filter((k) => !first[k].get()));
         for (const k of ORDER) {
-          const now = read(type), row = now.find((r) => anchor(r) === at) || now.find((r) => anchor(r).id && anchor(r).id === at.id);
+          const row = mine();
           const f = row?.fields[k];
           if (!f) continue;
           list(row).forEach((x) => handled.add(x.el));
-          const a = wanted(type, e)[k], label = `${e.title || e.school}: ${f.label}`;
+          const a = wanted(type, e, entries)[k], label = `${e.title || e.school}: ${f.label}`;
           if (a) await use({ ...f, label }, blank.has(k) ? { ...a, fresh: true } : a);
-          else if (k === "location" && f.kind === "text" && f.get() && !f.required) { const was = f.get(); if (!userTouched(f.el) && fromResume(was)) { await f.clear(); note.fixed({ ...f, label }, was, "Cleared: your resume gives no location here"); } }
+          else if (k === "location" && f.kind === "text" && f.get() && !f.required) { const was = f.get(); if (!userTouched(f.el) && fromResume(was)) { await wipe(f); note.fixed({ ...f, label }, was, "Cleared: your resume gives no location here"); } }
+          else if (/^(gpa|start|startYear|startMonth)$/.test(k) && f.get() && !blank.has(k) && f.clear && !userTouched(f.el)) { // read from some other line of the resume
+            const was = f.get();
+            await wipe(f);
+            if (f.required) note.ask({ ...f, label }, `The site read "${was}", which your profile does not say here`); else note.fixed({ ...f, label }, was, "Cleared: your profile does not say this here");
+          } else if (/^(degree|field)$/.test(k) && f.get() && !userTouched(f.el)) note.ask({ ...f, label, required: true }, `The site read "${f.get()}", which your profile does not say here. Please correct it.`);
           // A missing date is worth a mention even when the form does not insist; its month and year count as one.
           else if (!f.get() && (f.required || /^start(Year)?$/.test(k) || k === "startMonth" && !row.fields.startYear)) note.ask({ ...f, label }, "Not on your resume");
         }
-        const row = read(type).find((r) => anchor(r) === at);
+        const row = read(type).find((r) => sameEl(anchor(r), at));
         for (const f of row?.extra || []) if (f.required && !f.get()) note.ask({ ...f, label: `${e.title || e.school}: ${f.label}` }, "Not on your resume");
         done.add(e);
       };
