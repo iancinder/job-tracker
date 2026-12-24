@@ -78,7 +78,9 @@ typed("Please provide your current college or university-issued email address (e
 // Voluntary questions
 eq("Race", ["Hispanic or Latino", "White (Not Hispanic or Latino)", "Asian"], "White (Not Hispanic or Latino)");
 eq("What is your ethnicity?", ["White and Black Caribbean", "Prefer not to say"], "NONE");
-eq("Race", ["White (Not Hispanic or Latino)"], "ASK", { ...profile, answers: { ...profile.answers, hispanic: true } });
+const set = (answers, more = {}) => ({ ...profile, ...more, answers: { ...profile.answers, ...answers } });
+eq("Race", ["White (Not Hispanic or Latino)"], "NONE", set({ hispanic: true }));
+eq("Race", ["White (Not Hispanic or Latino)", "Hispanic or Latino", "Two or More Races (Not Hispanic or Latino)"], "Hispanic or Latino", set({ hispanic: true }));
 eq("Are you Hispanic/Latino?", YN, "ASK");
 eq("Please indicate your gender.", ["Female", "Male"], "Male");
 eq("What is your gender/gender identity?", ["Woman", "Man"], "Man");
@@ -91,6 +93,34 @@ typed("Name Pronunciation", "ASK"); typed("Please provide your Zip Code", "78701
 typed("What city and state is the college/university located in?", "ASK");
 typed("Take this builder's quiz: https://example.github.io/quiz/", "ASK");
 eq("Which U.S. State or Canadian Province do you reside in?", ["Ontario", "Texas"], "Texas");
+
+// Wordings from real Lever and Ashby forms
+const all = set({ previousEmployee: true, disability: false, onsite: true, relocate: false, startDate: "May 2027", sms: true });
+eq("Do you have any relatives currently working or committed to work at Example LLP?", YN, "ASK", all);
+eq("Are you currently employed by a client, partner, or competitor of Example?", YN, "ASK", all);
+eq("Are you currently working as a contract or contingent worker at Example?", YN, "ASK", all);
+typed("First Name and Last Name", "Jordan Rivera");
+eq("Have you ever worked at or with the Example Family Office in any capacity?", YN, "Yes", all);
+typed("We are happy to provide accommodations for individuals with disabilities. Please let us know if you require any support.", "ASK", {}, all);
+eq("Will you need to relocate in order to work from our office?", YN, "ASK", all);
+eq("Do you reside in Austin or are you willing to relocate?", YN, "Yes", all);
+eq("Are you based in Denver or willing to relocate?", YN, "No", all);
+eq("Are you able to start on Tuesday, May 18th on-site?", YN, "ASK", all);
+eq("Are you able to work from our NYC office at least three days per week?", YN, "Yes", all);
+typed("If selected for the internship, what would be your preferred start date?", "May 2027", {}, all);
+typed("If selected, please explain", "SKIP", {}, all);
+typed("When could you start employment?", "May 2027", {}, all);
+eq("Are you open to working out of our New York office 3x a week?", YN, "Yes", all);
+typed("Available Date", "May 2027", {}, all);
+typed("What is your most current GPA? (If recently graduated, provide your GPA at graduation)", "3.7", {}, { ...profile, education: [{ ...profile.education[0], gpa: "3.7" }] });
+typed("Please state your full legal name:", "Jordan Rivera");
+typed("When do you expect to complete your current degree program? Please answer in MM/YYYY format (e.g. 08/2022)", "May 2028");
+typed("When do you expect to graduate from your current course of study (please indicate month & year)?", "May 2028", { kind: "textarea" });
+eq("SMS", ["Yes - I consent to receiving SMS text messages", "No - I do not consent to receiving SMS text messages"], "Yes - I consent to receiving SMS text messages", all, "radio");
+eq("WhatsApp", ["Yes - I consent", "No - I do not consent"], "ASK", all, "radio");
+typed("Date", "ASK", {}, all); typed("Date", "ASK", { disabilityForm: true });
+is(/^\d\d\/\d\d\/\d{4}$/.test(type("Date", { disabilityForm: true }, all)), true, "today on the disability form");
+for (const [d, iso] of [["5/17/2027", "2027-05-17"], ["May 17, 2027", "2027-05-17"], ["2027-05-17", "2027-05-17"], ["May 2027", undefined], ["Immediately", undefined]]) is(answerFor("Start date", set({ startDate: d }), { kind: "text" }).iso, iso, d);
 
 // Never answered for the person
 for (const q of ["I certify that all information in my application is true and complete.", "Please print your name if you agree to the terms and conditions", "Social Security Number", "Date of Birth", "Have you previously applied to work at Example Corp?"]) typed(q, "ASK");

@@ -188,15 +188,17 @@
 
       const write = async (at, e) => {
         done.at.set(at, e);
+        const first = read(type).find((r) => anchor(r) === at)?.fields || {}, blank = new Set(Object.keys(first).filter((k) => !first[k].get()));
         for (const k of ORDER) {
-          const row = read(type).find((r) => anchor(r) === at || anchor(r).id && anchor(r).id === at.id);
+          const now = read(type), row = now.find((r) => anchor(r) === at) || now.find((r) => anchor(r).id && anchor(r).id === at.id);
           const f = row?.fields[k];
           if (!f) continue;
           list(row).forEach((x) => handled.add(x.el));
           const a = wanted(type, e)[k], label = `${e.title || e.school}: ${f.label}`;
-          if (a) await use({ ...f, label }, a);
+          if (a) await use({ ...f, label }, blank.has(k) ? { ...a, fresh: true } : a);
           else if (k === "location" && f.kind === "text" && f.get() && !f.required) { const was = f.get(); if (!userTouched(f.el) && fromResume(was)) { await f.clear(); note.fixed({ ...f, label }, was, "Cleared: your resume gives no location here"); } }
-          else if (f.required && !f.get()) note.ask({ ...f, label }, "Not on your resume");
+          // A missing date is worth a mention even when the form does not insist; its month and year count as one.
+          else if (!f.get() && (f.required || /^start(Year)?$/.test(k) || k === "startMonth" && !row.fields.startYear)) note.ask({ ...f, label }, "Not on your resume");
         }
         const row = read(type).find((r) => anchor(r) === at);
         for (const f of row?.extra || []) if (f.required && !f.get()) note.ask({ ...f, label: `${e.title || e.school}: ${f.label}` }, "Not on your resume");

@@ -31,6 +31,17 @@
     return m ? { year: m[1], month: m[2] ? Number(m[2]) : 0 } : null;
   }
 
+  // A date with its day, however the person wrote it: "2027-05-17", "5/17/2027" or "May 17, 2027".
+  function wholeDate(s) {
+    const t = clean(s), two = (n) => String(n).padStart(2, "0");
+    let m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(t);
+    if (m) return t;
+    if ((m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(t)) && Number(m[1]) <= 12) return `${m[3]}-${two(m[1])}-${two(m[2])}`;
+    m = /^([a-z]{3,9})\.? (\d{1,2})(?:st|nd|rd|th)?,? (\d{4})$/i.exec(t);
+    const at = m ? MONTHS.findIndex((x) => x.toLowerCase().startsWith(m[1].toLowerCase())) : -1;
+    return at < 0 ? null : `${m[3]}-${two(at + 1)}-${two(m[2])}`;
+  }
+
   // Ways a form can offer "May 2028" as a choice.
   function dateChoices(iso) {
     const d = monthYear(iso);
@@ -88,8 +99,8 @@
     const saved = profile.saved?.[letters(label)];
     if (known(saved)) return { key: "saved", text: String(saved), exact: true };
 
-    // Follow-ups that only apply after some other answer.
-    if (/^(if|when|should)\b.{0,160}\bnon-?u\.?s|^(if|when|should)\b.{0,60}\b(other|yes|no|neither|nor|referred|selected|answered|so|not|applicable|above|employee referral|under 18|non-?u\.?s|sponsorship|currently hold)\b/.test(q) && !/consent|text message|sms/.test(q)) return { skip: true };
+    // Follow-ups that only apply after some other answer. "If selected for the internship, when ..." is not one.
+    if (!/^if (you('re| are)? )?((selected|hired)( for\b|,)|(hired|offered)\b)/.test(q) && /^(if|when|should)\b.{0,160}\bnon-?u\.?s|^(if|when|should)\b.{0,60}\b(other|yes|no|neither|nor|referred|selected|answered|so|not|applicable|above|employee referral|under 18|non-?u\.?s|sponsorship|currently hold)\b/.test(q) && !/consent|text message|sms/.test(q)) return { skip: true };
     if (/^other\b/.test(q) || /^(please )?(specify|explain|elaborate)\b/.test(q) && !/\b(your|the)\b/.test(q) || /additional details|if different/.test(q)) return { skip: true };
 
     // Private identifiers and promises are the person's to give.
@@ -116,14 +127,20 @@
     }
     if (/\brace\b|^race(?=[a-z])|\bracial\b|\bethnic/.test(q)) {
       if (!known(a.race)) return ask("Not in your profile yet");
-      if (a.hispanic === true) return ask("Depends on how this form combines race and ethnicity");
+      // One list for both: "Hispanic or Latino" there covers any race. Without that choice, it is left to the person.
+      if (a.hispanic === true) return isChoice ? { key: "race", prefer: [/^(i am |i identify as )?(hispanic|latin[oxa])/i], check: true } : ask("Depends on how this form combines race and ethnicity");
       return { key: "race", text: a.race, prefer: [new RegExp(`^(i am |i identify as )?${esc(a.race)}\\b(?! and\\b)`, "i")], check: a.hispanic === null || a.hispanic === undefined };
     }
     if (/veteran|military service|armed forces|served in the/.test(q)) {
       if (typeof a.veteran !== "boolean") return ask("Not in your profile yet");
       return { key: "veteran", yes: a.veteran, prefer: a.veteran ? [/^(yes|i am a|i identify)/i] : [/\bnot a (protected )?veteran/i, /^no\b/i, /not a veteran/i] };
     }
+    if (/^(today'?s )?date( signed)?$/.test(q) && field.disabilityForm) {
+      const now = new Date(), iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+      return typeof a.disability === "boolean" ? { key: "today", text: iso.replace(/(\d+)-(\d+)-(\d+)/, "$2/$3/$1"), iso, check: true } : ask("Not in your profile yet");
+    }
     if (/disabilit/.test(q)) {
+      if (/accommodat/.test(q) && !/do you have a disabilit|disability status/.test(q)) return ask("About accommodations, so I leave it to you");
       if (typeof a.disability !== "boolean") return ask("Not in your profile yet");
       return { key: "disability", yes: a.disability, prefer: a.disability ? [/^yes/i] : [/^no\b/i, /do not have a disability/i] };
     }
@@ -134,15 +151,26 @@
     if (/clearance/.test(q)) return isChoice && a.clearance === "None" ? { key: "clearance", text: "None", prefer: [/^(none|no\b|not applicable|n\/a|i do not)/i] } : text("clearance", a.clearance);
     if (/(previously|ever|currently|formerly|past|before|former|current).{0,40}(work|employ|intern|applied|interview)\w*.{0,30}\b(at|by|for|with|of|here)\b/.test(q) && !/^(please |list |current(ly)? (or|\/|employer)|most recent)/.test(q) && !/authori|eligib|years|student|industry/.test(q)) {
       if (/appl(y|ied)|interview/.test(q)) return ask("Depends on the company");
+      if (/\b(relatives?|famil(y|ies)(?! office)|friends?|spouse|household)\b|related to|know any|individuals currently/.test(q)) return ask("About other people, so I leave it to you");
+      if (/\b(client|competitor|vendor)\b/.test(q)) return ask("Depends on the company");
+      if (a.previousEmployee === true && /current/.test(q) && !/previous|ever|former|past|before/.test(q)) return ask("Asks whether you work there now");
       return yn("previousEmployee", a.previousEmployee, { check: true });
     }
+    if (/\bneed to relocate|relocation (be )?(needed|required|necessary)/.test(q)) return ask("Depends on where the job is");
+    // "Based in Austin, or willing to relocate?" is a yes for someone already there.
+    if (/\b(located|based|live|living|reside|residing|local)\b.{0,80}\bor\b.{0,40}relocat/.test(q) && a.relocate === false) {
+      const here = [p.city, p.state].filter(known).some((x) => new RegExp(`\\b${esc(norm(x))}\\b`).test(q));
+      return here ? { key: "relocate", yes: true, check: true } : { key: "relocate", yes: false, check: true };
+    }
     if (/relocat/.test(q)) return /assistance|housing|stipend|cost|own/.test(q) ? ask("Depends on the offer") : yn("relocate", a.relocate);
-    if (/on-?site|in[- ]person|in[- ]office|hybrid|\bcommut/.test(q) && /\b(able|willing|comfortable|open|available|can you)\b/.test(q)) return yn("onsite", a.onsite);
+    // Agreeing to one particular day is more than the profile says.
+    if (/\b(able|available|can you|commit)\b.{0,60}\b(start|begin)/.test(q) && /\b(jan|feb|mar|apr|may|june?|july?|aug|sept?|oct|nov|dec)[a-z]*\.? \d{1,2}(st|nd|rd|th)?\b(?! ?\d)/.test(q)) return ask("Names a particular day, so I leave it to you");
+    if (/on-?site|in[- ]person|in[- ]office|hybrid|\bcommut|\bwork(ing)? (from|in|at|out of) (our|the)\b.{0,60}\boffice|\boffice\b.{0,40}\bdays (per|a|each) week/.test(q) && /\b(able|willing|comfortable|open|available|can you)\b/.test(q)) return yn("onsite", a.onsite);
     if (/how did you (first )?(hear|learn|find)|hear about (us|this)|^(referral )?source$|where did you (hear|find|learn)/.test(q)) return text("heardAbout", a.heardAbout);
     if (/salary|compensation|pay (rate|expect)|hourly rate|desired pay/.test(q)) return text("salary", a.salary);
-    if (/(available|able|earliest|ideal|preferred|desired|possible|anticipated).{0,30}\b(start|begin)|start date|when can you (start|begin)/.test(q)) return text("startDate", a.startDate);
+    if (/(available|able|earliest|ideal|preferred|desired|possible|anticipated).{0,30}\b(start|begin)|start date|when (can|could|would) you .{0,20}(start|begin)|^(date available|available date|availability date)$/.test(q)) return text("startDate", a.startDate, wholeDate(a.startDate) ? { iso: wholeDate(a.startDate) } : {});
 
-    if (!long || q.length < 60 || /graduation (date|month|year|term)/.test(q)) {
+    if (!long || q.length < 60 || /graduation (date|month|year|term)|^when (do|will|are) you.{0,50}(graduat|complet|finish)/.test(q)) {
       const e = education(q, edu, field);
       if (e) return e;
       const c = contact(q, p, profile, field);
@@ -200,9 +228,9 @@
 
   function education(q, edu, field) {
     q = q.replace(/^(please )?(provide|list|enter|select|indicate|confirm|share|re-confirm|include)( us)?( with)? (your|the)( current)? /, "");
-    const grad = /\bgraduat|completion date|degree date|class of/;
+    const grad = /\bgraduat|completion date|degree date|class of|\b(when|expect\w*|anticipat\w*|date|month|year)\b.{0,60}\b(complet|finish)\w* (of )?(your|the) (\w+ ){0,3}(degree|program|studies|education)/;
     const yesNo = /^(is|are|will|do|does|did|have|has|can)\b/.test(q);
-    if (/\b(master'?s?|doctora\w*|ph\.?d|mba|graduate)\b.{0,12}gpa|gpa.{0,30}\b(graduate|doctora|master|ph)/.test(q)) {
+    if (/\b(master'?s?|doctora\w*|ph\.?d|mba|graduate)\b.{0,12}gpa|gpa.{0,30}\b(graduate\b|doctora|master|ph\.?d)/.test(q)) {
       return { key: "otherGpa", prefer: [/^(other ?\/ ?)?(not applicable|n\/a|none)/i] };
     }
     if (/\bgpa\b|grade point|overall result/.test(q) && q.length < 160 && !/above|higher|least|minimum|greater/.test(q)) return text("gpa", edu.gpa);
@@ -250,7 +278,7 @@
     const job = lastJob(profile);
     const type = field.inputType;
     if (choice(field) && /\bstate (in which|where|that) you.{0,24}(reside|live)/.test(q) && known(p.state) || choice(field) && known(p.state) && /^which u\.?s\.? state\b.{0,40}\b(reside|live)/.test(q)) return { key: "state", text: p.state, aliases: [p.stateCode] };
-    q = q.replace(/^(please )?(provide|list|enter|select|indicate|confirm|share|include)( us)?( with)? (your|the) /, "").replace(/^what('s| is) your /, "").replace(/\?$/, "");
+    q = q.replace(/^(please )?(provide|state|list|enter|select|indicate|confirm|share|include)( us)?( with)? (your|the) /, "").replace(/^what('s| is) your /, "").replace(/\?$/, "");
     if (q.length > 140 || /https?:|pronunciation|pronounce|alternat|secondary/.test(q)) return null;
     if (/\brefer(r|ral|ence)|emergency|supervisor|manager|recruiter|parent|spouse|relative|guardian/.test(q)) return null;
     if (/linked ?in/.test(q)) return text("linkedin", p.linkedin);
@@ -268,7 +296,7 @@
     if (/(first|given|fore)\s?name\b|^first$/.test(q) && !/last/.test(q)) return text("firstName", p.firstName);
     if (/middle (name|initial)/.test(q)) return known(p.middleName) ? text("middleName", p.middleName) : { skip: true };
     if (/(last|family|sur)\s?name|^last$/.test(q) && !/first|^name/.test(q)) return text("lastName", p.lastName);
-    if (/^(your |legal |full |applicant |candidate |please enter your |what is your |first (and|&) last |first, last |print )*(legal |full )*name\b/.test(q) && q.length < 60) return text("fullName", full);
+    if (/^(your |legal |full |applicant |candidate |please enter your |what is your |first (and|&) last |first, last |first name (and|&|\/) last |print )*(legal |full )*name\b/.test(q) && q.length < 60) return text("fullName", full);
     if (/phone.{0,10}(device )?type|type of phone/.test(q)) return { key: "phoneType", text: "Mobile", prefer: [/mobile|cell/i], check: true };
     if (/extension/.test(q)) return { skip: true };
     if (/(country|phone|region|dial\w*).{0,8}code/.test(q)) return { key: "phoneCode", text: "United States", aliases: ["United States of America"], prefer: [/^\W*\(?\+?1\)?\s+united states( of america)?$/i, /^united states( of america)?\b(?!.*minor).*\+?1?\b/i, /^\+?1$/] };

@@ -53,13 +53,16 @@
 
   // The heading of the question block a control sits in: the last title before it that is not an option's own label.
   const TITLE = "[class*='question-title'], .application-label, legend, label";
+  // Choices that follow another question's box in the same block have a heading of their own (consent to texts, under Phone).
   function titleOf(el) {
     const block = el.matches("fieldset, [class*='fieldEntry'], .application-question") ? el : el.closest("[class*='fieldEntry'], .application-question, fieldset");
     if (!block) return null;
     const first = block === el ? block.querySelector("input:not([type=hidden]), select, textarea, button") : el;
     const isOption = (n) => /option/.test(n.className) || [n.control, n.querySelector("input")].some((c) => c && /^(radio|checkbox)$/.test(c.type) && !/title/.test(n.className));
     const title = [...block.querySelectorAll(TITLE)].filter((n) => first && !n.contains(first) && !isOption(n) && (n.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING) && words(n)).pop();
-    return title && !(block.localName === "fieldset" && taken(title, el, block)) ? title : null;
+    const choice = /^(radio|checkbox)$/.test(el.type) || !/^(input|select|textarea)$/.test(el.localName);
+    if (!title || !(choice || block.localName === "fieldset") || !taken(title, el, block)) return title || null;
+    return choice && block.localName !== "fieldset" ? false : null;
   }
   // A heading above several boxes names only the first of them.
   const FREE = "input:not([type=hidden]):not([type=file]), select, textarea";
@@ -68,11 +71,21 @@
   // True when a section holds other questions besides this group of choices.
   const shared = (box, el) => { const names = new Set([el.name, ...[...el.querySelectorAll?.("input") || []].map((x) => x.name)]); return [...box.querySelectorAll(FREE)].some((x) => x !== el && !names.has(x.name) && !(x.type === "checkbox" && el.type === "checkbox") && visible(x)); };
 
+  // Ashby gives a second school the same ids as the first, so a label "for" that id has to be the one nearby.
+  const twins = (el) => el.id ? [...root(el).querySelectorAll(`#${CSS.escape(el.id)}`)].length > 1 : false;
+  function labelsFor(el) {
+    if (twins(el)) for (let up = el.parentElement; up; up = up.parentElement) {
+      const near = [...up.querySelectorAll("label")].filter((l) => l.htmlFor === el.id || l.contains(el));
+      if (near.length) return near;
+    }
+    return [...(el.labels || [])];
+  }
+
   // The wording a person would read as this control's question.
   function labelOf(el, group = false) {
     const good = (t) => t && t.length < 1500 && !GENERIC.test(t) ? t : "";
     if (!group) {
-      for (const l of el.labels || []) {
+      for (const l of labelsFor(el)) {
         const heading = l.contains(el) ? titleOf(el) : null; // a label wrapped round the whole block, notes and all
         const t = good(words(heading && l.contains(heading) ? heading : l));
         if (t) return t;
@@ -111,6 +124,7 @@
     if (el.required || el.getAttribute("aria-required") === "true") return true;
     if (el.getAttribute("aria-required") === "false" || /\(optional\)/i.test(label)) return false;
     const title = titleOf(el);
+    if (title === false) return starred(label); // the heading, and its star, are another question's
     if (title) return /_required_|\brequired\b/.test(title.className) || starred(title.textContent) || Boolean(title.querySelector("[class*=required], abbr[title*=equired]"));
     let block = el.closest(BLOCK);
     // A wrapper around several questions says nothing about this one.
@@ -228,5 +242,5 @@
   const innermost = (list) => list.filter((o) => !list.some((p) => p !== o && o.contains(p)));
   const optionText = (o) => clean(o.getAttribute("aria-label") && !clean(o.textContent) ? o.getAttribute("aria-label") : o.innerText || o.textContent);
 
-  JAF.dom = { sleep, until, all, visible, reachable, words, labelOf, requiredOf, starred, BLOCK, state, quiet, userTouched, trap, unfold, press, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, letters, norm, clean };
+  JAF.dom = { sleep, until, all, visible, reachable, words, labelOf, labelsFor, twins, requiredOf, starred, BLOCK, state, quiet, userTouched, trap, unfold, press, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, letters, norm, clean };
 })();
