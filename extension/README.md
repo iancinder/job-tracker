@@ -22,7 +22,8 @@ Don't remove the extension first: that deletes the profile. **Save a backup** in
 ## Privacy
 Your profile and resume are kept in this browser's extension storage. The extension makes no network requests
 of its own. Details leave the browser only through the form being filled in, and many sites store a resume or
-a draft as soon as it is entered, before you submit. This repository is public: never commit a real profile.
+a draft as soon as it is entered, before you submit. On a site it doesn't know it asks first and names the site,
+also when the form sits in a frame, and it skips fields drawn so that nobody can see them. This repository is public: never commit a real profile.
 
 ## Limits
 - It leaves a question blank when your profile doesn't hold the answer. It doesn't write essays or agree to terms.

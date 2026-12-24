@@ -245,12 +245,44 @@
     return el.checked === on;
   }
 
+  // True for something drawn so that nobody can see it: faded out, clipped away or parked off the page.
+  // Otherwise a page could show two boxes and collect ten answers.
+  const looks = new Map(); // forms ask about the same ancestors again and again
+  function look(el) {
+    if (!looks.size) setTimeout(() => looks.clear());
+    let l = looks.get(el);
+    if (!l) {
+      const s = getComputedStyle(el), away = /^(inset\((49|[5-9]\d|100)(\.\d+)?%|(circle|ellipse)\(0)/.test(s.clipPath) || /absolute|fixed/.test(s.position) && /^rect\((\d)(px)?[, ]+\1(px)?[, ]+\1(px)?[, ]+\1(px)?\)$/.test(s.clip);
+      looks.set(el, l = { opacity: Number(s.opacity) * (/opacity\(0(\.0\d*)?\)/.test(s.filter) ? 0 : 1), away, position: s.position, clips: /hidden|clip/.test(s.overflowX + s.overflowY), scrolls: /auto|scroll/.test(s.overflowX + s.overflowY) });
+    }
+    return l;
+  }
+  function concealed(el) {
+    let r = el.getBoundingClientRect(), opacity = 1, free = null;
+    if (r.right + scrollX < 0 || r.bottom + scrollY < 0 || r.left + scrollX > innerWidth * 1.5) return true;
+    for (let n = el; n && n !== document.body && n !== document.documentElement; n = n.assignedSlot || n.parentElement || root(n).host) {
+      const l = look(n);
+      opacity *= l.opacity;
+      if (opacity < 0.1 || l.away) return true;
+      // An absolutely placed box is not cut off by an ancestor that does not place it.
+      const cuts = n !== el && free !== "fixed" && !(free === "absolute" && l.position === "static");
+      if (cuts && (l.clips || l.scrolls)) {
+        const b = n.getBoundingClientRect();
+        if (l.scrolls) r = b; // the person can scroll to it, so from here on the scrolling box is what counts
+        else if (b.width < 3 || b.height < 3 || r.right <= b.left || r.left >= b.right || r.bottom <= b.top || r.top >= b.bottom) return true;
+      }
+      if (l.position === "fixed") free = "fixed"; else if (l.position !== "static" && free !== "fixed") free = l.position === "absolute" ? "absolute" : null;
+    }
+    return false;
+  }
+  // Styled choices and dropdowns often fade out the real control, so judge the part that is drawn.
+  const face = (el) => [...(el.labels || [])].find(visible) || el.parentElement || el;
+
   // Boxes people cannot see or reach are traps for bots; filling one can get an application thrown out.
   function trap(el) {
     if (el.closest("[aria-hidden=true]")) return true;
     if (el.tabIndex === -1 && !el.closest("[role=combobox], [class*=select], [aria-haspopup]")) return true;
-    const r = el.getBoundingClientRect();
-    if (r.right + scrollX < 0 || r.bottom + scrollY < 0) return true;
+    if (concealed(el) || el.getBoundingClientRect().height < 6) return true;
     for (let n = el, i = 0; n && i < 4; n = n.parentElement, i++) { const s = getComputedStyle(n); if (s.opacity === "0" || (s.overflow !== "visible" && n.offsetHeight < 3)) return true; }
     return false;
   }
@@ -270,5 +302,5 @@
   const innermost = (list) => list.filter((o) => !list.some((p) => p !== o && o.contains(p)));
   const optionText = (o) => clean(o.getAttribute("aria-label") && !clean(o.textContent) ? o.getAttribute("aria-label") : o.innerText || o.textContent);
 
-  JAF.dom = { sleep, until, all, visible, reachable, words, labelOf, requiredOf, starred, BLOCK, datePart, state, quiet, focus, forget, userTouched, trap, unfold, press, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, letters, norm, clean };
+  JAF.dom = { sleep, until, all, visible, reachable, words, labelOf, requiredOf, starred, BLOCK, datePart, state, quiet, focus, forget, userTouched, trap, concealed, face, unfold, press, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, letters, norm, clean };
 })();

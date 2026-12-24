@@ -103,6 +103,10 @@
     master: [/master/i, /^m\.?\s?s\b/i], doctor: [/doctor|ph\.?\s?d/i], associate: [/associate/i], highschool: [/high school|ged/i],
   };
 
+  // Never stored from a page, and never filled from storage.
+  const SECRET = /social security|\bssn\b|\b(date|day|year|month|place|city|country) of birth|birth|\bdob\b|passport|licen[cs]e (number|no\b|#)|driver'?s? licen|password|passcode|\bpin\b|(security|verification|one[- ]time|access) (code|question|answer)|\b(bank|routing|account|credit card|debit card|card|cvv|iban|tax(payer)?|national|government|alien|uscis) ?(id\w*|number|no\b|#|registration)|\bbank\b|mother'?s maiden|\b(itin|cvv|iban)\b/;
+  // Protected details. The ones the profile covers are typed in on the settings page, where the person can see them.
+  const PROTECTED = /\b(gender|sex|race|racial|ethnic\w*|hispanic|latin[oxa]|veteran|military|disab\w*|transgender|sexual|orientation|lgbt\w*|religio\w*|marital|married|pregnan\w*|medical|health|age|convict\w*|criminal|felony|arrest\w*|misdemeanor|accommodation\w*|emergency)\b/;
   // Labels that mean nothing without the question before them, so an answer from another form cannot be reused.
   const FOLLOW_UP = /^if\b|^(other|should you|(please )?(specify|explain|elaborate|provide details))\b|^(please )?(describe|(additional )?(details|comments?|notes)|dates?|name|title|relationship|reason|description|from|to|start date|end date)[^a-z]*$/;
 
@@ -126,8 +130,8 @@
     const long = field.kind === "textarea";
     if (!q) return ask("I could not read this question");
 
-    const saved = profile.saved?.[letters(label)];
-    if (known(saved) && !FOLLOW_UP.test(q)) return { key: "saved", text: String(saved), exact: true };
+    const saved = Object.hasOwn(profile.saved || {}, letters(label)) ? profile.saved[letters(label)] : null;
+    if (known(saved) && !FOLLOW_UP.test(q) && !SECRET.test(q)) return { key: "saved", text: String(saved), exact: true };
 
     // Follow-ups that only apply after some other answer.
     if (/^(if|when|should)\b.{0,160}\bnon-?u\.?s|^(if|when|should)\b.{0,60}\b(other|yes|no|neither|nor|referred|selected|answered|so|not|applicable|above|employee referral|under 18|non-?u\.?s|sponsorship|currently hold)\b/.test(q) && !/consent|text message|sms/.test(q)) return { skip: true };
@@ -497,7 +501,7 @@
   // Questions whose answer depends on the company, so an answer given once must not be reused.
   function reusable(label) {
     const q = norm(label);
-    return q.length > 3 && !FOLLOW_UP.test(q) && !/\b(why|here|referr\w*|relatives?|related to|family|friends?|employees?|know any\w*|this (role|position|job|company|team|opportunity)|our|us|previously|ever (worked|been)|applied|interview\w*|agree|consent|certify|acknowledge|signature|password|social security|birth|salary)\b/.test(q);
+    return q.length > 3 && !FOLLOW_UP.test(q) && !SECRET.test(q) && !PROTECTED.test(q) && !/\b(why|here|referr\w*|relatives?|related to|family|friends?|employees?|know any\w*|this (role|position|job|company|team|opportunity)|our|us|previously|ever (worked|been)|applied|interview\w*|agree|consent|certify|acknowledge|signature|salary)\b/.test(q);
   }
 
   const api = { answerFor, pick, reusable, majors, coversDate, norm, letters, clean, monthYear, dateChoices, DEGREES, MONTHS };

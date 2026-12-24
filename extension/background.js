@@ -25,18 +25,26 @@ function usable(p) {
   return { ...p, answers: object(p.answers), saved: object(p.saved), experience: entries(p.experience), education: entries(p.education), skills: list(p.skills).map(String), resumeText: String(p.resumeText || "") };
 }
 
+// A site is named by where the message came from, never by what the message says.
+const hostOf = (sender) => { try { return new URL(sender.url).hostname; } catch { return ""; } };
+// Anyone can put a form on these hosts, so agreeing to one form there says nothing about the next.
+const SHARED = /^(docs|sites)\.google\.com$|^forms\.(office\.com|cloud\.microsoft)$|(^|\.)(jotform\.com|airtable\.com|typeform\.com|tally\.so|cognitoforms\.com|surveymonkey\.com|smartsheet\.com|notion\.(so|site)|codepen\.io|cdpn\.io)$/;
+
 async function handle(msg, sender) {
   const tab = sender.tab?.id;
   switch (msg.type) {
     case "settings": {
       const { profile, sites = {}, paused = false } = await chrome.storage.local.get(["profile", "sites", "paused"]);
-      return { ready: Boolean(usable(profile)), auto: sites[msg.host] === true, off: sites[msg.host] === false, paused };
+      const host = hostOf(sender);
+      return { ready: Boolean(usable(profile)), auto: sites[host] === true && !SHARED.test(host), off: sites[host] === false, once: SHARED.test(host), paused };
     }
     case "profile":
       return usable((await chrome.storage.local.get("profile")).profile);
     case "site": { // true: fill without asking; false: stay off
       const { sites = {} } = await chrome.storage.local.get("sites");
-      sites[msg.host] = Boolean(msg.on);
+      const host = hostOf(sender);
+      if (!host || msg.on && SHARED.test(host)) return false;
+      sites[host] = Boolean(msg.on);
       await chrome.storage.local.set({ sites });
       return true;
     }
@@ -56,6 +64,7 @@ async function handle(msg, sender) {
     case "status": // from the frame that holds the form, to the panel in the top frame
       return chrome.tabs.sendMessage(tab, { ...msg, frameId: sender.frameId }, { frameId: 0 }).catch(() => null);
     case "command": // from the panel, to the frame that holds the form
+      if (sender.frameId !== 0) return null;
       return chrome.tabs.sendMessage(tab, msg, { frameId: msg.frameId }).catch(() => null);
   }
 }
