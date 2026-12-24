@@ -10,6 +10,15 @@
   let site = null, profile = null, running = false, again = false, started = false, attached = false, phase = "", message = "";
   let items = new Map(), seen = new WeakMap(), rowsDone = new Set(), step = "", ids = 0;
 
+  // The site tried to send the form or change page because of something filled in, and was stopped.
+  let stopped = false;
+  state.stopped = () => {
+    if (stopped) return;
+    stopped = true;
+    put({ label: "This site tried to move on by itself", el: null }, "ask", { why: "I stopped it. Check everything, then press the site's own button." });
+    report();
+  };
+
   function report() {
     const status = { type: "status", frame, site: site?.name || "", phase, message, items: [...items.values()].map(({ id, label, state, was, now, why }) => ({ id, label, state, was, now, why })) };
     if (isTop) JAF.panel.show(status, async (c) => command(c)); else ask(status);
@@ -132,6 +141,7 @@
     const label = clean(D.labelOf(input)) || "Resume", box = input.closest("[class*=upload], [class*=field], [data-automation-id], .application-question") || input.parentElement;
     state.busy++;
     try {
+      D.acted(input);
       input.files = dt.files;
       input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
       input.dispatchEvent(new Event("change", { bubbles: true, composed: true }));
@@ -162,7 +172,7 @@
   async function skills(f) {
     const want = profile.skills || [];
     if (!want.length) return;
-    if (/enter/i.test(f.el.placeholder || "")) { // tags: each skill is typed, then Enter
+    if (/\b(press|hit|then|and|with|use|using|by)\b.{0,12}\benter\b|\benter (to|after|key)\b|↵|⏎/i.test(f.el.placeholder || "")) { // tags: each skill is typed, then Enter. "Enter your skills" is a plain box
       state.busy++;
       const box = f.el.parentElement?.parentElement || f.el, has = (s) => letters(box.textContent).includes(letters(s));
       let n = 0;
@@ -182,7 +192,20 @@
     seen.set(f.el, { want: f.get(), tries: 9 });
   }
 
-  function answer(f) { return A.answerFor(f.label, profile, { kind: f.kind, inputType: f.inputType, required: f.required, alone }); }
+  // A name typed under "I certify..." is a signature, whatever the box is called.
+  function signs(f) {
+    if (!/^(text|date)$/.test(f.kind)) return false;
+    for (let up = f.el.parentElement, i = 0; up && up !== document.body && up.localName !== "form" && i < 6; up = up.parentElement, i++) {
+      if (all("input:not([type=hidden]), select, textarea", up).filter((x) => visible(x) && x !== f.el).length > 2) return false;
+      if (/signature|electronically sign|\be-?sign|sign (here|below)|\bi (hereby )?(certify|attest|affirm|declare|swear|acknowledge)\b|perjury|typ(e|ing) (my|your) (full |legal )*name/i.test(up.innerText)) return true;
+    }
+    return false;
+  }
+  function answer(f) {
+    const a = answered(f);
+    return /^(fullName|firstName|lastName|preferredName|date)$/.test(a.key) && signs(f) ? { ask: "This is a signature, so I leave it to you" } : a;
+  }
+  function answered(f) { return A.answerFor(f.label, profile, { kind: f.kind, inputType: f.inputType, required: f.required, alone }); }
 
   let alone = false; // the form asks for an address but never for a city
   async function pass() {
@@ -226,6 +249,7 @@
 
   function newStep() {
     if (stepName() === step) return;
+    state.arrived?.(); // pressing Continue on the last step was not a go-ahead for this one
     step = stepName(); for (const [k, i] of items) if (site.name === "Workday" || !i.field.el?.isConnected) items.delete(k); rowsDone = new Set(); attached = attached && site.name !== "Workday";
   }
 
@@ -246,7 +270,7 @@
       phase = "working"; message = "Filling in the application…"; report();
       if (site.name === "Workday") {
         const link = document.querySelector("a[data-automation-id=autofillWithResume]");
-        if (link && visible(link)) { message = "Opening the resume option…"; report(); press(link); return; }
+        if (link && visible(link)) { message = "Opening the resume option…"; report(); press(link, { leaves: true }); return; }
         if (document.querySelector("[data-automation-id=signInContent], [data-automation-id=createAccountSubmitButton]")) {
           const email = document.querySelector("input[data-automation-id=email]");
           if (email && !email.value) { state.busy++; await D.setText(email, profile.person.email); state.busy--; }

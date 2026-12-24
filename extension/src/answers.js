@@ -79,6 +79,9 @@
     return jobs.find((e) => e.current) || jobs[0] || {};
   }
 
+  // Wording that makes ticking a box or typing a name a promise, a consent or a signature.
+  const PROMISE = /\b(i|you) (hereby |do |also |fully |voluntarily )*(agree|acknowledge|certify|consent|confirm|understand|attest|authori[sz]e|have read|declare|affirm|swear|warrant|accept)\b|\b(and|or|to) (agree|certify|attest|affirm|swear|accept|consent)\b|\b(i|you) (give|grant) .{0,20}(permission|consent)|\b(the|our|these) terms\b|terms (and|&) conditions|terms of (service|use)|privacy (policy|notice|statement)|signature|\be-?sign\b|\bsign (here|below|this)\b|electronically sign|to sign\b|as (your |my )?acknowledg|penalty of perjury|non-disclosure|do you (agree|consent|acknowledge|certify)|\beasy apply\b/;
+
   function answerFor(label, profile, field = {}) {
     const q = norm(label), p = profile.person || {}, a = profile.answers || {}, edu = current(profile);
     const isChoice = choice(field);
@@ -86,7 +89,7 @@
     if (!q) return ask("I could not read this question");
 
     const saved = profile.saved?.[letters(label)];
-    if (known(saved)) return { key: "saved", text: String(saved), exact: true };
+    if (known(saved) && !PROMISE.test(q)) return { key: "saved", text: String(saved), exact: true };
 
     // Follow-ups that only apply after some other answer.
     if (/^(if|when|should)\b.{0,160}\bnon-?u\.?s|^(if|when|should)\b.{0,60}\b(other|yes|no|neither|nor|referred|selected|answered|so|not|applicable|above|employee referral|under 18|non-?u\.?s|sponsorship|currently hold)\b/.test(q) && !/consent|text message|sms/.test(q)) return { skip: true };
@@ -94,8 +97,8 @@
 
     // Private identifiers and promises are the person's to give.
     if (/social security|\bssn\b|date of birth|birth ?date|passport|driver'?s? licen|password|bank account|mother'?s maiden/.test(q)) return ask("Private detail, so I leave it to you");
-    if (/\b(i|you) (hereby )?(agree|acknowledge|certify|consent|confirm|understand|attest|authorize|have read)\b|terms and conditions|privacy (policy|notice|statement)|signature|non-disclosure|do you (agree|consent|acknowledge|certify)/.test(q)) {
-      if (/sms|text messag/.test(q)) return yn("sms", a.sms);
+    if (PROMISE.test(q)) {
+      if (/sms|text messag/.test(q) && !/terms|privacy|policy/.test(q)) return yn("sms", a.sms);
       return ask("A promise or consent, so I leave it to you");
     }
     if (/sms|text messag/.test(q)) return yn("sms", a.sms);
@@ -300,7 +303,7 @@
   // Choose from the options a question offers. Returns an index, or -1 when none clearly fits.
   function pick(answer, options) {
     const opts = options.map(clean);
-    const live = opts.map((o, i) => [o, i]).filter(([o]) => o && !/^(select|choose|please select|--|-$|search)|\bno (results|options|matches)\b/i.test(o));
+    const live = opts.map((o, i) => [o, i]).filter(([o]) => o && !/^(select|choose|please select|--|-$|search)|\bno (results|options|matches)\b/i.test(o) && !(!/^sms$/.test(answer.key) && PROMISE.test(norm(o))));
     const first = (test) => (live.find(([o]) => test(o)) || [null, -1])[1];
     if (answer.exact) return first((o) => letters(o) === letters(answer.text));
     for (const re of answer.prefer || []) {
@@ -336,10 +339,10 @@
   // Questions whose answer depends on the company, so an answer given once must not be reused.
   function reusable(label) {
     const q = norm(label);
-    return q.length > 3 && !/\b(why|here|referr\w*|relative|this (role|position|job|company|team|opportunity)|our|us|previously|ever (worked|been)|applied|interview\w*|agree|consent|certify|acknowledge|signature|password|social security|birth|salary)\b/.test(q);
+    return q.length > 3 && !PROMISE.test(q) && !/\b(why|here|referr\w*|relative|this (role|position|job|company|team|opportunity)|our|us|previously|ever (worked|been)|applied|interview\w*|agree|consent|certify|acknowledge|signature|password|social security|birth|salary)\b/.test(q);
   }
 
-  const api = { answerFor, pick, reusable, majors, coversDate, norm, letters, clean, monthYear, dateChoices, DEGREES, MONTHS };
+  const api = { PROMISE, answerFor, pick, reusable, majors, coversDate, norm, letters, clean, monthYear, dateChoices, DEGREES, MONTHS };
   root.JAF = Object.assign(root.JAF || {}, { answers: api });
   if (typeof module !== "undefined") module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
