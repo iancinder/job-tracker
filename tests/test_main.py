@@ -2,12 +2,13 @@ import json
 import tempfile
 import unittest
 from contextlib import redirect_stdout
-from io import StringIO
+from io import BytesIO, StringIO
 from pathlib import Path
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from tracker import main as M
-from tracker.net import Gone, workday_pace
+from tracker.net import Gone, fetch, workday_pace
 
 BOARD = "workday:acme/wd1/Jobs"
 SITE = "https://acme.wd1.myworkdayjobs.com"
@@ -62,6 +63,16 @@ class Descriptions(unittest.TestCase):
         self.assertGreater(self.left, 800)
         self.update([], [], {}, "--workday-seconds", "1")
         self.assertLess(self.left, 2)
+
+    def test_workday_refusals(self):
+        def answer(body):
+            error = HTTPError(SITE, 403, "Forbidden", {}, BytesIO(body))
+            return patch("urllib.request.urlopen", side_effect=error)
+        with patch.object(workday_pace, "wait"):
+            with answer(b'{"errorCode":"S22","httpStatus":403}'), self.assertRaises(Gone):
+                fetch(SITE)
+            with answer(b"<html>Blocked</html>"), self.assertRaises(RuntimeError):
+                fetch(SITE)
 
 
 if __name__ == "__main__":

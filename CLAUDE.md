@@ -32,6 +32,8 @@ clear mismatches and rank the rest; do not narrow it to one specialty.
 - Polling uses nearly all of `--workday-seconds`, and Workday allows about 100 requests a minute.
   Descriptions and closed-job checks therefore have their own `--detail-seconds`. If "unread" in the
   run log keeps growing, raise it, but keep both budgets together well under the workflow's timeout.
+- Workday answers 403 with errorCode S22, not 404, for postings that were taken down. A job is marked
+  closed on that answer only when its company's search no longer lists it, and reopens if it returns.
 - LinkedIn bans scraping, so it is only a manual check: add the company's own careers link.
 - Using `--systems` without the four fast systems lets stale Simplify entries in until the next full run.
 - GitHub delays or skips scheduled runs, so expect a few updates a day, not exactly twelve.
