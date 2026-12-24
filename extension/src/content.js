@@ -5,9 +5,16 @@
   const { all, visible, reachable, until, sleep, norm, letters, clean, press, userTouched, state } = D;
   const isTop = window === window.top;
   const frame = Math.random().toString(36).slice(2);
-  const ask = (msg) => chrome.runtime.sendMessage(msg).catch(() => null);
+  // After the extension is updated or reloaded, this copy can no longer reach it and must go quiet.
+  let gone = false;
+  function ask(msg) {
+    if (gone) return Promise.resolve(null);
+    if (!chrome.runtime?.id) { retire(); return Promise.resolve(null); }
+    try { return chrome.runtime.sendMessage(msg).catch(() => { if (!chrome.runtime?.id) retire(); return null; }); } catch { retire(); return Promise.resolve(null); }
+  }
+  function retire() { gone = true; observer.disconnect(); clearTimeout(timer); if (isTop) JAF.panel.hide(); }
 
-  let site = null, profile = null, stale = false, running = false, again = false, started = false, attached = false, phase = "", message = "", once = false, approved = false;
+  let site = null, profile = null, stale = false, running = false, started = false, attached = false, phase = "", message = "", once = false, approved = false;
   let items = new Map(), seen = new WeakMap(), rowsDone = new Set(), step = "", ids = 0;
 
   // Older sites (Taleo) reload the page when a block is added or a file attached. These notes, kept for this tab only,
@@ -23,6 +30,7 @@
   }
 
   async function command(c) {
+    if (!chrome.runtime?.id) { retire(); return null; }
     if (c.do === "fill") {
       if (!(site ||= JAF.sites.detect())) return false;
       if (c.always) await ask({ type: "site", on: true });
@@ -54,7 +62,7 @@
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (sender.id !== chrome.runtime.id) return;
     if (msg.type === "status" && isTop) JAF.panel.show(msg, (c) => ask({ type: "command", frameId: msg.frameId, frame: msg.frame, ...c }));
-    if (msg.type === "profile-changed") { stale = true; if (phase === "setup") { phase = ""; look(); } }
+    if (msg.type === "profile-changed") { stale = true; if (phase === "setup") { phase = ""; schedule(50); } }
     if (msg.type === "toolbar") {
       if (isTop && JAF.panel.reopen()) return reply(true);
       // The icon reaches every frame, and the person cannot tell from it which sites those are. An unknown one, such as an ad, still has to ask.
@@ -122,7 +130,9 @@
     await D.quiet();
     state.busy++;
     let r;
+    if (gone) { state.busy--; return; }
     try { r = await f.set(a); } catch (e) { r = { ok: false, why: "The site did not accept the value" }; console.debug("[autofill]", f.label, e); } finally { state.busy--; }
+    if (!f.el.isConnected) { rebuilt = true; return; } // the site redrew this box; the new one gets its own turn
     if (r.ok) {
       const loose = /^(major|school)$/.test(a.key) && ![a.text, ...(a.key === "school" ? a.aliases || [] : [])].some((x) => `${letters(r.shown)} `.startsWith(`${letters(x)} `));
       put(f, was ? "fixed" : a.check || loose ? "check" : "filled", { was, now: r.shown });
@@ -172,7 +182,8 @@
     if (hasFile(input) || memo.recent(sent, 180000)) return false;
     if (attachButton(input) && named()) return false; // the page came back after taking the file
     message = "Attaching your resume…"; report();
-    const bytes = Uint8Array.from(atob(profile.resume.data), (c) => c.charCodeAt(0));
+    let bytes;
+    try { bytes = Uint8Array.from(atob(profile.resume.data), (c) => c.charCodeAt(0)); } catch { put({ el: input, box: input.parentElement, label: "Resume", kind: "file" }, "ask", { why: "The resume in your profile is damaged. Load it again in settings." }); return false; }
     const dt = new DataTransfer();
     dt.items.add(new File([bytes], profile.resume.name, { type: profile.resume.type || "application/pdf" }));
     const label = clean(D.labelOf(input)) || "Resume", box = input.closest("[class*=upload], [class*=field], [data-automation-id], .application-question") || input.parentElement;
@@ -188,7 +199,7 @@
     const shown = await until(() => !input.isConnected || input.files.length === 0 && false || named() || input.files.length > 0 && document.querySelector("[data-automation-id=file-upload-successful]"), 9000, 150);
     put({ el: input, box, label: "Resume", kind: "file" }, shown || input.files?.length ? "filled" : "ask", { now: profile.resume.name, why: "I could not tell whether the site took your resume. Please check." });
     message = "Waiting for the site to read your resume…"; report();
-    await settle(site.name === "Greenhouse" ? 4000 : 20000); // Greenhouse stores the resume without reading it
+    await settle(site.name === "Greenhouse" ? 2000 : 20000); // Greenhouse stores the resume without reading it
     if (/(failed to upload|upload failed|could(n't| not) upload|error uploading)/i.test(document.body.innerText)) put({ el: input, box, label: "Resume", kind: "file" }, "ask", { why: "The site said the upload failed. Please attach your resume by hand." });
     return true;
   }
@@ -214,7 +225,7 @@
       state.busy++;
       const box = f.el.parentElement?.parentElement || f.el, has = (s) => letters(box.textContent).includes(letters(s));
       let n = 0;
-      try { for (const s of want.slice(0, 20)) { if (has(s)) continue; f.el.focus({ preventScroll: true }); D.rawSet(f.el, s); await sleep(60); D.key(f.el, "Enter"); D.key(f.el, "Enter", "keyup"); await sleep(120); if (f.el.value) { D.rawSet(f.el, ""); break; } n++; } } finally { state.busy--; }
+      try { for (const s of want.slice(0, 20)) { if (has(s)) continue; D.focus(f.el); D.rawSet(f.el, s); await sleep(60); D.key(f.el, "Enter"); D.key(f.el, "Enter", "keyup"); await sleep(120); if (f.el.value) { D.rawSet(f.el, ""); break; } n++; } } finally { state.busy--; }
       return put(f, n || has(want[0]) ? "filled" : "optional", { now: want.join(", "), why: "The site did not accept your skills" });
     }
     if (f.kind !== "prompt") return use(f, { key: "skills", text: want.join(", ") });
@@ -234,6 +245,7 @@
   const topic = (f) => f.els && !/disabilit/i.test(f.label) && f.els.some((e) => /have a disability/i.test([...(e.labels || [])].map((l) => l.textContent).join())) ? "Disability status" : f.label;
   function answer(f) { return A.answerFor(topic(f), profile, { kind: f.kind, inputType: f.inputType, required: f.required, alone }); }
 
+  let rebuilt = false;
   let alone = false; // the form asks for an address but never for a city
   async function pass() {
     newStep(); // the next step can arrive while the last one is still finishing
@@ -320,7 +332,7 @@
   }
 
   async function run() {
-    if (running) { again = true; return; }
+    if (running || gone) return;
     running = true;
     try {
       if (!profile || stale) { profile = await ask({ type: "profile" }); stale = false; }
@@ -341,14 +353,17 @@
       await until(() => { const b = boxes(); return !b.length || b.some((el) => !D.concealed(el)); }, 3000, 150);
       const sent = await attach();
       message = sent ? "Checking what the site read from your resume…" : "Filling in the application…"; report();
-      for (let i = 0; i < 6; i++) { again = false; if (!await pass()) break; await sleep(250); } // answers can reveal more questions
-      complaints();
+      for (let i = 0; i < 6; i++) { rebuilt = false; if (!await pass() && !rebuilt || gone) break; await sleep(150); } // answers can reveal more questions
+      if (!gone) complaints();
       phase = "done";
       message = site.name === "Workday" && sent && items.size <= 1 ? "Resume attached. Press Continue, and I will check the next page." : summary();
       report();
-      if (sent) setTimeout(() => again || running || pass().then((n) => { if (n) { message = summary(); report(); } }), 5000);
+      if (sent) setTimeout(() => running || gone || !site || pass().then((n) => { if (n) { message = summary(); report(); } }), 5000);
+    } catch (e) {
+      console.debug("[autofill]", e);
+      phase = "done"; message = "Something went wrong part way. Check every field, or press Fill again."; report();
     } finally { running = false; }
-    if (again) { again = false; schedule(); }
+    schedule(); // anything drawn meanwhile was not watched
   }
 
   // Drop an item from "Needs you" once the person has answered it.
@@ -390,19 +405,45 @@
   }
 
   // Notice the form, including on pages that build it after loading or change steps without reloading.
-  let timer = 0, looked = 0;
-  function schedule(ms = 600) { clearTimeout(timer); timer = setTimeout(look, ms); }
+  // One change arms one look: watching stops until then, so a page that never stops changing costs next to nothing.
+  let timer = 0, cost = 0, deaf = 0, job = "";
+  function schedule(ms = 600) { observer.disconnect(); clearTimeout(timer); timer = setTimeout(wake, ms); }
+  const observer = new MutationObserver(() => schedule(site ? Math.max(600, cost * 10) : Math.max(1500, cost * 50)));
+  const observe = () => { if (!gone) observer.observe(document.documentElement, { childList: true, subtree: true }); };
+  async function wake() {
+    if (gone || running) return; // the run looks again when it ends
+    if (!chrome.runtime?.id) return retire();
+    if (document.hidden && !started) { document.addEventListener("visibilitychange", () => schedule(50), { once: true }); return; }
+    observe();
+    await look();
+  }
+
+  // The same page can go from one job to another without reloading. Nothing carries over between them.
+  const jobPath = () => location.pathname.replace(/\/(apply|application|autofillWithResume|applyManually)?\/?$/, "");
+  function left() {
+    if (site && phase) { if (isTop) JAF.panel.hide(); else ask({ type: "status", frame, phase: "left" }); }
+    site = null;
+  }
+  function arrive() {
+    if (job && job !== jobPath()) { D.forget(); items.clear(); seen = new WeakMap(); rowsDone = new Set(); attached = started = false; phase = step = ""; watching = null; }
+    else if (started && phase) report();
+    job = jobPath();
+  }
+
   async function look() {
-    if (running) { schedule(1000); return; }
+    const began = performance.now();
     const found = JAF.sites.detect();
-    if (!found) { site = null; return; }
+    cost = performance.now() - began;
+    if (!found) { left(); return; }
     const fresh = !site;
     site = found;
+    if (fresh) arrive();
     if (!started) {
       const s = await ask({ type: "settings" });
+      if (!s && deaf++ < 3) schedule(1500); // the extension may still be waking up
       if (!s) return;
       once = s.once; approved = s.auto;
-      if (s.paused || s.off) return;
+      if (s.paused || s.off || started || !site) return;
       // Ads and trackers sit in small frames; an application never does.
       if (!isTop && !site.known && !s.auto && (innerWidth < 240 || innerHeight < 150)) return;
       if (!s.ready) { phase = "setup"; report(); return; }
@@ -414,8 +455,9 @@
       run();
       return;
     }
-    const from = JAF.fields.scope(site.known);
-    if (fresh || stepName() !== step || JAF.fields.collect(from).some((f) => !seen.has(f.el))) return void ((await ask({ type: "settings" }))?.paused || run());
+    const fields = JAF.fields.collect(JAF.fields.scope(site.known));
+    cost = performance.now() - began;
+    if (fresh || stepName() !== step || fields.some((f) => !seen.has(f.el))) return void ((await ask({ type: "settings" }))?.paused || run());
     const before = [...items.values()].filter((i) => i.site).length;
     complaints();
     if ([...items.values()].filter((i) => i.site).length !== before) { message = summary(); report(); }
@@ -429,18 +471,13 @@
     o.observe(visible(el) ? el : el.parentElement);
   }
 
-  new MutationObserver(() => {
-    if (state.busy || running) { again = running; return; }
-    // Steady churn on pages with no form should cost nothing.
-    if (!site && Date.now() - looked < 1500) return;
-    looked = Date.now();
-    schedule();
-  }).observe(document.documentElement, { childList: true, subtree: true });
   // Pressing Save and Continue can leave the same page up with complaints on it.
   document.addEventListener("click", (e) => { if (e.isTrusted && started && e.composedPath()[0].closest?.("[data-automation-id=pageFooterNextButton], [data-automation-id=bottom-navigation-next-button]")) { complained.clear(); schedule(1200); } }, true);
   let check = 0;
   for (const t of ["input", "change", "click"]) document.addEventListener(t, (e) => { if (e.isTrusted && items.size) { clearTimeout(check); check = setTimeout(recheck, 500); if (t === "click" && started) schedule(900); } }, true); // a click can open a folded section
   if (!isTop) addEventListener("resize", () => { if (!started) schedule(); });
-  look();
-  if (!site) { schedule(1500); setTimeout(() => site || look(), 4000); }
+  if (!isTop) addEventListener("pagehide", left); // a form in a frame can be taken away with the frame
+  wake();
+  // A form can also appear with no change to the page's own elements, such as inside a component or by a style.
+  for (const ms of [1500, 4000]) setTimeout(() => site || running || schedule(0), ms);
 })();

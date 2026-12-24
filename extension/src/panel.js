@@ -79,7 +79,8 @@
     setTimeout(() => { delete notes[label]; draw(true); }, 2500);
   }
 
-  function remember(change) { ui = { ...ui, ...change }; chrome.runtime.sendMessage({ type: "ui", set: ui }).catch(() => null); draw(true); }
+  const tell = async (msg) => { try { return await chrome.runtime.sendMessage(msg); } catch { return null; } }; // throws once the extension has been reloaded
+  function remember(change) { ui = { ...ui, ...change }; tell({ type: "ui", set: ui }); draw(true); }
   const corner = () => CORNERS.includes(ui.corner) ? ui.corner : CORNERS[0];
 
   // Move for now if the card covers the field the person asked to see.
@@ -142,7 +143,7 @@
     if (s.phase === "setup") {
       say = "Load your profile file once in the settings, and I can fill in applications like this one.";
       body.append(el("p", { textContent: say }));
-      foot.append(button("Open settings", () => chrome.runtime.sendMessage({ type: "options" }), true));
+      foot.append(button("Open settings", () => tell({ type: "options" }), true));
     } else if (s.phase === "offer") {
       say = s.framed ? `A form that ${s.host} placed inside this page looks like a job application. I have not filled in that site before.` : `This looks like a job application on ${s.host}, a site I have not filled in before.`;
       const words = el("p", { textContent: say });
@@ -201,14 +202,17 @@
 
   JAF.panel = {
     last: () => last,
+    hide() { host?.remove(); last = null; },
     root: () => root,
     async show(status, sender) {
+      if (status.phase === "left") { if (last?.frame === status.frame) this.hide(); return; }
       if (last && last.frame !== status.frame && (last.items?.length || 0) > (status.items?.length || 0) && last.phase !== "offer") return;
       // A form in a frame, such as an ad, must not take over the panel from the page's own form or one being filled in.
       if (last && last.frame !== status.frame && status.phase === "offer" && status.framed && (!last.framed || last.phase === "working" || last.items?.length)) return;
       last = status;
       send = async (c) => { const r = await sender(c); return c.do === "show" ? shift(r, status) : r; };
-      ui ||= await chrome.runtime.sendMessage({ type: "ui" }).catch(() => null) || {};
+      ui ||= await tell({ type: "ui" }) || {};
+      if (!last) return; // the form went away meanwhile
       draw();
     },
     // From the toolbar icon. False when there is nothing to show here.
