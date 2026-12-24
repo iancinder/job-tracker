@@ -7,17 +7,18 @@
   const frame = Math.random().toString(36).slice(2);
   const ask = (msg) => chrome.runtime.sendMessage(msg).catch(() => null);
 
-  let site = null, profile = null, running = false, again = false, started = false, attached = false, phase = "", message = "";
+  let site = null, profile = null, running = false, again = false, started = false, attached = false, phase = "", message = "", once = false;
   let items = new Map(), seen = new WeakMap(), rowsDone = new Set(), step = "", ids = 0;
 
   function report() {
-    const status = { type: "status", frame, site: site?.name || "", phase, message, items: [...items.values()].map(({ id, label, state, was, now, why }) => ({ id, label, state, was, now, why })) };
+    const status = { type: "status", frame, host: location.hostname, framed: !isTop, once, site: site?.name || "", phase, message, items: [...items.values()].map(({ id, label, state, was, now, why }) => ({ id, label, state, was, now, why })) };
     if (isTop) JAF.panel.show(status, async (c) => command(c)); else ask(status);
   }
 
   async function command(c) {
     if (c.do === "fill") {
-      if (c.always) await ask({ type: "always", host: location.hostname, on: true });
+      if (!(site ||= JAF.sites.detect())) return false;
+      if (c.always) await ask({ type: "always" });
       seen = new WeakMap(); rowsDone = new Set(); items.clear(); started = true;
       run();
       return true;
@@ -29,8 +30,9 @@
 
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (sender.id !== chrome.runtime.id) return;
-    if (msg.type === "status" && isTop) JAF.panel.show(msg, (c) => ask({ type: "command", frameId: msg.frameId, ...c }));
-    if (msg.type === "command") { command(msg).then(reply); return true; }
+    if (msg.type === "status" && isTop) JAF.panel.show(msg, (c) => ask({ type: "command", frameId: msg.frameId, frame: msg.frame, ...c }));
+    // The frame may have moved to another site since the panel drew the button the person pressed.
+    if (msg.type === "command" && msg.frame === frame) { command(msg).then(reply); return true; }
   });
 
   // Outlines on the page match the groups in the panel.
@@ -253,6 +255,9 @@
           phase = "done"; message = "Sign in or create your Workday account for this company. I take over on the next page."; report(); return;
         }
       }
+      // A form that fades in is hidden only for a moment.
+      const boxes = () => all("input, textarea").filter((el) => /^(text|email|tel|textarea)$/.test(el.type) && visible(el));
+      await until(() => { const b = boxes(); return !b.length || b.some((el) => !D.concealed(el)); }, 3000, 150);
       const sent = await attach();
       message = sent ? "Checking what the site read from your resume…" : "Filling in the application…"; report();
       for (let i = 0; i < 6; i++) { again = false; if (!await pass()) break; await sleep(250); } // answers can reveal more questions
@@ -273,14 +278,13 @@
     if (changed && phase === "done") { message = summary(); report(); }
   }
 
-  const PRIVATE = /\b(gender|race|ethnic)/; // already in the profile, never re-learned from a page
   async function remember() {
     const answers = {};
     for (const f of JAF.fields.collect(JAF.fields.scope(site.known))) {
       const now = f.get();
       if (!now || now.length > 120 || f.kind === "textarea" || f.kind === "check" || !(userTouched(f.el) || (f.els || []).some(userTouched) || userTouched(f.el.closest(D.BLOCK) || f.el))) continue;
       const a = answer(f);
-      if (!a.ask && !a.skip && a.key !== "saved" || !A.reusable(f.label) || PRIVATE.test(norm(f.label))) continue;
+      if (!a.ask && !a.skip && a.key !== "saved" || !A.reusable(f.label) || /^\d{3}-?\d{2}-?\d{4}$|^(\d[ -]?){13,19}$/.test(now)) continue; // looks like a Social Security or card number
       answers[letters(f.label)] = now;
     }
     if (!Object.keys(answers).length) return 0;
@@ -290,7 +294,12 @@
 
   // For fixing problems: the questions and what happened to each, without any of the person's answers.
   function diagnostics() {
-    const fields = JAF.fields.collect(JAF.fields.scope(site.known)).map((f) => { const i = items.get(keyFor(f.el)); return { label: f.label.slice(0, 160), kind: f.kind, required: f.required, id: (f.el.closest("[data-automation-id^=formField]")?.dataset.automationId || f.el.id || f.el.name || "").slice(0, 60), state: i?.state || "none", why: i?.why, options: i?.state === "ask" ? i.options?.slice(0, 15) : undefined }; });
+    const p = profile?.person || {}, esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const mine = ["firstName", "middleName", "lastName", "preferredName", "email", "schoolEmail", "phone", "address1", "city", "zip", "county", "linkedin", "github", "website"].map((k) => p[k]);
+    // Some sites put the current answer in a control's name ("State Texas Required") or greet the person.
+    const hide = (text, ...more) => [...mine, ...more].filter((v) => typeof v === "string" && v.length > 1).sort((a, b) => b.length - a.length)
+      .reduce((t, v) => t.replace(new RegExp(`(?<![\\p{L}\\d])${esc(v)}(?![\\p{L}\\d])`, "giu"), "[hidden]"), text || "");
+    const fields = JAF.fields.collect(JAF.fields.scope(site.known)).map((f) => { const i = items.get(keyFor(f.el)); const now = f.kind === "check" ? "" : f.get(); return { label: hide(f.label, now).slice(0, 160), kind: f.kind, required: f.required, id: hide(f.el.closest("[data-automation-id^=formField]")?.dataset.automationId || f.el.id || f.el.name || "").slice(0, 60), state: i?.state || "none", why: i?.why, options: i?.state === "ask" ? i.options?.slice(0, 15).map((o) => hide(o)) : undefined }; });
     return JSON.stringify({ version: chrome.runtime.getManifest().version, site: site.name, host: location.hostname, step: clean(document.querySelector("[data-automation-id=progressBarActiveStep]")?.textContent), fields }, null, 1);
   }
 
@@ -304,18 +313,21 @@
     const fresh = !site;
     site = found;
     if (!started) {
-      const s = await ask({ type: "settings", host: location.hostname });
+      const s = await ask({ type: "settings" });
       if (!s || s.paused) return;
+      once = s.once;
+      // Ads and trackers sit in small frames; an application never does.
+      if (!isTop && !site.known && !s.auto && (innerWidth < 240 || innerHeight < 150)) return;
       if (!s.ready) { phase = "setup"; report(); return; }
       if (!site.known && !s.auto) { if (phase !== "offer") { phase = "offer"; report(); } return; }
-      const first = all("input, select, textarea").find((el) => el.type !== "hidden" && reachable(el));
+      const boxes = all("input, select, textarea").filter((el) => el.type !== "hidden" && reachable(el)), first = boxes.find((el) => !D.concealed(el)) || boxes[0];
       if (site.name !== "Workday" && first && !await inView(first)) { if (phase !== "waiting") { phase = "waiting"; report(); } watch(first); return; }
       started = true;
       run();
       return;
     }
     const from = JAF.fields.scope(site.known);
-    if (fresh || stepName() !== step || JAF.fields.collect(from).some((f) => !seen.has(f.el))) run();
+    if ((fresh || stepName() !== step || JAF.fields.collect(from).some((f) => !seen.has(f.el))) && !(await ask({ type: "settings" }))?.paused) run();
   }
   const inView = (el) => new Promise((r) => { const o = new IntersectionObserver((e) => { o.disconnect(); r(e[0].isIntersecting); }); o.observe(visible(el) ? el : el.parentElement); });
   let watching = null;
@@ -334,7 +346,8 @@
     schedule();
   }).observe(document.documentElement, { childList: true, subtree: true });
   let check = 0;
-  for (const t of ["input", "change", "click"]) document.addEventListener(t, (e) => { if (e.isTrusted && items.size) { clearTimeout(check); check = setTimeout(recheck, 500); } }, true);
+  for (const t of ["input", "change", "click"]) document.addEventListener(t, (e) => { if (e.isTrusted && items.size) { clearTimeout(check); check = setTimeout(recheck, 500); if (t === "click" && started) schedule(900); } }, true); // a click can open a folded section
+  if (!isTop) addEventListener("resize", () => { if (!started) schedule(); });
   look();
   if (!site) { schedule(1500); setTimeout(() => site || look(), 4000); }
 })();

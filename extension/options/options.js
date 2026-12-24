@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const store = chrome.storage.local;
-let profile = null, timer = 0;
+let profile = null, sites = {}, timer = 0;
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
 
@@ -72,6 +72,12 @@ function draw() {
     forget.onclick = () => { delete profile.saved[q]; save(); draw(); };
     saved.append(el("div", { className: "saved" }, el("span", { textContent: `${q}: ${a}` }), forget));
   }
+  const approved = el("section", {}, el("h2", { textContent: "Sites you approved" }), el("p", { className: "hint", textContent: "I start by myself on these, and on the common application systems. Anywhere else I ask first." }));
+  for (const host of Object.keys(sites).sort()) {
+    const stop = el("button", { type: "button", className: "btn", textContent: "Remove" });
+    stop.onclick = async () => { sites = (await store.get("sites")).sites || {}; delete sites[host]; await store.set({ sites }); draw(); };
+    approved.append(el("div", { className: "saved" }, el("span", { textContent: host }), stop));
+  }
   $("form").replaceChildren(
     el("section", { className: "need" }, el("h2", { textContent: "Common questions" }), el("p", { className: "hint", textContent: "Your resume does not answer these. Anything left blank is left for you on each form." }), grid(profile.answers, ANSWERS)),
     el("section", {}, el("h2", { textContent: "Contact details" }), grid(profile.person, PERSON)),
@@ -79,16 +85,22 @@ function draw() {
     entries("Education", profile.education, SCHOOL, "school", { school: "", start: "", end: "" }),
     entries("Experience", profile.experience, JOB, "title", { title: "", org: "", start: "", end: "", bullets: [] }),
     el("section", {}, el("h2", { textContent: "Skills" }), skills),
-    saved,
+    saved, approved,
   );
 }
+
+// Checked before it is stored: a damaged file would otherwise stop this page from opening again.
+const plain = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+const rows = (v) => Array.isArray(v) && v.every(plain) && v.every((r) => ["bullets", "schoolAliases", "fieldAliases"].every((k) => r[k] == null || Array.isArray(r[k])));
+const valid = (p) => plain(p) && plain(p.person) && rows(p.experience) && (p.education == null || rows(p.education)) && ["answers", "saved"].every((k) => p[k] == null || plain(p[k])) &&
+  (p.skills == null || Array.isArray(p.skills)) && (p.resume == null || plain(p.resume) && typeof p.resume.name === "string" && /^[A-Za-z0-9+/]*={0,2}$/.test(p.resume.data));
 
 $("import").onchange = async (e) => {
   const file = e.target.files[0];
   if (!file) return;
   try {
     const next = JSON.parse(await file.text());
-    if (!next.person || !Array.isArray(next.experience)) throw new Error("not a profile");
+    if (!valid(next)) throw new Error("not a profile");
     if (profile && !confirm("Replace the profile that is loaded now?")) return;
     profile = next;
     await store.set({ profile });
@@ -114,4 +126,4 @@ $("export").onclick = () => {
 $("paused").onchange = (e) => store.set({ paused: e.target.checked });
 $("form").onsubmit = (e) => e.preventDefault();
 
-store.get(["profile", "paused"]).then((s) => { profile = s.profile || null; $("paused").checked = Boolean(s.paused); draw(); });
+store.get(["profile", "paused", "sites"]).then((s) => { profile = s.profile || null; sites = s.sites || {}; $("paused").checked = Boolean(s.paused); draw(); });

@@ -19,6 +19,7 @@
     li button { width: 100%; text-align: left; border: 0; background: none; color: inherit; padding: 6px 8px; border-radius: 6px; cursor: pointer; }
     li button:hover { background: var(--tint); } .need li button { background: var(--need-bg); }
     li span { display: block; overflow-wrap: anywhere; } s { color: var(--soft); }
+    .drawn::after { content: attr(data-t); } i { font-style: normal; }
     summary { cursor: pointer; font-weight: 650; }
     details ul { margin-top: 4px; }
     footer { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px; border-top: 1px solid var(--line); }
@@ -30,8 +31,18 @@
   const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter((k) => k !== null && k !== undefined)); return n; };
   const short = (s, n = 110) => (s = String(s || ""), s.length > n ? s.slice(0, n - 1) + "…" : s);
 
+  // The page can read text in here by searching or selecting it (window.find, getSelection), even in a closed shadow root.
+  // It cannot do that with text drawn by CSS, so everything about the person is drawn that way.
+  const drawn = (tag, text, cls = "") => { const n = el(tag, { className: `drawn ${cls}` }); n.dataset.t = text; return n; };
+
+  // A page can fade this panel out or cover it and lure a click onto it. Consent counts only when its words and button could be seen.
+  const clear = new Map();
+  const sight = new IntersectionObserver((list) => { for (const e of list) if (clear.has(e.target)) clear.set(e.target, e.isVisible ? clear.get(e.target) || performance.now() : 0); }, { trackVisibility: true, delay: 100, threshold: [0, 1] });
+  const watchSight = (...nodes) => { sight.disconnect(); clear.clear(); for (const n of nodes) { clear.set(n, 0); sight.observe(n); } };
+  const inSight = () => [...clear.values()].every((since) => since && performance.now() - since > 300);
+
   function row(item, text) {
-    const b = el("button", { type: "button", title: "Show on the page" }, el("span", { textContent: short(item.label) }), text);
+    const b = el("button", { type: "button", title: "Show on the page" }, drawn("span", short(item.label)), text);
     b.onclick = () => send({ do: "show", id: item.id });
     return el("li", {}, b);
   }
@@ -56,19 +67,27 @@
       body.append(el("p", { textContent: "Load your profile file once, and I can fill in applications like this one." }));
       foot.append(button("Open settings", () => chrome.runtime.sendMessage({ type: "options" }), true));
     } else if (s.phase === "offer") {
-      body.append(el("p", { textContent: "This looks like a job application on a site I have not filled in before." }), el("p", { className: "soft", textContent: "Filling it in sends your resume and details to this page." }));
-      foot.append(button("Fill this application", () => send({ do: "fill", always: true }), true));
+      const words = el("p", { textContent: s.framed ? `A form that ${s.host} placed inside this page looks like a job application. I have not filled in that site before.` : `This looks like a job application on ${s.host}, a site I have not filled in before.` });
+      const more = el("p", { className: "soft", textContent: `Filling it in gives ${s.host} your resume and details${s.once ? "." : ", and I start by myself there next time. You can undo that in settings."}` });
+      const go = button("Fill this application", (e) => {
+        if (!e.isTrusted) return;
+        if (!inSight()) { more.textContent = "Something on this page covers this panel. Close it or scroll, then press again."; return; }
+        send({ do: "fill", always: true });
+      }, true);
+      body.append(words, more);
+      foot.append(go);
+      watchSight(words, go);
     } else if (s.phase === "waiting") {
       body.append(el("p", { textContent: "I found the application form. I start when you scroll to it." }));
       foot.append(button("Fill now", () => send({ do: "fill" }), true));
     } else {
       body.append(el("p", { role: "status", textContent: s.message || "" }));
       const parts = [
-        section("need", "Needs you", need, (i) => el("span", { className: "soft", textContent: i.why || "" })),
-        section("fix", "Corrected", fixed, (i) => el("span", {}, el("s", { textContent: short(i.was, 60) }), ` ${short(i.now, 90)}`)),
-        section("", "Please check", check, (i) => el("span", { className: "soft", textContent: short(i.now) })),
-        fold("Filled in", filled, (i) => el("span", { className: "soft", textContent: short(i.now) })),
-        fold("Optional, left blank", blank, (i) => el("span", { className: "soft", textContent: i.why || "" })),
+        section("need", "Needs you", need, (i) => drawn("span", i.why || "", "soft")),
+        section("fix", "Corrected", fixed, (i) => el("span", {}, drawn("s", short(i.was, 60)), " ", drawn("i", short(i.now, 90)))),
+        section("", "Please check", check, (i) => drawn("span", short(i.now), "soft")),
+        fold("Filled in", filled, (i) => drawn("span", short(i.now), "soft")),
+        fold("Optional, left blank", blank, (i) => drawn("span", i.why || "", "soft")),
       ];
       body.append(...parts.filter(Boolean));
       if (s.phase === "done") {
@@ -90,6 +109,8 @@
     show(status, sender) {
       if (closed) return;
       if (last && last.frame !== status.frame && (last.items?.length || 0) > (status.items?.length || 0) && last.phase !== "offer") return;
+      // A form in a frame, such as an ad, must not take over the panel from the page's own form or one being filled in.
+      if (last && last.frame !== status.frame && status.phase === "offer" && status.framed && (!last.framed || last.phase === "working" || last.items?.length)) return;
       last = status; send = sender; draw();
     },
   };

@@ -7,18 +7,25 @@ chrome.runtime.onInstalled.addListener(({ reason }) => { if (reason === "install
 // Only the extension's own pages may read storage; content scripts ask for the profile when they fill.
 chrome.storage.local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" });
 
+// A site is named by where the message came from, never by what the message says.
+const hostOf = (sender) => { try { return new URL(sender.url).hostname; } catch { return ""; } };
+// Anyone can put a form on these hosts, so agreeing to one form there says nothing about the next.
+const SHARED = /^(docs|sites)\.google\.com$|^forms\.(office\.com|cloud\.microsoft)$|(^|\.)(jotform\.com|airtable\.com|typeform\.com|tally\.so|cognitoforms\.com|surveymonkey\.com|smartsheet\.com|notion\.(so|site)|codepen\.io|cdpn\.io)$/;
+
 async function handle(msg, sender) {
   const tab = sender.tab?.id;
   switch (msg.type) {
     case "settings": {
       const { profile, sites = {}, paused = false } = await chrome.storage.local.get(["profile", "sites", "paused"]);
-      return { ready: Boolean(profile), auto: Boolean(sites[msg.host]), paused };
+      return { ready: Boolean(profile), auto: sites[hostOf(sender)] === true, once: SHARED.test(hostOf(sender)), paused };
     }
     case "profile":
       return (await chrome.storage.local.get("profile")).profile || null;
     case "always": {
       const { sites = {} } = await chrome.storage.local.get("sites");
-      if (msg.on) sites[msg.host] = true; else delete sites[msg.host];
+      const host = hostOf(sender);
+      if (!host || SHARED.test(host)) return false;
+      sites[host] = true;
       await chrome.storage.local.set({ sites });
       return true;
     }
@@ -35,6 +42,7 @@ async function handle(msg, sender) {
     case "status": // from the frame that holds the form, to the panel in the top frame
       return chrome.tabs.sendMessage(tab, { ...msg, frameId: sender.frameId }, { frameId: 0 }).catch(() => null);
     case "command": // from the panel, to the frame that holds the form
+      if (sender.frameId !== 0) return null;
       return chrome.tabs.sendMessage(tab, msg, { frameId: msg.frameId }).catch(() => null);
   }
 }
