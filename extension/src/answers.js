@@ -11,7 +11,7 @@
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
   const clean = (s) => String(s ?? "").replace(/[\u200b\u00a0\s]+/g, " ").trim();
-  const norm = (s) => clean(s).toLowerCase().replace(/[’‘]/g, "'").replace(/[*✱]/g, "").replace(/\((required|optional)\)/g, "")
+  const norm = (s) => clean(s).toLowerCase().replace(/[’‘]/g, "'").replace(/[*✱]\s*required\b/g, " ").replace(/[*✱]/g, "").replace(/\((required|optional)\)/g, "")
     .replace(/\s+/g, " ").replace(/[\s:]+$/, "").trim();
   const letters = (s) => norm(s).replace(/[^a-z0-9+#]+/g, " ").trim();
   const known = (v) => v !== null && v !== undefined && v !== "";
@@ -158,6 +158,9 @@
 
     if (/\bdual\b|other (country|countries)|another country|countries of citizenship|\bcuba\b|\biran\b|north korea/.test(q)) return ask("Asks about other countries, so please answer it");
 
+    // Only when DACA is the question, not one example of a valid status: "eligible if you are a citizen or ... DACA".
+    // Mixed with work authorization outside brackets, it is left to the person.
+    if (/\bdaca\b|deferred action/.test(q.replace(/\([^)]*\)?/g, " "))) return isUS && !/citizen|permanent resident|green card|work authori|(eligible|authori[sz]ed) to work/.test(q.replace(/\([^)]*\)?/g, " ")) ? { key: "daca", yes: false } : ask("Not in your profile yet");
     if (visa.test(q) || auth.test(q)) {
       if (/verifying with|granted solely/.test(q)) return ask("Not in your profile yet");
       if (elsewhere) return ask("Asks about working outside the U.S.");
@@ -199,6 +202,10 @@
     }
     if (/\bgpa\b|grade point|overall result/.test(q) && q.length < 160 && !/above|higher|least|minimum|greater/.test(q)) return text("gpa", edu.gpa);
     if (/(master'?s|doctora|ph\.?d|high school|graduate degree)/.test(q) && grad.test(q)) return q.length < 90 ? { skip: true } : null;
+    if (!yesNo && grad.test(q) && /\bmajor\b/.test(q) && !choice(field)) {
+      const d = monthYear(edu.end);
+      return known(edu.field) && d ? { key: "majorAndDate", text: `${edu.field}, ${d.month ? MONTHS[d.month - 1] + " " : ""}${d.year}`, check: true } : ask("Not in your profile yet");
+    }
     const attends = /(what|which) (school|college|university).{0,30}(attend|enrol|go to)/.test(q);
     if (!attends && !yesNo && !/\b(did you )?(begin|began|started?)\b/.test(q) && grad.test(q) && /\b(date|when|year|month|expected|anticipated|what|select)\b/.test(q) && !/\b(before|after|between|by|prior)\b.{0,20}\b(20\d\d|may|june|dec)/.test(q)) {
       const d = monthYear(edu.end);
@@ -229,6 +236,7 @@
   const choice = (field) => Boolean(field.kind) && !/^(text|textarea|date)$/.test(field.kind);
 
   function contact(q, p, profile, field) {
+    q = q.replace(/\s*\((e\.?g|for example|example|ex)\b[^)]*\)?/g, "").trim(); // examples often hold a sample link
     const full = [p.firstName, p.lastName].filter(Boolean).join(" ");
     const job = lastJob(profile);
     const type = field.inputType;
@@ -240,6 +248,8 @@
     if (/(school|university|college|student|\.edu).{0,15}e-?mail/.test(q)) return text("schoolEmail", p.schoolEmail);
     if (/\be-?mail\b/.test(q) || type === "email") return text("email", p.email);
     if (/preferred full name/.test(q)) return text("fullName", full, { check: true });
+    if (/preferred (last|family|sur)\s?name/.test(q)) return field.required ? text("lastName", p.lastName, { check: true }) : { skip: true };
+    if (/^(other|company|employer|work|business|office|home) (phone|mobile|address|e-?mail|website|url)/.test(q) && !/^(home|other website)/.test(q)) return { skip: true };
     if (/preferred.{0,12}name|nick ?name|goes by|name you go by/.test(q)) return known(p.preferredName) ? text("preferredName", p.preferredName) : field.required ? text("preferredName", p.firstName, { check: true }) : { skip: true };
     if (/(company|employer|school|university|project|user|file|event|contact|team|account) ?name|name of/.test(q)) {
       if (/^(current |most recent |your )*(company|employer)/.test(q)) return text("employer", job.org);
@@ -251,11 +261,12 @@
     if (/^(your |legal |full |applicant |candidate |please enter your |what is your |first (and|&) last |first, last |print )*(legal |full )*name\b/.test(q) && q.length < 60) return text("fullName", full);
     if (/phone.{0,10}(device )?type|type of phone/.test(q)) return { key: "phoneType", text: "Mobile", prefer: [/mobile|cell/i], check: true };
     if (/extension/.test(q)) return { skip: true };
-    if (/(country|phone|region|dial\w*).{0,8}code/.test(q)) return { key: "phoneCode", text: "United States", aliases: ["United States of America"], prefer: [/^united states( of america)?\b(?!.*minor).*\+?1?\b/i, /^\+?1$/] };
+    if (/(country|phone|region|dial\w*).{0,8}code/.test(q)) return { key: "phoneCode", text: "United States", aliases: ["United States of America"], prefer: [/^\W*\(?\+?1\)?\s+united states( of america)?$/i, /^united states( of america)?\b(?!.*minor).*\+?1?\b/i, /^\+?1$/] };
+    if (choice(field) && /\b(phone|mobile|telephone)\b/.test(q)) return { key: "phoneCode", text: "United States", aliases: ["United States of America"], prefer: [/^\W*\(?\+?1\)?\s+united states( of america)?$/i, /^united states( of america)?\b(?!.*minor)/i, /^\+?1$/] };
     if (/\b(phone|mobile|cell|telephone)\b/.test(q) || type === "tel") return text("phone", p.phone);
     if (/address (line )?2|apartment|\bapt\b|suite|unit number|address line (3|two)/.test(q)) return { skip: true };
     if (/^(your |home |street |mailing |current |permanent |residential |full )*address( line)?( ?1| one)?( \(.*\))?$|^street\b/.test(q)) {
-      const whole = /permanent|full|mailing/.test(q) || (field.kind === "textarea");
+      const whole = field.alone || /permanent|full|mailing/.test(q) || (field.kind === "textarea");
       return whole && known(p.address1) ? { ...text("address", [p.address1, p.city, [p.stateCode, p.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")), check: !p.zip } : text("address1", p.address1);
     }
     if (/^(your |home |current )*(zip|postal|post ?code)/.test(q)) return text("zip", p.zip);
@@ -279,7 +290,7 @@
   // Choose from the options a question offers. Returns an index, or -1 when none clearly fits.
   function pick(answer, options) {
     const opts = options.map(clean);
-    const live = opts.map((o, i) => [o, i]).filter(([o]) => o && !/^(select|choose|please select|--|-$|search)/i.test(o));
+    const live = opts.map((o, i) => [o, i]).filter(([o]) => o && !/^(select|choose|please select|--|-$|search)|\bno (results|options|matches)\b/i.test(o));
     const first = (test) => (live.find(([o]) => test(o)) || [null, -1])[1];
     if (answer.exact) return first((o) => letters(o) === letters(answer.text));
     for (const re of answer.prefer || []) {

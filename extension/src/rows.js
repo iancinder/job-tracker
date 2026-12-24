@@ -5,6 +5,10 @@
   const D = JAF.dom, A = JAF.answers;
   const { all, visible, press, words, until, sleep, clean, norm, letters, userTouched } = D;
 
+  // Questions about a job that a resume does not answer. They belong to the block around them, not to the person.
+  const ABOUT = /^(company |employer |business |work |supervisor'?s? )?(phone|telephone|website|address|industry|supervisor|manager|city|town|state|province|region|zip|postal|county|country|street)\b|reason for leaving|may we contact|employment type|headline|^salary|starting (pay|salary)|ending (pay|salary)|hours per week|^(company|employer) /;
+  const TRAILING = /reason for leaving|may we contact|supervisor|^(company|employer) (phone|website|address|url)/;
+
   const ID_KEYS = {
     jobtitle: "title", title: "title", companyname: "org", company: "org", location: "location", currentlyworkhere: "current", startdate: "start", enddate: "end", roledescription: "desc", description: "desc",
     schoolname: "school", school: "school", degree: "degree", fieldofstudy: "field", discipline: "field", gradeaverage: "gpa", firstyearattended: "start", lastyearattended: "end",
@@ -38,7 +42,9 @@
   // Walk the page in order and gather fields into blocks.
   function gather(fields) {
     const rows = [], byGroup = new Map();
-    let open = null;
+    let open = null, pending = [];
+    const outside = new Set(); // questions already asked about the person; a second "City" after a block is the block's
+    const close = () => { for (const p of pending) { if (outside.has(norm(p.label))) open?.extra.push(p); else outside.add(norm(p.label)); } pending = []; open = null; };
     for (const f of fields) {
       const { type, group, key } = keyOf(f);
       if (group) {
@@ -48,12 +54,19 @@
         open = null;
         continue;
       }
-      const kind = WORK.has(key) ? "exp" : STUDY.has(key) ? "edu" : null;
-      if (!key) { if (open && !["check"].includes(f.kind)) open = null; continue; }
+      const q = norm(f.label);
+      const kind = WORK.has(key) ? "exp" : STUDY.has(key) ? "edu" : key === "current" ? (/work|employ|job|role/.test(q) ? "exp" : /attend|enrol|stud/.test(q) ? "edu" : null) : null;
+      if (open && (!key || key === "location") && ABOUT.test(q)) { if (TRAILING.test(q)) open.extra.push(f); else pending.push(f); continue; }
+      if (!key || (!open && key === "location")) { if (!open) outside.add(q); else if (f.kind !== "check") { close(); outside.add(q); } continue; }
+      // Address lines between a job's own questions are part of that job.
+      if (open && !(open.fields[key] || (kind && open.type && kind !== open.type))) for (const p of pending) { if (!open.fields.location && keyOf(p).key === "location" && /^(location|city)/.test(norm(p.label))) open.fields.location = p; else open.extra.push(p); }
+      else close();
+      pending = [];
       if (!open || (kind && open.type && kind !== open.type) || (open.fields[key] && key !== "location")) { open = { type: kind, fields: {}, extra: [] }; rows.push(open); }
       open.type ||= kind;
       if (open.fields[key]) open.extra.push(f); else open.fields[key] = f;
     }
+    close();
     return rows.filter((r) => {
       const has = (k) => Boolean(r.fields[k]), dated = ["start", "end", "startYear", "endYear", "current"].some(has);
       return r.type === "exp" ? has("title") && has("org") && (dated || has("desc")) : r.type === "edu" ? has("school") && (dated || has("degree") || has("field")) : false;
@@ -167,6 +180,8 @@
           else if (k === "location" && f.kind === "text" && f.get() && !f.required) { const was = f.get(); if (!userTouched(f.el) && fromResume(was)) { await f.clear(); note.fixed({ ...f, label }, was, "Cleared: your resume gives no location here"); } }
           else if (f.required && !f.get()) note.ask({ ...f, label }, "Not on your resume");
         }
+        const row = read(type).find((r) => anchor(r) === at);
+        for (const f of row?.extra || []) if (f.required && !f.get()) note.ask({ ...f, label: `${e.title || e.school}: ${f.label}` }, "Not on your resume");
         done.add(e);
       };
       for (const [r, e] of plan) await write(anchor(r), e);
