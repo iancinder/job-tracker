@@ -40,6 +40,8 @@ clear mismatches and rank the rest; do not narrow it to one specialty.
 - GitHub delays or skips scheduled runs, so expect a few updates a day, not exactly twelve.
 - Cornell list jobs link only to LinkedIn or Indeed, so closure can't be checked. The page hides those
   over 60 days old by default (`STALE_DAYS` in `docs/index.html`); the data keeps them.
+- A Workday job that search misses but Simplify lists keeps its board (`b`), so it is still read and checked.
+  Simplify's term and degree labels are only used while the description is unread.
 - Statuses live in each browser's local storage and do not sync.
 
 - Points in `fit.py` were fitted to 1,900 postings read and graded one by one, then checked on 1,200 others: 63% of

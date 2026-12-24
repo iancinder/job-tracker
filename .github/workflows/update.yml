@@ -39,4 +39,11 @@ jobs:
           git add docs/data
           git diff --cached --quiet && exit 0
           git commit -qm "Update jobs $(date -u +'%F %H:%M')"
-          git pull -q --rebase && git push -q
+          # Main can move during a run. Put these results on top of whatever is there now.
+          saved=$(git rev-parse HEAD)
+          for wait in 2 5 10 20 40; do
+            git fetch -q origin main && git reset -q --hard origin/main && git checkout -q "$saved" -- docs/data &&
+              { git diff --cached --quiet || git commit -qC "$saved"; } && git push -q origin HEAD:main && exit 0
+            sleep $wait
+          done
+          exit 1
