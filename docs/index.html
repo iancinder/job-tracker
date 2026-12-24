@@ -85,6 +85,7 @@ footer a{color:inherit}
   <div class="chips">
     <fieldset id="term"><legend>Term</legend></fieldset>
     <fieldset id="size"><legend>Company</legend></fieldset>
+    <fieldset id="age"><legend>Older posts</legend><label><input id="old" type="checkbox"><span>Show likely closed</span></label></fieldset>
     <button id="reset" hidden>Reset filters</button>
   </div>
   <p id="count" aria-live="polite"></p>
@@ -131,6 +132,12 @@ let bigExact=new Set(),bigStart=[];const bigMemo=new Map();
 function isBig(c){if(!bigMemo.has(c)){const n=plain(c||'');bigMemo.set(c,bigExact.has(n)||bigStart.some(b=>n===b||n.startsWith(b+' ')))}return bigMemo.get(c)}
 const texas=s=>/\bTX\b|texas|austin|round rock|cedar park/i.test(s);
 
+// The Cornell list links to LinkedIn or Indeed, so nothing confirms its jobs are still open. Of similar jobs
+// Simplify tracks, about 1 in 5 is still open after 60 days, so older ones are hidden unless asked for.
+const STALE_DAYS=60;
+const stale=j=>j.src==='Cornell ECE'&&!j.closed&&Date.now()-new Date((j.posted||j.seen).slice(0,10))>STALE_DAYS*DAY;
+const current=j=>ui.old||!stale(j)||!!st(j);
+
 const TABS=[['new','New',isNew],['all','All open',j=>!j.closed&&st(j)!=='no'],['saved','Saved',j=>st(j)==='saved'],['applied','Applied',j=>st(j)==='applied'],['interviewing','Interviewing',j=>st(j)==='interviewing'],['done','Closed out',j=>['rejected','no'].includes(st(j))],['filtered','Filtered out',null]];
 const tracked=t=>['saved','applied','interviewing','done'].includes(t);
 
@@ -162,7 +169,7 @@ function row(j){
   top.append(a);
   const L=j.loc||[], places=L.slice(0,3).join(' · ')+(L.length>3?` + ${L.length-3} more`:'');
   mid.append(top,el('div','co',j.company+(places?' · '+places:'')));
-  const bits=[j.area,(j.term||[]).join(', ')||'Term not stated',j.posted?'Posted '+ago(j.posted):'Found '+ago(j.seen),...(j.flags||[]).map(f=>f==='Clearance'?'Needs active clearance':'U.S. persons only'),j.src&&'via '+j.src,j.closed&&'No longer listed'].filter(Boolean);
+  const bits=[j.area,(j.term||[]).join(', ')||'Term not stated',j.posted?'Posted '+ago(j.posted):'Found '+ago(j.seen),...(j.flags||[]).map(f=>f==='Clearance'?'Needs active clearance':'U.S. persons only'),j.src&&'via '+j.src,j.closed&&'No longer listed',stale(j)&&'May be closed'].filter(Boolean);
   mid.append(el('div','meta',bits.join(' · ')));
   if(j.why){const w=el('div','meta');w.append(el('b','','Filtered: '+j.why));mid.append(w)}
   if(j.grad)mid.append(el('div','meta','“'+j.grad+'”'));
@@ -176,17 +183,17 @@ function row(j){
 function draw(){
   const nav=$('tabs');nav.replaceChildren();
   for(const [k,name,f] of TABS){
-    const n=k==='filtered'?null:tracked(k)?Object.values(mine).filter(m=>k==='done'?['rejected','no'].includes(m.s):m.s===k).length:jobs.filter(j=>f(j)&&pass('term',j)&&pass('size',j)).length;
+    const n=k==='filtered'?null:tracked(k)?Object.values(mine).filter(m=>k==='done'?['rejected','no'].includes(m.s):m.s===k).length:jobs.filter(j=>f(j)&&current(j)&&pass('term',j)&&pass('size',j)).length;
     const b=el('button','',n==null?name:`${name} ${n.toLocaleString()}`);b.id='tab-'+k;b.setAttribute('role','tab');b.setAttribute('aria-selected',tab===k);
     b.onclick=async()=>{tab=k;shown=PAGE;if(k==='filtered'&&!filtered){try{filtered=await get('filtered.json')}catch{$('warn').textContent='Could not load the filtered jobs. Try again in a minute.'}}draw()};nav.append(b);
   }
   const by=(a,b)=>(b.seen>a.seen)-(b.seen<a.seen)||((b.posted||'')>(a.posted||''))-((b.posted||'')<(a.posted||''))||RANK[a.tier]-RANK[b.tier];
-  const rows=pool().filter(match).sort($('sort').value==='fit'?(a,b)=>RANK[a.tier]-RANK[b.tier]||by(a,b):by);
+  const found=pool().filter(match), rows=(tracked(tab)||tab==='filtered'?found:found.filter(current)).sort($('sort').value==='fit'?(a,b)=>RANK[a.tier]-RANK[b.tier]||by(a,b):by);
   $('list').replaceChildren(...rows.slice(0,shown).map(row));
   if(!rows.length)$('list').append(el('li','empty',tab==='new'?'Nothing new with these filters. Check All open, or come back later.':'No jobs match here.'));
-  $('count').textContent=`${rows.length.toLocaleString()} ${rows.length===1?'job':'jobs'}`+(rows.length>shown?`, showing ${shown}`:'');
+  $('count').textContent=`${rows.length.toLocaleString()} ${rows.length===1?'job':'jobs'}`+(rows.length>shown?`, showing ${shown}`:'')+(found.length>rows.length?`. ${(found.length-rows.length).toLocaleString()} more from LinkedIn and Indeed hidden: over ${STALE_DAYS} days old, so likely closed.`:'');
   $('more').hidden=rows.length<=shown;
-  const fresh=jobs.filter(isNew), hit=fresh.filter(j=>pass('term',j)&&pass('size',j)), n=hit.length, strong=hit.filter(j=>j.tier==='strong').length;
+  const fresh=jobs.filter(j=>isNew(j)&&current(j)), hit=fresh.filter(j=>pass('term',j)&&pass('size',j)), n=hit.length, strong=hit.filter(j=>j.tier==='strong').length;
   $('head').textContent=n?`${n.toLocaleString()} new ${n===1?'job':'jobs'}, ${strong.toLocaleString()} strong`:fresh.length?'Nothing new in this view':'You’re all caught up';
   $('seen').hidden=!fresh.length;$('seen').textContent=`Mark all ${fresh.length.toLocaleString()} as seen`;
 }
@@ -194,7 +201,7 @@ const get=async f=>{const r=await fetch('data/'+f+'?t='+Math.floor(Date.now()/6e
 function label(id){
   const f=FILTERS[id],p=picked[id];
   if(f.all){const names=f.opts.filter(o=>p.has(o[0])).map(o=>o[1]);$(id).querySelector('summary').textContent=!names.length?f.all:names.length<3?names.join(', '):names.length+' selected';$(id).classList.toggle('on',!!names.length)}
-  $('reset').hidden=Object.keys(FILTERS).every(k=>{const d=FILTERS[k].first||[];return !picked[k]||(picked[k].size===d.length&&d.every(x=>picked[k].has(x)))});
+  $('reset').hidden=!ui.old&&Object.keys(FILTERS).every(k=>{const d=FILTERS[k].first||[];return !picked[k]||(picked[k].size===d.length&&d.every(x=>picked[k].has(x)))});
 }
 function build(id){
   const f=FILTERS[id],box=f.all?$(id).querySelector('div'):$(id);
@@ -220,12 +227,14 @@ async function start(){
   $('warn').textContent=[hrs>26?`The tracker hasn’t updated in ${Math.round(hrs)} hours, so new jobs may be missing.`:'',...h.warnings].filter(Boolean).join(' ');
   FILTERS.area.opts=[...new Set(jobs.map(j=>j.area))].sort().map(a=>[a,a,j=>j.area===a]);
   if(ui.sort==='fit')$('sort').value='fit';
+  $('old').checked=!!ui.old;
   Object.keys(FILTERS).forEach(build);
-  if(!jobs.some(isNew))tab='all';
+  if(!jobs.some(j=>isNew(j)&&current(j)))tab='all';
   draw();
 }
 $('sort').onchange=()=>{ui.sort=$('sort').value;save('jt.ui',ui);shown=PAGE;draw()};
-$('reset').onclick=()=>{for(const id in FILTERS){const d=FILTERS[id].first||[];picked[id]=new Set(d);delete ui[id];for(const c of $(id).querySelectorAll('input'))c.checked=d.includes(c.value);label(id)}save('jt.ui',ui);shown=PAGE;draw()};
+$('old').onchange=()=>{ui.old=$('old').checked;save('jt.ui',ui);label('size');shown=PAGE;draw()};
+$('reset').onclick=()=>{delete ui.old;$('old').checked=false;for(const id in FILTERS){const d=FILTERS[id].first||[];picked[id]=new Set(d);delete ui[id];for(const c of $(id).querySelectorAll('input'))c.checked=d.includes(c.value);label(id)}save('jt.ui',ui);shown=PAGE;draw()};
 document.addEventListener('click',e=>{for(const d of document.querySelectorAll('.pick[open]'))if(!d.contains(e.target))d.open=false});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')for(const d of document.querySelectorAll('.pick[open]')){d.open=false;d.querySelector('summary').focus()}});
 let wait;$('q').oninput=()=>{clearTimeout(wait);wait=setTimeout(()=>{shown=PAGE;draw()},150)};
