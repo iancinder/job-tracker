@@ -232,7 +232,7 @@
   function summary() {
     const n = [...items.values()].filter((i) => i.state === "ask").length;
     if (!items.size) return site.name === "Workday" ? "Nothing to fill in on this step." : "Nothing to fill in here.";
-    const then = document.querySelector("[data-automation-id=pageFooterNextButton]") ? "press Save and Continue. I fill in the next page too." : "submit it yourself.";
+    const then = document.querySelector("[data-automation-id=pageFooterNextButton], [data-automation-id=bottom-navigation-next-button]") ? "press Save and Continue. I fill in the next page too." : "submit it yourself.";
     return n ? `Done, except for ${n} ${n === 1 ? "item" : "items"} below. Check it over, then ${then}` : `Done. Check it over, then ${then}`;
   }
 
