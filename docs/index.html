@@ -390,7 +390,7 @@ function row(j){
   if(j.loc?.length)co.title=j.loc.join('\n');
   mid.append(top,co);
   const p=posted(j), late=p&&isNew(j)&&new Date(day(j.seen))-new Date(p)>7*DAY;
-  const bits=[j.area,(j.term||[]).join(', ')||'Term not stated',p?'Posted '+ago(p)+(late?', found '+ago(j.seen):''):j.seen&&'Found '+ago(j.seen),...(j.flags||[]).map(f=>f==='Clearance'?'Mentions active clearance':'May require U.S. person status'),j.src&&`via ${j.src} list`].filter(Boolean);
+  const bits=[j.area,(j.term||[]).join(', ')||'Term not stated',p?'Posted '+ago(p)+(late?', found '+ago(j.seen):''):j.seen&&'Found '+ago(j.seen)+' (no posting date)',...(j.flags||[]).map(f=>f==='Clearance'?'Mentions active clearance':'May require U.S. person status'),j.src&&`via ${j.src} list`].filter(Boolean);
   const meta=el('div','meta',bits.join(' · ')), state=j.closed?'No longer listed':j.gone?'No longer in the tracker':stale(j)?'Likely closed':'';
   if(state)meta.prepend(el('b','',state),' · ');
   mid.append(meta);
@@ -398,7 +398,7 @@ function row(j){
   if(j.grad)mid.append(el('div','meta','From the posting: “'+j.grad+'”'));
   const mark=el('div','meta'), m=mine[j.id];
   const say=()=>{const t=track[j.id]||{}, twin=twins.get(same(j));
-    mark.textContent=m?.s?({interviewing:'Moved to Interviewing',no:'Hidden'}[m.s]||STAT[m.s]||m.s)+' '+ago(m.s==='applied'&&t.applied||m.on)+(t.applied&&m.s!=='applied'?' · Applied '+ago(t.applied):''):[t.opened&&'Opened '+ago(t.opened),twin&&`Same title here: ${(STAT[twin.s]).toLowerCase()} ${ago(twin.on)}`].filter(Boolean).join(' · ')};
+    mark.textContent=m?.s?({interviewing:'Moved to Interviewing',no:'Hidden'}[m.s]||STAT[m.s]||m.s)+' '+ago(m.s==='applied'&&t.applied||m.on)+(t.applied&&m.s!=='applied'?' · Applied '+ago(t.applied):''):[t.opened&&'You viewed this '+ago(t.opened),twin&&`Same title here: ${(STAT[twin.s]).toLowerCase()} ${ago(twin.on)}`].filter(Boolean).join(' · ')};
   say();mid.append(mark);
   if(m?.s&&m.s!=='no')mid.append(noteBox(j));
   let acts=actions(j);
