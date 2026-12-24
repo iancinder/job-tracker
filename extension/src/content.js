@@ -21,7 +21,8 @@
 
   function report() {
     const status = { type: "status", frame, site: site?.name || "", host: location.hostname, phase, message, items: [...items.values()].map(({ id, label, state, was, now, why }) => ({ id, label, state, was, now, why })) };
-    if (isTop) JAF.panel.show(status, async (c) => command(c)); else ask(status);
+    if (isTop) JAF.panel.show(status, async (c) => command(c));
+    else { window.top.postMessage({ autofillFrame: frame }, "*"); ask(status); } // the hello tells the panel which frame this is
   }
 
   async function command(c) {
@@ -45,7 +46,6 @@
       el.scrollIntoView({ block: "center", behavior: "instant" });
       window.focus();
       f.el.focus?.({ preventScroll: true });
-      if (!isTop) window.top.postMessage({ autofillFrame: frame }, "*");
       const { left, top, right, bottom } = el.getBoundingClientRect();
       return { left, top, right, bottom }; // so the panel can get out of the way
     }
