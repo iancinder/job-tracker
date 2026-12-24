@@ -268,6 +268,7 @@ def main():
                 debut.add(k)
         for j in jobs:
             j["b"] = k
+            j["title"] = " ".join(j["title"].split())  # some sites use spaces that the rules don't match
             found.setdefault(j["id"], j)
     broken = [h["name"] or k for k, h in status.items() if h["fails"] >= 3 and h["n"] > 0]
     if broken:
