@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from tracker import main as M
+from tracker import main as M, net
 from tracker.classify import RULES
 from tracker.net import Gone, Pace, fetch, workday_pace
 
@@ -127,6 +127,15 @@ class Descriptions(unittest.TestCase):
         hidden = job(2, title="Firmware Intern", why="Not an engineering role")
         out = self.update([hidden], [], {"2": "Must be graduating in 2027"})
         self.assertEqual(out["2"].get("nodesc"), 1)
+
+
+class Turns(unittest.TestCase):
+    def test_busy_hosts_are_spaced_out(self):
+        host, waits = "boards-api.greenhouse.io", []
+        with patch.dict(net._due, clear=True), patch.object(net.time, "monotonic", lambda: 100.0), patch.object(net.time, "sleep", waits.append):
+            for h in (host, "example.com", host, host):
+                net.take_turn(h)
+        self.assertEqual([round(w, 2) for w in waits], [0, 0.15, 0.3])
 
 
 class Repeats(unittest.TestCase):
