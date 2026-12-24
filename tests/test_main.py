@@ -8,6 +8,7 @@ from unittest.mock import patch
 from urllib.error import HTTPError
 
 from tracker import main as M
+from tracker.classify import RULES
 from tracker.net import Gone, fetch, workday_pace
 
 BOARD = "workday:acme/wd1/Jobs"
@@ -16,7 +17,7 @@ SITE = "https://acme.wd1.myworkdayjobs.com"
 
 def job(n, **more):
     return dict(id=f"workday:acme/JR{n}", title="Firmware Intern", company="Acme", loc=["Austin, TX"], url=f"{SITE}/Jobs/job/Austin/X_JR{n}",
-                posted="2026-12-01", b=BOARD, term=[], area="Embedded / firmware", tier="strong", seen="2026-12-01T00:00Z") | more
+                posted="2026-12-01", b=BOARD, term=[], area="Embedded / firmware", tier="strong", seen="2026-12-01T00:00Z", v=RULES) | more
 
 
 class Descriptions(unittest.TestCase):
@@ -58,6 +59,16 @@ class Descriptions(unittest.TestCase):
         self.update([job(1)], listed, {"1": ""})
         self.assertEqual(self.asked, [])
 
+    def test_new_rules_read_jobs_again(self):
+        listed = [dict(job(1), detail="JR1")]
+        out = self.update([job(1, v=0)], listed, {"1": "Must be graduating in 2027"})
+        self.assertEqual(out["1"]["why"], "Graduation date doesn't fit")
+        # When it can't be read now, what an earlier run learned stays, and the next run tries again.
+        for saved in (job(1, v=0, grad="Graduating in May 2028", tx=9), job(1, v=0, why="Graduate students only")):
+            out = self.update([saved], listed, {})
+            self.assertEqual({k: out["1"].get(k) for k in ("v", "grad", "tx", "why")}, {"v": 0, "grad": saved.get("grad"), "tx": saved.get("tx"), "why": saved.get("why")})
+            self.assertNotIn("nodesc", out["1"])
+
     def test_descriptions_have_their_own_time(self):
         self.update([], [], {}, "--workday-seconds", "5", "--detail-seconds", "900")
         self.assertGreater(self.left, 800)
@@ -73,6 +84,26 @@ class Descriptions(unittest.TestCase):
                 fetch(SITE)
             with answer(b"<html>Blocked</html>"), self.assertRaises(RuntimeError):
                 fetch(SITE)
+
+
+class Repeats(unittest.TestCase):
+    def ids(self, *jobs):
+        return sorted(j["id"][-1] for j in M.drop_repeats(jobs))
+
+    def test_same_opening_listed_twice(self):
+        self.assertEqual(self.ids(job(1, h="a"), job(2, h="a", loc=["Austin, TX, United States of America"])), ["1"])
+
+    def test_different_openings_stay(self):
+        for other in (dict(h="b"), dict(h="a", loc=["Dallas, TX"]), dict(h="a", title="Firmware Intern, Radios"), dict(h="a", closed="2026-12-02")):
+            self.assertEqual(self.ids(job(1, h="a"), job(2, **other)), ["1", "2"], other)
+        self.assertEqual(self.ids(job(1), job(2)), ["1", "2"])  # no description, so no way to tell
+
+    def test_company_page_beats_a_list(self):
+        listed = job(2, src="Cornell ECE", b=None, company="Acme, Inc.")
+        self.assertEqual(self.ids(job(1), listed), ["1"])
+        self.assertEqual(self.ids(job(1, closed="2026-12-02"), listed), ["1"])  # the list just hasn't noticed
+        self.assertEqual(self.ids(job(1, closed="2026-12-02"), listed | {"loc": ["Dallas, TX"]}), ["1", "2"])
+        self.assertEqual(self.ids(job(1), listed | {"title": "Power Intern"}), ["1", "2"])
 
 
 if __name__ == "__main__":
