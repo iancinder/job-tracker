@@ -68,7 +68,7 @@
   }
   const keyFor = (el) => el?.id ? `#${el.id}` : el; // survives a site rebuilding the same box
   function put(field, stateName, extra = {}) {
-    const key = keyFor(field.el) || `x${++ids}`;
+    const key = field.key || keyFor(field.el) || `x${++ids}`;
     const old = items.get(key);
     if (old) old.field = field;
     // A later pass that finds our own value in place must not hide that it was corrected earlier.
@@ -89,6 +89,9 @@
     if (f.kind === "dateparts") return a.iso ? (/\//.test(now) ? now === `${a.iso.slice(5, 7)}/${a.iso.slice(0, 4)}` : now === a.iso.slice(0, 4)) : false;
     if (f.kind === "check") return a.yes === true;
     if (/^(text|textarea|date)$/.test(f.kind)) {
+      // A box that wants a whole date: the right month and year is all the resume can confirm.
+      const day = a.iso && (/^(\d\d)\/\d\d\/(\d{4})$/.exec(now) || /^(\d{4})-(\d\d)-\d\d$/.exec(now));
+      if (day) return [`${day[2]}-${day[1]}`, `${day[1]}-${day[2]}`].includes(a.iso);
       const want = JAF.fields.asText(a);
       return D.same(now, want, f.inputType) || /linkedin|github|website/.test(a.key) && bareUrl(now) === bareUrl(want) || Boolean(a.iso) && [a.iso, a.iso.split("-").reverse().join("/"), a.text].includes(now);
     }
@@ -219,6 +222,7 @@
   async function pass() {
     newStep(); // the next step can arrive while the last one is still finishing
     const from = JAF.fields.scope(site.known);
+    await JAF.rows.expand(from);
     const handled = await JAF.rows.fillRows({ from, profile, use, note, fromResume, done: rowsDone });
     let count = 0;
     const fields = JAF.fields.collect(from);
@@ -231,7 +235,7 @@
         continue;
       }
       count++;
-      if (/^(technical |key |relevant )*skills?\b/.test(norm(f.label)) && norm(f.label).length < 40 || f.el.closest("[data-automation-id=formField-skills]")) { await skills(f); report(); continue; }
+      if (/^((what )?(technical |key |relevant )*skills?\b)/.test(norm(f.label)) && norm(f.label).length < 40 || f.el.closest("[data-automation-id=formField-skills]")) { await skills(f); report(); continue; }
       const a = answer(f), now = f.get();
       seen.set(f.el, { want: null, tries: 0 });
       if (userTouched(f.el)) continue;

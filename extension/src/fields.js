@@ -97,6 +97,8 @@
     const hidden = [...(el.parentElement?.querySelectorAll("input[type=hidden]") || [])].find((h) => /^selected/i.test(h.name || h.id));
     const get = () => {
       if (hidden && !hidden.value) return "";
+      // SuccessFactors can keep the choice in the tooltip and leave the box itself empty.
+      if (el.classList.contains("rcmpaginatedselectinput")) { const t = clean(el.value) || clean(el.title); return /^(no selection|select|choose)\b/i.test(t) || t === clean(el.placeholder) || norm(t) === norm(label) ? "" : t; }
       const chosen = box.querySelector("[class*='single-value'], [class*='singleValue']");
       const many = [...box.querySelectorAll("[class*='multi-value__label'], [class*='multiValue']")].map(words);
       if (chosen && /^(select|choose)\b/i.test(words(chosen))) return clean(el.value);
@@ -128,7 +130,8 @@
           key(el, term.at(-1));
           D.rawSet(el, term);
           key(el, term.at(-1), "keyup"); // some boxes search on key presses, not on input
-          await until(() => { const o = openOptions(el); return o.length ? o.map(optionText).join("|") !== before : Date.now() - typed > 900 && nothing(); }, 2500);
+          const changed = () => { const o = openOptions(el); return o.length ? o.map(optionText).join("|") !== before : Date.now() - typed > 900 && nothing(); };
+          await until(changed, 2500);
           await sleep(250); // let a late server answer replace the first list
           options = openOptions(el);
           done = options.length ? await take(options) : null;
@@ -144,8 +147,8 @@
 
   // Workday and similar: a button that opens a list.
   function listField(el) {
-    const label = labelOf(el);
-    const get = () => { const t = clean((el.querySelector("[data-placeholder]") || el).textContent); return /^[-–—\s]*(select( (one|an option|a \w+))?|choose( one)?|please select)?[-–—.…\s]*$/i.test(t) ? "" : t; };
+    const label = labelOf(el.closest(".select2-container")?.previousElementSibling?.labels?.length ? el.closest(".select2-container").previousElementSibling : el);
+    const get = () => { const face = (el.querySelector("[data-placeholder], .select2-selection__rendered") || el).cloneNode(true); face.querySelectorAll(".select2-selection__clear").forEach((x) => x.remove()); const t = clean(face.textContent); return /^[-–—\s]*(select( (one|an option|a \w+))?|choose( one)?|please select)?[-–—.…\s]*$/i.test(t) ? "" : t; };
     return {
       kind: "list", el, box: el, label: label.replace(/\s*[-–—]*\s*select( one| an option)?[-–—]*\s*(required)?$/i, "") || label, required: requiredOf(el, label) || /required/i.test(el.getAttribute("aria-label") || ""), get,
       set: async (a) => {
@@ -153,11 +156,12 @@
         if (!options) return fail("The list did not open");
         let texts = options.map(optionText), i = pick(a, texts);
         // Long lists come with their own search box.
-        const search = i < 0 && a.text && all("input", el.parentElement).concat(all("input", options[0].closest("[role=listbox], ul, [id]")?.parentElement || el)).find((x) => x.type !== "hidden" && visible(x) && x !== el);
+        const search = i < 0 && a.text && all("input", el.parentElement).concat(all("input", options[0].closest(".select2-dropdown") || options[0].closest("[role=listbox], ul, [id]")?.parentElement || el)).find((x) => x.type !== "hidden" && visible(x) && x !== el);
         for (const term of search ? [a.text, ...(a.search || []), ...(a.aliases || [])].slice(0, 5) : []) {
-          D.rawSet(search, term); key(search, "a", "keyup");
+          key(search, "a"); D.rawSet(search, term); key(search, "a", "keyup");
           await sleep(450);
-          options = openOptions(el); texts = options.map(optionText); i = pick(a, texts);
+          const look = () => { options = openOptions(el); texts = options.map(optionText); return (i = pick(a, texts)) >= 0; };
+          await until(look, el.closest(".select2-container") ? 2200 : 0); // select2 usually asks a server
           if (i >= 0) break;
         }
         if (i < 0) { key(el, "Escape"); if (el.getAttribute("aria-expanded") === "true") press(el); await sleep(80); return { ...fail("None of the choices clearly matches"), options: texts }; }
@@ -169,7 +173,7 @@
   }
 
   // A pill's own words, without its remove icon.
-  const pillText = (p) => { const copy = p.cloneNode(true); copy.querySelectorAll("[data-automation-id=DELETE_charm]").forEach((x) => x.remove()); return clean(copy.textContent); };
+  const pillText = (p) => { const copy = p.cloneNode(true); copy.querySelectorAll("[data-automation-id=DELETE_charm], .select2-selection__choice__remove").forEach((x) => x.remove()); return clean(copy.textContent); };
 
   // Workday's search box with pills: school, field of study, skills, how did you hear.
   function promptField(box) {
@@ -217,6 +221,47 @@
     };
   }
 
+  // select2 with several choices, each drawn as a tag: skills, languages.
+  function tagsField(select, wrap) {
+    const el = wrap.querySelector("input.select2-search__field") || wrap, label = labelOf(select);
+    const pills = () => [...wrap.querySelectorAll(".select2-selection__choice")];
+    const get = () => pills().map(pillText).join(", ");
+    async function choose(a, term) {
+      const count = pills().length;
+      const input = () => wrap.querySelector("input.select2-search__field") || document.querySelector(".select2-container--open input.select2-search__field");
+      if (el.getAttribute("aria-expanded") !== "true") press(wrap.querySelector(".select2-selection"));
+      const box = await until(input, 800);
+      if (box) { box.focus({ preventScroll: true }); key(box, term.at(-1)); D.rawSet(box, term); key(box, term.at(-1), "keyup"); } // a key press first: select2 ignores typing after a cancelled key
+      let texts = [], i = -1;
+      await until(() => { texts = openOptions(el).map(optionText); i = pick(a, texts); return i >= 0; }, 2500);
+      if (i >= 0) { const o = openOptions(el)[i]; if (o.getAttribute("aria-selected") !== "true") press(o); }
+      return { ok: i >= 0 && Boolean(await until(() => pills().length > count, 1000)), shown: texts[i], options: texts };
+    }
+    const shut = async () => { const box = wrap.querySelector("input.select2-search__field"); if (box) { if (box.value) D.rawSet(box, ""); key(box, "Escape"); box.blur(); } await sleep(60); };
+    return {
+      kind: "prompt", el, source: select, box: wrap, label, required: requiredOf(select, label), get, pills,
+      set: async (a) => { for (const t of [asText(a), ...(a.search || []), ...(a.aliases || [])].filter(Boolean).slice(0, 5)) { const r = await choose(a, t); await shut(); if (r.ok) return r; } return fail("None of the choices clearly matches"); },
+      add: async (text) => { const r = await choose({ key: "skill", text }, text); await shut(); return r.ok; },
+      remove: async (p) => { press(p.querySelector(".select2-selection__choice__remove") || p); await sleep(80); await shut(); },
+    };
+  }
+
+  // Oracle draws choices as pills: buttons that act as radios, with no real radio behind them.
+  function pillsField(box, pills) {
+    const label = labelOf(box, true) || clean(box.getAttribute("aria-label"));
+    const on = (b) => b.getAttribute("aria-checked") === "true" || b.getAttribute("aria-pressed") === "true";
+    const text = (b) => clean(b.innerText || b.textContent) || clean(b.getAttribute("aria-label"));
+    return {
+      kind: "radio", el: pills[0], els: pills, box, label, required: requiredOf(box, label), get: () => pills.filter(on).map(text).join(", "),
+      set: async (a) => {
+        const texts = pills.map(text), i = pick(a, texts);
+        if (i < 0) return { ...fail("None of the choices clearly matches"), options: texts };
+        if (!on(pills[i])) press(pills[i]); // pressing a chosen pill clears it
+        return { ok: Boolean(await until(() => on(pills[i]), 800)), shown: texts[i], options: texts };
+      },
+    };
+  }
+
   function selectField(el) {
     const label = labelOf(el);
     return {
@@ -242,7 +287,7 @@
     const label = labelOf(box === el.parentElement ? el : box, true) || labelOf(el, true);
     return {
       kind: multi ? "checks" : "radio", el, els, box: box || el, label, required: els.some((e) => requiredOf(e, label)),
-      get: () => els.filter((e) => e.checked).map(choiceText).join(", "),
+      get: () => els.filter((e) => e.checked).map(choiceText).filter((t) => !/^no selection$/i.test(t)).join(", "),
       set: async (a) => {
         const texts = els.map(choiceText), i = pick(a, texts);
         if (i < 0) return { ...fail("None of the choices clearly matches"), options: texts };
@@ -319,6 +364,19 @@
       if (m.parentElement?.closest("[data-automation-id=multiSelectContainer]") || !visible(m)) continue;
       add(promptField(m), ...m.querySelectorAll("input, button"));
     }
+    for (const box of all("[role=radiogroup], .cx-select-pills-container", from)) {
+      const pills = all("button[role=radio], button[aria-pressed]", box).filter(visible);
+      if (pills.length > 1 && !box.querySelector("input:not([type=hidden])")) add(pillsField(box, pills), ...pills);
+    }
+    // select2 hides the real dropdown. One that already holds its choices is set directly; one that asks a server is worked through its list.
+    for (const select of all("select.select2-hidden-accessible", from)) {
+      const wrap = select.nextElementSibling;
+      if (!wrap?.matches(".select2-container") || !visible(wrap) || select.disabled) continue;
+      const face = wrap.querySelector(".select2-selection"), inside = wrap.querySelectorAll("input, [role=combobox]");
+      if (select.multiple) add(tagsField(select, wrap), select, ...inside);
+      else if ([...select.options].filter((o) => clean(o.text)).length > 1) used.add(face);
+      else if (face) add({ ...listField(face), source: select }, select, ...inside);
+    }
     const controls = all("input, select, textarea, button, [role=button][aria-controls][aria-expanded], [role=combobox]:not(input):not(select), div[aria-haspopup=listbox], span[aria-haspopup=listbox]", from);
     const groups = new Map();
     for (const el of controls) {
@@ -368,8 +426,15 @@
       const label = above && above !== own ? `${above} (${own})` : own;
       return { kind: "check", el, box: el.labels?.[0] || el.parentElement, label, required: requiredOf(el, label), get: () => el.checked ? "Yes" : "", set: async (a) => typeof a.yes === "boolean" ? { ok: await setChecked(el, a.yes), shown: a.yes ? "Checked" : "Not checked" } : fail("Not in your profile yet") };
     }).filter(Boolean);
-    const place = (f) => f.el;
-    return list.sort((a, b) => a === b ? 0 : place(a).compareDocumentPosition(place(b)) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1);
+    // Boxes in different web components cannot be compared directly, so compare the outermost components that differ.
+    const path = new Map(list.map((f) => { const p = [f.el]; for (let h; (h = p[0].getRootNode().host);) p.unshift(h); return [f, p]; }));
+    return list.sort((a, b) => {
+      if (a === b) return 0;
+      const p = path.get(a), q = path.get(b);
+      let i = 0;
+      while (p[i] === q[i] && p[i + 1] && q[i + 1]) i++;
+      return p[i].compareDocumentPosition(q[i]) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+    });
   }
 
   JAF.fields = { collect, scope, asText, pillText };

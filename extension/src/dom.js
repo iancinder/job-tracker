@@ -77,7 +77,7 @@
         const t = good(words(heading && l.contains(heading) ? heading : l));
         if (t) return t;
       }
-      const t = good(ariaLabel(el));
+      const t = good(ariaLabel(el)) || good(clean(root(el).host?.getAttribute("accessible-name"))); // SAP's own date boxes
       if (t) return t;
     }
     const own = el.closest("[role=radiogroup],[role=group],fieldset");
@@ -119,7 +119,7 @@
   }
 
   // Set while the extension is typing, so its own events are not mistaken for the person's.
-  const state = { busy: 0 };
+  const state = { busy: 0, soft: 0 }; // soft: pressing a block's own Save or Add, which the site may handle as a submit event
   const touched = new WeakSet(), touchedIds = new Set(); // ids too, because some sites rebuild a box after an edit
   for (const type of ["input", "change"]) {
     document.addEventListener(type, (e) => {
@@ -131,14 +131,14 @@
   const quiet = () => until(() => Date.now() - lastKey > 1200, 20000, 200); // do not move the cursor while the person types
   const userTouched = (el) => touched.has(el) || Boolean(el.id) && touchedIds.has(el.id);
   // Belt and braces: a native submit cannot go through while the extension is acting.
-  window.addEventListener("submit", (e) => { if (state.busy) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  window.addEventListener("submit", (e) => { if (state.busy || state.soft) e.preventDefault(); if (state.busy) e.stopImmediatePropagation(); }, true);
 
   const NEVER = /\b(submit|send application|apply now|finish|complete application|save and continue|continue|next|sign in|log ?in|create account|withdraw)\b/i;
   function press(el) {
     if (!el) return false;
     const control = el.closest("button, a, input[type=submit], [role=button]") || el;
     const name = `${control.getAttribute("aria-label") || ""} ${control.value && control.matches("input[type=submit]") ? control.value : ""} ${control.children.length < 6 ? control.textContent : ""} ${control.getAttribute("data-automation-id") || ""}`;
-    if (!el.matches("[role=option], li, option, label, input[type=radio], input[type=checkbox]") && !control.dataset.jafOption && NEVER.test(name)) return false;
+    if (!el.matches("[role=option], [role=radio], .cx-select__list-item, li, option, label, input[type=radio], input[type=checkbox]") && !control.dataset.jafOption && NEVER.test(name)) return false;
     el.scrollIntoView?.({ block: "nearest" });
     const init = { bubbles: true, cancelable: true, composed: true, button: 0, view: window };
     el.dispatchEvent(new PointerEvent("pointerdown", { ...init, pointerId: 1, isPrimary: true }));
@@ -161,9 +161,9 @@
 
   function key(el, name, type = "keydown") {
     const codes = { Enter: 13, Escape: 27, ArrowDown: 40, Tab: 9 };
-    const code = codes[name] ?? name.charCodeAt(0);
+    const code = codes[name] ?? name.toUpperCase().charCodeAt(0); // a lower-case letter's own number is a function key's (s is F4)
     // Workday reads keyCode. It must go in here: a property defined on the event would be visible only to the extension.
-    const e = new KeyboardEvent(type, { key: name, code: codes[name] ? name : `Digit${name}`, keyCode: code, which: code, bubbles: true, cancelable: true, composed: true });
+    const e = new KeyboardEvent(type, { key: name, code: codes[name] ? name : `${/\d/.test(name) ? "Digit" : "Key"}${name.toUpperCase()}`, keyCode: code, which: code, bubbles: true, cancelable: true, composed: true });
     el.dispatchEvent(e);
   }
 
@@ -214,8 +214,11 @@
   }
 
   // Lists that belong to a dropdown, across the job sites and the common widget libraries.
-  const OPTION = "[role=option], [data-automation-id=promptOption], [data-automation-id=promptLeafNode], .select__option, .select2-results__option, .dropdown-results > div, .dropdown-location, .chosen-results li, .ui-menu-item, .pac-item, [class*='MenuItem']";
-  function openOptions(el) {
+  const OPTION = "[role=option], [data-automation-id=promptOption], [data-automation-id=promptLeafNode], .select__option, .select2-results__option, .cx-select__list-item, .dropdown-results > div, .dropdown-location, .chosen-results li, .ui-menu-item, .pac-item, [class*='MenuItem']";
+  // "Searching…" and "could not be loaded" are drawn as if they were choices.
+  const NOTICE = ".select2-results__message, .loading-results, .cx-select__no-results";
+  const openOptions = (el) => optionsOf(el).filter((o) => !o.matches(NOTICE));
+  function optionsOf(el) {
     const outer = el.closest("[aria-owns], [aria-haspopup=listbox]");
     const ids = [el.getAttribute("aria-controls"), outer?.getAttribute("aria-owns"), outer?.getAttribute("aria-controls"), el.getAttribute("aria-owns"), el.querySelector?.("input")?.getAttribute("aria-controls")].filter(Boolean).join(" ").split(/\s+/);
     for (const id of ids) {

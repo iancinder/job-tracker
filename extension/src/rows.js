@@ -15,14 +15,14 @@
     "start-month": "startMonth", "start-year": "startYear", "end-month": "endMonth", "end-year": "endYear",
   };
   const LABELS = [
-    ["current", /^(i )?(am )?currently (work|employ|attend|enrol|stud)|^(this is my )?current (job|position|role|employer)\??$|^(i )?(am )?still (work|attend|a student|student)|^present$/],
+    ["current", /^(i )?(am )?currently (work|employ|attend|enrol|stud)|^(this is my )?current (job|position|role|employer)\??$|^(i )?(am )?still (work|attend|a student|student)|^is (this )?(a |my |your |the )?current (position|job|role|employer)|^present( employer)?$/],
     ["startMonth", /^(start|from)( date)?:? ?month|^month started/], ["startYear", /^(start|from)( date)?:? ?year|^year started/],
     ["endMonth", /^(end|to)( date)?:? ?month/], ["endYear", /^(end|to)( date)?:? ?year/],
-    ["start", /^(start|from|begin|date from|first year)\b/], ["end", /^(end|to|until|date to|last year)\b|^graduation (date|year)$|^expected graduation( date)?$/],
+    ["start", /^(start|from|begin|date from|first year)\b/], ["end", /^(end|to|until|date to|last year)\b|^graduation (date|year)$|^expected graduation( date)?$|^(year|date) (received|awarded|conferred|completed|graduated)$/],
     ["title", /^(your |job |position |role )*(title|position|role)( title| held)?$/], ["org", /^(name of )?(company|employer|organi[sz]ation)( ?\/ ?(company|employer|organi[sz]ation))?( name)?$/],
     ["desc", /^(role |job |work |position )*(description|responsibilities|duties|summary)\b|responsibilities|^describe your (role|duties)/],
     ["school", /^(name of )?(school|university|college|institution)( ?(\/|or) ?(school|university|college|institution))*( name| attended)?$/],
-    ["degree", /^(type of )?degree( type| level| obtained| earned)?$|^level of education$|^qualification$/], ["field", /^(field|area) of study$|^major$|^discipline$|^(major|field) ?\/.*$|^concentration$/],
+    ["degree", /^(type of )?degree( type| level| name| obtained| earned)?$|^level of education$|^qualification$/], ["field", /^(field|area) of study$|^major$|^discipline$|^(major|field) ?\/.*$|^concentration$/],
     ["gpa", /^(gpa|overall result|grade)\b/], ["location", /^(location|city|state|country|city, state)$/],
   ];
   const WORK = new Set(["title", "org", "desc"]), STUDY = new Set(["school", "degree", "field", "gpa"]);
@@ -30,12 +30,15 @@
   // Two dropdowns under one "End Date" heading: tell the month from the year by what they offer.
   function keyOf(f) {
     const k = rawKey(f);
+    // One "Start Month/Year" box holds the whole date.
+    if (/^(start|end)(Month|Year)$/.test(k.key) && (f.inputType === "month" || /month ?(\/|and|&) ?year/i.test(f.label))) return { ...k, key: k.key.replace(/Month|Year/, "") };
     if (f.kind !== "select" || !/^(start|end)$/.test(k.key)) return k;
     const texts = [...f.el.options].map((o) => clean(o.text));
     if (texts.some((t) => /^jan(uary)?$/i.test(t)) || /^month/i.test(texts[0])) return { ...k, key: `${k.key}Month` };
     if (texts.filter((t) => /^(19|20)\d\d$/.test(t)).length > 3 || /^year/i.test(texts[0])) return { ...k, key: `${k.key}Year` };
     return k;
   }
+  const avature = new WeakMap();
   function rawKey(f) {
     const id = `${f.el.id || ""} ${f.box?.dataset?.fkitId || ""}`;
     const wd = /(workExperience|education)-(\d+)--([A-Za-z]+)/.exec(id);
@@ -46,6 +49,13 @@
     // Older Workday pages number the block itself and name the box inside it.
     const block = f.el.closest("[data-automation-id^=workExperience-], [data-automation-id^=education-]")?.dataset.automationId;
     if (/-\d+$/.test(block)) return { type: block[0] === "e" ? "edu" : "exp", group: block, key: ID_KEYS[form] || ID_KEYS[(f.el.dataset.automationId || "").toLowerCase()] || LABELS.find(([, re]) => re.test(norm(f.label)))?.[0] };
+    // Avature numbers its repeating rows dataset-field-row, and names the section on each row's remove link.
+    const av = /^(\d+)-\d+-(\d+)$/.exec(f.el.id || f.source?.id || "");
+    if (av) {
+      if (!avature.has(f.el)) { const t = f.el.closest("[id^=multipleDatasetEntry_]")?.querySelector(".removeDatasetRow")?.getAttribute("aria-label") || ""; avature.set(f.el, SECTION.edu.test(t) ? "edu" : SECTION.exp.test(t) ? "exp" : sectionOf(f.el)); }
+      const type = avature.get(f.el), q = norm(f.label);
+      if (type) return { type, group: `av${av[1]}-${av[2]}`, key: /^highest (level of education|degree)/.test(q) ? "level" : LABELS.find(([, re]) => re.test(q))?.[0] };
+    }
     if (form && ID_KEYS[form]) return { key: ID_KEYS[form] };
     const q = norm(f.label);
     return { key: q.length < 60 ? LABELS.find(([, re]) => re.test(q))?.[0] : undefined };
@@ -62,12 +72,12 @@
       if (group) {
         if (!byGroup.has(group)) { const r = { type, sure: true, fields: {}, extra: [] }; byGroup.set(group, r); rows.push(r); }
         const r = byGroup.get(group);
-        if (key) r.fields[key] = f; else r.extra.push(f);
+        if (key && !(r.fields[key] && /^av/.test(group))) r.fields[key] = f; else r.extra.push(f);
         open = null;
         continue;
       }
       const q = norm(f.label);
-      const kind = WORK.has(key) ? "exp" : STUDY.has(key) ? "edu" : key === "current" ? (/work|employ|job|role/.test(q) ? "exp" : /attend|enrol|stud/.test(q) ? "edu" : null) : null;
+      const kind = WORK.has(key) ? "exp" : STUDY.has(key) ? "edu" : key === "current" ? (/work|employ|job|role|position/.test(q) ? "exp" : /attend|enrol|stud/.test(q) ? "edu" : null) : null;
       if (open && (!key || key === "location") && ABOUT.test(q)) { if (TRAILING.test(q)) open.extra.push(f); else pending.push(f); continue; }
       if (!key || (!open && key === "location")) { if (!open) outside.add(q); else if (f.kind !== "check") { close(); outside.add(q); } continue; }
       // A date on its own ("Expected graduation date") is a question, not the start of a block.
@@ -87,7 +97,9 @@
     });
   }
 
-  const anchor = (r) => (r.fields.title || r.fields.school || Object.values(r.fields)[0]).el;
+  // Avature shows the school only once a degree is chosen, so its rows are known by their frame, not by a box in them.
+  const FRAME = "[id^=multipleDatasetEntry_]";
+  const anchor = (r) => { const el = (r.fields.title || r.fields.school || list(r)[0]).el; return el.closest(FRAME) || el; };
   const list = (r) => [...Object.values(r.fields), ...r.extra];
   const textOf = (r) => list(r).map((f) => f.get()).join(" ");
   const isTouched = (r) => list(r).some((f) => userTouched(f.el) || (f.els || []).some(userTouched));
@@ -115,7 +127,7 @@
   }
 
   function container(row, others) {
-    let box = anchor(row).parentElement;
+    let box = anchor(row).matches(FRAME) ? anchor(row) : anchor(row).parentElement;
     const mine = list(row).map((f) => f.el);
     while (box && !mine.every((el) => box.contains(el))) box = box.parentElement;
     while (box?.parentElement && !others.some((o) => o !== row && box.parentElement.contains(anchor(o))) && box.parentElement !== document.body && !findIn(box, /^(delete|remove)/i)) {
@@ -124,7 +136,8 @@
     }
     return box;
   }
-  const buttonText = (b) => clean(b.getAttribute("aria-label") || b.textContent);
+  const buttonText = (b) => clean(b.getAttribute("aria-label") || b.textContent || b.title);
+  const tap = (b) => { D.state.soft++; try { return press(b); } finally { D.state.soft--; } };
   const findIn = (box, re) => all("button, a[role=button], [role=button]", box).find((b) => visible(b) && (re.test(buttonText(b)) || (re.source.includes("delete") && b.dataset.automationId === "panel-set-delete-button")));
 
   const SECTION = { exp: /experience|employment|work history|job history/i, edu: /education|school|academic/i };
@@ -136,9 +149,9 @@
       if (SECTION[type].test(t)) return b;
       if (SECTION[other].test(t)) continue;
       let up = b.parentElement;
-      for (let i = 0; i < 6 && up && up !== document.body && up.localName !== "form"; i++, up = up.parentElement) {
+      for (let i = 0; i < 9 && up && up !== document.body && up.localName !== "form"; i++, up = up.parentElement) {
         const name = `${up.id} ${up.getAttribute("class") || ""}`; // some sections have no heading, only a class name
-        const by = `${(up.getAttribute("aria-labelledby") || "").replace(/-/g, " ")} ${SECTION.exp.test(name) || SECTION.edu.test(name) ? name : ""}`, head = [...up.querySelectorAll("h1,h2,h3,h4,h5,legend")].map(words).join(" | ");
+        const by = `${(up.getAttribute("aria-labelledby") || "").replace(/-/g, " ")} ${SECTION.exp.test(name) || SECTION.edu.test(name) ? name : ""}`, head = [...up.querySelectorAll("h1,h2,h3,h4,h5,legend")].map((h) => words(h) || clean(h.textContent)).join(" | ");
         const about = `${by} ${head}`;
         if (!about.trim()) continue;
         if (SECTION[type].test(about) && !SECTION[other].test(about)) return b;
@@ -147,6 +160,46 @@
     }
     return null;
   }
+
+  // Sections drawn closed (SuccessFactors) hide their fields until their title is pressed.
+  const opened = new WeakSet();
+  async function expand(from) {
+    for (const b of all("button[aria-expanded=false]:not([aria-haspopup]):not([role=combobox])", from)) {
+      const box = D.byId(b, b.getAttribute("aria-controls") || "") || b.closest(".rcmFormSection, .accordion-item, [class*=accordion-item]");
+      if (opened.has(b) || !visible(b) || b.closest("header, nav, footer") || !box) continue;
+      const inside = [...box.querySelectorAll("input:not([type=hidden]), select, textarea, .addRowButton")];
+      if (!inside.length || inside.some(visible)) continue;
+      opened.add(b);
+      if (tap(b)) await until(() => inside.some(visible), 1500);
+    }
+  }
+
+  // Which section an element is in, by the nearest region or heading that says so.
+  function sectionOf(el) {
+    for (let up = el.parentElement; up && up !== document.body; up = up.parentElement) {
+      const about = `${up.getAttribute("aria-label") || ""} ${[...up.querySelectorAll("h1,h2,h3,h4,h5,legend")].filter((h) => { const a = h.closest("article, li"); return !a || a.contains(el); }).map((h) => words(h) || clean(h.textContent)).join(" | ")}`;
+      const exp = SECTION.exp.test(about), edu = SECTION.edu.test(about);
+      if (exp !== edu) return exp ? "exp" : "edu";
+      if (exp) return null;
+    }
+    return null;
+  }
+  // Oracle shows each saved entry as a closed card with Edit and Delete, and opens one at a time.
+  function cardsOf(type, from) {
+    const out = [];
+    for (const edit of all("button, a[role=button], [role=button]", from).filter((b) => visible(b) && /^edit\b/i.test(buttonText(b)))) {
+      let el = edit.parentElement;
+      for (let i = 0; i < 5 && el && !findIn(el, /^(delete|remove)\b/i); i++) el = el.parentElement;
+      if (!el || !findIn(el, /^(delete|remove)\b/i) || all("input, select, textarea", el).some(visible) || out.some((c) => c.el === el) || sectionOf(el) !== type) continue;
+      const lines = el.cloneNode(true);
+      lines.querySelectorAll("button, [role=button], svg").forEach((n) => n.remove());
+      out.push({ el, edit, text: clean([...lines.querySelectorAll("*")].filter((n) => !n.children.length).map((n) => n.textContent).join(" ") || lines.textContent) });
+    }
+    return out;
+  }
+  // Once a person has typed in a section of cards, its cards are theirs.
+  const hands = new Set();
+  document.addEventListener("input", (e) => { if (e.isTrusted && !D.state.busy) { const t = sectionOf(e.composedPath()[0]); if (t) hands.add(t); } }, true);
 
   function wanted(type, e) {
     const date = (iso) => iso ? { key: "date", iso, text: iso } : null;
@@ -158,12 +211,12 @@
     };
     return {
       school: { key: "school", text: e.school, aliases: e.schoolAliases, search: e.schoolSearch }, degree: e.level ? { key: "degree", text: e.degree, prefer: A.DEGREES[e.level], search: ["Bachelor"] } : null,
-      field: e.field ? { key: "major", text: e.field, aliases: A.majors(e) } : null, gpa: e.gpa ? { key: "gpa", text: e.gpa } : null,
+      field: e.field ? { key: "major", text: e.field, aliases: A.majors(e) } : null, level: e.level ? { key: "degree", text: e.degree, prefer: A.DEGREES[e.level], search: ["Bachelor"] } : null, gpa: e.gpa ? { key: "gpa", text: e.gpa } : null,
       current: { key: "current", yes: Boolean(e.current) }, start: date(e.start), ...parts(e.start, "start"), end: date(e.end), ...parts(e.end, "end"),
     };
   }
 
-  const ORDER = ["title", "org", "school", "degree", "field", "current", "startYear", "startMonth", "start", "endYear", "endMonth", "end", "location", "gpa", "desc"];
+  const ORDER = ["title", "org", "level", "school", "degree", "field", "current", "startYear", "startMonth", "start", "endYear", "endMonth", "end", "location", "gpa", "desc"];
 
   // Runs both kinds of block. `use` is the caller's fill-one-field function, which also reports.
   async function fillRows({ from, profile, use, note, fromResume, done }) {
@@ -171,10 +224,77 @@
     const handled = new Set();
     for (const type of ["exp", "edu"]) {
       const entries = (type === "exp" ? profile.experience : profile.education) || [];
-      let rows = read(type);
+      let rows = read(type), cards = entries.length && !rows.length && !done.carded?.has(type) ? cardsOf(type, from) : [];
       const adder = () => done.stuck?.has(type) ? null : addButton(type, from);
-      if (!rows.length && !adder()) continue;
+      if (!rows.length && !cards.length && !adder()) continue;
       if (!entries.length) continue;
+
+      const write = async (at, e) => {
+        (done.at ||= new Map()).set(at.id || at, e);
+        for (const k of ORDER) {
+          const row = read(type).find((r) => sameEl(anchor(r), at));
+          const f = row?.fields[k];
+          if (!f) continue;
+          list(row).forEach((x) => handled.add(x.el));
+          const a = wanted(type, e)[k], label = `${e.title || e.school}: ${f.label.replace(/^[*✱]\s*/, "")}`, key = cards.length || done.carded?.has(type) ? `${type}:${e.title || e.school}:${k}` : undefined; // a card's boxes are gone once it is saved
+          if (a) { await use({ ...f, label, key }, a); if (k === "level") await until(() => read(type).find((r) => sameEl(anchor(r), at))?.fields.school, 1200); }
+          else if (/^end/.test(k) && e.current && type === "exp" && f.get() && f.clear && !f.required && !f.el.disabled && !userTouched(f.el)) { const was = f.get(); await wipe(f); note.fixed({ ...f, label, key }, was, "Cleared: you still work here"); }
+          else if (k === "location" && f.kind === "text" && f.get() && !f.required) { const was = f.get(); if (!userTouched(f.el) && fromResume(was)) { await wipe(f); note.fixed({ ...f, label, key }, was, "Cleared: your resume gives no location here"); } }
+          else if (/^(gpa|start|startYear|startMonth)$/.test(k) && f.get() && f.clear && !userTouched(f.el)) { // read from some other line of the resume
+            const was = f.get();
+            await wipe(f);
+            if (f.required) note.ask({ ...f, label, key }, `The site read "${was}", which your profile does not say here`); else note.fixed({ ...f, label, key }, was, "Cleared: your profile does not say this here");
+          } else if (/^(degree|field)$/.test(k) && f.get() && !userTouched(f.el)) note.ask({ ...f, label, key, required: true }, `The site read "${f.get()}", which your profile does not say here. Please correct it.`);
+          else if (f.required && !f.get()) note.ask({ ...f, label, key }, "Not on your resume");
+        }
+        const row = read(type).find((r) => sameEl(anchor(r), at));
+        for (const f of row?.extra || []) if (f.required && !f.get()) note.ask({ ...f, label: `${e.title || e.school}: ${f.label}` }, "Not on your resume");
+        done.add(e);
+      };
+      // Press the block's own Save. False when the site keeps it open, which means it wants something more.
+      const save = async (at) => {
+        const now = read(type), row = now.find((r) => sameEl(anchor(r), at));
+        const b = row && !anchor(row).closest(".rcmFormSection") && findIn(container(row, now), /^(save|update|done|add)$/i); // SuccessFactors' Save is for the whole application
+        if (!b || b === adder()) return true;
+        tap(b);
+        if (await until(() => !read(type).some((r) => sameEl(anchor(r), at)), done.carded?.has(type) ? 4000 : 1200)) return true;
+        return !done.carded?.has(type) && !all("[aria-invalid=true]", container(row, now)).some(visible);
+      };
+      const stuck = (e) => { (done.stuck ||= new Set()).add(type); note.info(`The site would not save ${e.title || e.school} yet. Please finish it, press Save, then press Fill again for the rest.`); };
+
+      if (cards.length) {
+        (done.carded ||= new Set()).add(type);
+        const pairs = cards.flatMap((c) => entries.map((e) => [likeness({ fields: {}, extra: [{ get: () => c.text }] }, e, entries), c, e])).filter(([n]) => n >= 0.7).sort((a, b) => b[0] - a[0]);
+        const plan = new Map(), taken = new Set();
+        for (const [, c, e] of pairs) if (!plan.has(c) && !taken.has(e)) { plan.set(c, e); taken.add(e); }
+        for (const e of taken) if (hands.has(type)) done.add(e);
+        if (!hands.has(type)) {
+          const lacking = entries.filter((e) => !taken.has(e) && e.add !== false);
+          for (const c of cards.filter((x) => !plan.has(x) && fromResume(x.text))) if (lacking.length) plan.set(c, lacking.shift());
+          const find = (c) => c.el.isConnected && visible(c.edit) ? c : cardsOf(type, from).find((x) => x.text === c.text); // saving one can redraw the others
+          for (const c of cards.filter((x) => !plan.has(x))) {
+            const label = type === "exp" ? "Work experience" : "Education", count = cardsOf(type, from).length;
+            if (c.text && !fromResume(c.text)) { note.ask({ label: `${label}: ${c.text.slice(0, 60)}`, el: null, required: true }, "I could not match this one to your resume, so I left it alone. Please check it."); continue; }
+            const at = find(c);
+            if (at) tap(findIn(at.el, /^(delete|remove)\b/i));
+            const less = () => cardsOf(type, from).length < count;
+            const sure = await until(() => less() ? "gone" : all("[role=dialog] button, [role=alertdialog] button, dialog button").find((b) => visible(b) && /^(yes|ok|delete|remove|confirm)\b/i.test(buttonText(b))), 1500);
+            if (sure && sure !== "gone") tap(sure);
+            if (await until(less, 2000)) note.fixed({ label, el: null }, c.text.slice(0, 80), "Removed a leftover the site created");
+            else note.ask({ label: `${label}: ${c.text.slice(0, 60)}`, el: null, required: true }, "This looks like a leftover from the resume. Please remove it.");
+          }
+          for (const [c, e] of plan) {
+            const at = find(c);
+            if (at) tap(at.edit);
+            const row = at && await until(() => read(type)[0], 3000);
+            if (!row) { note.info(`I could not open ${e.title || e.school}. Please check it by hand.`); done.add(e); continue; }
+            await sleep(60);
+            await write(anchor(row), e);
+            if (!await save(anchor(row))) { stuck(e); break; }
+          }
+        }
+        rows = read(type);
+      }
 
       // Pair each block with the entry it most resembles, best pairs first.
       const pairs = rows.flatMap((r) => entries.map((e) => [likeness(r, e, entries), r, e])).filter(([s]) => s >= 0.7).sort((a, b) => b[0] - a[0]);
@@ -189,40 +309,20 @@
         const t = typed(r);
         const mine = !letters(t) || fromResume(t);
         if (missing.length && (mine || single)) { plan.set(r, missing.shift()); spare.splice(spare.indexOf(r), 1); }
-        else if (!mine) { spare.splice(spare.indexOf(r), 1); note.ask({ ...(r.fields.title || r.fields.school), required: true }, "I could not match this one to your resume, so I left it alone. Please check it."); }
+        else if (!mine) { spare.splice(spare.indexOf(r), 1); note.ask({ ...(r.fields.title || r.fields.school || list(r)[0]), required: true }, "I could not match this one to your resume, so I left it alone. Please check it."); }
       }
       for (const old of spare) { // leftovers split off from another entry
         rows = read(type);
         const r = rows.find((x) => sameEl(anchor(x), anchor(old)));
         if (!r) continue;
         const box = container(r, rows), t = textOf(r).slice(0, 80), bin = box && findIn(box, /^(delete|remove)/i);
-        const gone = bin && press(bin) && await until(() => !read(type).some((x) => sameEl(anchor(x), anchor(r))), 2000);
+        const gone = bin && tap(bin) && await until(() => !read(type).some((x) => sameEl(anchor(x), anchor(r))), 2000);
         if (!clean(t)) continue;
         if (gone) note.fixed({ label: type === "exp" ? "Work experience" : "Education", el: null }, t, "Removed a leftover the site created");
-        else note.ask({ ...(r.fields.title || r.fields.school), required: true }, "This looks like a leftover from the resume. Please remove it.");
+        else note.ask({ ...(r.fields.title || r.fields.school || list(r)[0]), required: true }, "This looks like a leftover from the resume. Please remove it.");
       }
 
-      const write = async (at, e) => {
-        done.at.set(at.id || at, e);
-        for (const k of ORDER) {
-          const row = read(type).find((r) => sameEl(anchor(r), at));
-          const f = row?.fields[k];
-          if (!f) continue;
-          list(row).forEach((x) => handled.add(x.el));
-          const a = wanted(type, e)[k], label = `${e.title || e.school}: ${f.label}`;
-          if (a) await use({ ...f, label }, a);
-          else if (k === "location" && f.kind === "text" && f.get() && !f.required) { const was = f.get(); if (!userTouched(f.el) && fromResume(was)) { await wipe(f); note.fixed({ ...f, label }, was, "Cleared: your resume gives no location here"); } }
-          else if (/^(gpa|start|startYear|startMonth)$/.test(k) && f.get() && f.clear && !userTouched(f.el)) { // read from some other line of the resume
-            const was = f.get();
-            await wipe(f);
-            if (f.required) note.ask({ ...f, label }, `The site read "${was}", which your profile does not say here`); else note.fixed({ ...f, label }, was, "Cleared: your profile does not say this here");
-          } else if (/^(degree|field)$/.test(k) && f.get() && !userTouched(f.el)) note.ask({ ...f, label, required: true }, `The site read "${f.get()}", which your profile does not say here. Please correct it.`);
-          else if (f.required && !f.get()) note.ask({ ...f, label }, "Not on your resume");
-        }
-        const row = read(type).find((r) => sameEl(anchor(r), at));
-        for (const f of row?.extra || []) if (f.required && !f.get()) note.ask({ ...f, label: `${e.title || e.school}: ${f.label}` }, "Not on your resume");
-        done.add(e);
-      };
+      if (done.stuck?.has(type) && done.carded?.has(type)) { for (const r of read(type)) list(r).forEach((x) => handled.add(x.el)); continue; } // the open card is with the person now
       for (const [r, e] of plan) await write(anchor(r), e);
 
       for (const e of missing) {
@@ -230,20 +330,19 @@
         if (!b) break;
         const same = (el) => el.id || el; // adding a block can rebuild the others
         const old = new Set(read(type).map((r) => same(anchor(r))));
-        press(b);
+        tap(b);
         const fresh = await until(() => read(type).find((r) => !old.has(same(anchor(r)))), 2500);
         if (!fresh) { (done.stuck ||= new Set()).add(type); note.info(`I could not add ${e.title || e.school}. Please add it by hand.`); break; }
         await sleep(60);
         await write(anchor(fresh), e);
-        const row = read(type).find((r) => same(anchor(r)) === same(anchor(fresh)));
-        const save = row && findIn(container(row, read(type)), /^(save|update|done|add)$/i);
-        if (save && save !== adder()) { press(save); await sleep(300); }
+        if (!await save(anchor(fresh))) { stuck(e); break; }
       }
+      if (!cards.length && done.has(entries[0]) && cardsOf(type, from).length) (done.carded ||= new Set()).add(type); // the cards are the ones just added
       for (const r of read(type)) list(r).forEach((x) => handled.add(x.el));
     }
     return handled;
   }
 
   // Fields a site numbers as part of a block belong here even if the page redraws them mid-way.
-  JAF.rows = { gather, fillRows, inBlock: (f) => Boolean(keyOf(f).group) };
+  JAF.rows = { gather, fillRows, expand, inBlock: (f) => Boolean(keyOf(f).group) };
 })();

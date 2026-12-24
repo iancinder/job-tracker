@@ -1,0 +1,59 @@
+<!doctype html><title>Career Opportunities: Firmware Intern</title>
+<!-- A small copy of SAP SuccessFactors' application page: closed sections, repeating rows with Remove, paged picklists, SAP's own date boxes.
+     The company is invented and the rows hold what a bad resume reader leaves. -->
+<style>.requiredField{color:red} [role=listbox]{border:1px solid #333;background:#fff;position:absolute;max-height:150px;overflow:auto;z-index:3} [hidden]{display:none!important} .hiddenAriaContent{position:absolute;left:-9999px} .rcmSectionComponent{border-bottom:1px solid #aaa}</style>
+<h1>Marlow Instruments</h1>
+<form id="careerform" onsubmit="submits++; return false">
+<div id="sections"></div>
+<div><button type="button" id="save" onclick="drafts++">Save</button> <button type="button" id="apply" onclick="submits++">Apply</button></div>
+</form>
+<script>
+window.submits = 0; window.drafts = 0; let uid = 100;
+customElements.define("ui5-date-picker-xweb-calendar-widget", class extends HTMLElement {
+  connectedCallback() { if (this.shadowRoot) return; this.attachShadow({ mode: "open" }).innerHTML = `<input placeholder="${this.getAttribute("format-pattern")}" value="${this.getAttribute("value") || ""}">`; }
+});
+const el = (html) => { const d = document.createElement("div"); d.innerHTML = html.trim(); return d.firstChild; };
+const label = (t, req, id) => `<label id="${uid++}:" for="${id}" class="rcmFormFieldLabel">${req ? `<span class="requiredField" aria-hidden="true">*</span>&nbsp;` : ""}${t}</label>`;
+const wrap = (html, name) => `<div class="RCMFormField rcmFormElement" data-name="${name}">${html}</div>`;
+const text = (n, t, v = "", req) => { const id = `${uid++}:_txtFld`; return wrap(`${label(t, req, id)}<div class="fieldComponentInput"><input data-testid="sfTextField" type="text" id="${id}" value="${v}" aria-required="${!!req}"></div>`, n); };
+const area = (n, t, v = "") => { const id = `${uid++}:_txtArea`; return wrap(`${label(t, 0, id)}<div class="fieldComponentInput"><textarea id="${id}">${v}</textarea></div>`, n); };
+const date = (n, t, v = "", req) => { const id = `${uid++}:_datepicker`; return wrap(`${label(t, req, id)}<div id="${id}" class="datePicker"><ui5-date-picker-xweb-calendar-widget accessible-name="${t}" format-pattern="MM/dd/yyyy" value="${v}"></ui5-date-picker-xweb-calendar-widget></div>`, n); };
+const pick = (n, t, options, v = "", req) => { const id = uid++, l = uid++; return wrap(`${label(t, req, `${id}:_input`)}<div class="fieldComponentInput"><div class="paginatedPicklistContainer fd-input-group fd-input-group--control"><input aria-label="${t}" type="text" role="combobox" placeholder="No Selection" autocomplete="off" aria-expanded="false" aria-owns="${l}:_listSelect" aria-required="${!!req}" id="${id}:_input" title="${v}" value="${v}" class="rcmpaginatedselectinput" data-options="${options.join("|")}"><button type="button" tabindex="-1" id="${id}:_selectButton" aria-label="${t}">v</button></div></div>`, n); };
+const COUNTRIES = Array.from({ length: 140 }, (_, i) => `Country ${String(i).padStart(3, "0")}`).concat("United Kingdom", "United States", "Zambia");
+const DEGREES = ["Associate Degree", "Bachelor's Degree", "Master's Degree", "Doctorate"];
+const exp = (r = {}) => [text("title", "Title", r.title, 1), text("company", "Company Name", r.company, 1), date("start", "Start Date", r.start), date("end", "End Date", r.end), area("desc", "Description", r.desc)];
+const edu = (r = {}) => [text("school", "School", r.school, 1), pick("degree", "Degree", DEGREES, r.degree), text("major", "Major", r.major), date("end", "End Date", r.end)];
+const row = (fields) => el(`<div class="sfrow"><span class="hiddenAriaContent rowNumTextAcc">Row number</span><div class="layoutWrapper row rcmSectionComponent rowBreak"><div class="row">${fields.join("")}<div id="${uid++}:_deleteIcon"><div role="button" title="Delete Row" tabindex="0" class="iconHolder">Remove</div></div></div></div></div>`);
+function section(name, fields, rows, blank) {
+  const s = el(`<div class="rcmFormSection"><h2 class="sectionTitle"><button type="button" class="topBar rcmFormSectionTopBar" aria-expanded="false"><span aria-hidden="true">&gt;</span><span>${name}</span></button></h2><div class="sectionContent" hidden><div class="rows">${fields.join("")}</div>${blank ? `<div><div role="button" tabindex="0" class="addRowButton" title="Add new row">Add</div></div>` : ""}</div></div>`);
+  const body = s.querySelector(".sectionContent"), bar = s.querySelector("button");
+  bar.onclick = () => { body.hidden = !body.hidden; bar.setAttribute("aria-expanded", String(!body.hidden)); };
+  for (const r of rows) s.querySelector(".rows").append(r);
+  s.addEventListener("click", (e) => { if (e.target.closest("[title='Delete Row']")) e.target.closest(".sfrow").remove(); if (e.target.closest(".addRowButton")) s.querySelector(".rows").append(row(blank())); });
+  document.getElementById("sections").append(s);
+}
+section("Candidate Information", [text("first", "First Name", "Jordan Rivera Austin", 1), text("last", "Last Name", "", 1), text("mail", "Email Address", "", 1), pick("country", "Country", COUNTRIES, "", 1), pick("shift", "Preferred Shift", ["Day", "Night"], "", 1)], []);
+section("Outside Work Experience", [], [
+  row(exp({ title: "Longhorn Solar Racing", company: "Embedded Engineer", start: "08/01/2026", desc: "Wrote CAN bus firmware" })),
+  row(exp({ title: "80 ms to 6 ms", company: "battery management board", desc: "recorded drive cycles" })),
+], exp);
+section("Formal Education", [], [row(edu({ school: "Example State University", degree: "Master's Degree", major: "Engineering", end: "05/31/2026" }))], edu);
+// The list opens a moment after the press, 100 lines at a time, and filters on key up. The choice goes in the title and, once left, the box.
+document.addEventListener("mousedown", (e) => e.target.closest("[role=option]") && e.preventDefault());
+document.addEventListener("click", (e) => {
+  const o = e.target.closest("[role=option]");
+  if (o) { const i = document.getElementById(o.parentElement.dataset.of); i.title = o.textContent === "No Selection" ? "" : o.textContent; i.value = ""; o.parentElement.remove(); i.setAttribute("aria-expanded", "false"); return; }
+  const g = e.target.closest(".paginatedPicklistContainer"); if (!g) return;
+  const i = g.querySelector("input"); if (i.getAttribute("aria-expanded") === "true") return shut(i); setTimeout(() => draw(i, ""), 200);
+});
+const shut = (i) => { document.getElementById(i.getAttribute("aria-owns"))?.remove(); i.setAttribute("aria-expanded", "false"); };
+function draw(i, q) {
+  shut(i);
+  const ul = el(`<ul role="listbox" id="${i.getAttribute("aria-owns")}" data-of="${i.id}">${["No Selection", ...i.dataset.options.split("|").filter((o) => o.toLowerCase().includes(q.toLowerCase()))].slice(0, 100).map((o) => `<li role="option"><a>${o}</a></li>`).join("")}</ul>`);
+  i.closest(".fieldComponentInput").append(ul); i.setAttribute("aria-expanded", "true");
+}
+document.addEventListener("keyup", (e) => { if (e.target.matches?.(".rcmpaginatedselectinput") && e.key.length === 1) setTimeout(() => draw(e.target, e.target.value), 250); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && e.target.matches?.(".rcmpaginatedselectinput")) shut(e.target); });
+window.rows = (n) => [...document.querySelectorAll(".rcmFormSection")][n].querySelectorAll(".sfrow");
+window.values = (box) => Object.fromEntries([...box.querySelectorAll("[data-name]")].map((d) => { const c = d.querySelector("input, textarea, ui5-date-picker-xweb-calendar-widget"); return [d.dataset.name, c.shadowRoot ? c.shadowRoot.querySelector("input").value : c.value || c.title]; }));
+</script>

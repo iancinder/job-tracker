@@ -69,7 +69,7 @@
   }
 
   const DEGREES = {
-    bachelor: [/^bachelor'?s?( degree)?( of science| \(.*\))?$/i, /^b\.?\s?s\.?(c\.?)?$|^bachelor.{0,4} of science/i, /bachelor.{0,30}(engineering|science|b\.?s)/i, /bachelor|undergrad/i, /^b\.?\s?s\b/i],
+    bachelor: [/^bachelor'?s?( degree)?( of science| \(.*\))?$/i, /^b\.?\s?s\.?(c\.?)?$|^bachelor.{0,4} of science/i, /bachelor.{0,30}(engineering|science|\bb\.?s)/i, /^(?!.*bachelor'?s? (of|in) (medicine|surgery|laws?|arts|fine|music|nursing|education|architecture|business|commerce|divinity|social|design|theology)).*(bachelor|undergrad)/i, /^b\.?\s?s\b/i],
     master: [/master/i, /^m\.?\s?s\b/i], doctor: [/doctor|ph\.?\s?d/i], associate: [/associate/i], highschool: [/high school|ged/i],
   };
 
@@ -279,15 +279,15 @@
       const whole = field.alone || /permanent|full|mailing/.test(q) || (field.kind === "textarea");
       return whole && known(p.address1) ? { ...text("address", [p.address1, p.city, [p.stateCode, p.zip].filter(Boolean).join(" ")].filter(Boolean).join(", ")), check: !p.zip } : text("address1", p.address1);
     }
-    if (/^(your |home |current )*(zip|postal|post ?code)/.test(q)) return text("zip", p.zip);
+    if (/^(your |home |current |address )*(zip|postal|post ?code)/.test(q)) return text("zip", p.zip);
     if (/^county\b/.test(q)) return text("county", p.county);
     if (/\b(college|university|school|company|office|job)\b/.test(q) && /city|state|location/.test(q)) return null;
     if (/^(your |home |current |what is your current |what )*(city|town)\b.{0,12}(state)/.test(q) || /^(where are you|what is your|your|candidate|current|please (list|provide) your)?\s?(current(ly)? )?(location|located|city of residence)( \(?city.*)?\??$/.test(q)) {
       return text("location", [p.city, p.stateCode].filter(Boolean).join(", "), { search: [[p.city, p.state].filter(Boolean).join(", "), p.city], aliases: [`${p.city}, ${p.state}, United States`, `${p.city}, ${p.state}`, `${p.city}, ${p.stateCode}, USA`, ...(choice(field) ? [p.state, p.country, "United States of America"] : [])] });
     }
-    if (/^(your |home |current )*(city|town)( of residence)?$/.test(q)) return text("city", p.city, { search: [p.city], aliases: [`${p.city}, ${p.state}, United States`, `${p.city}, ${p.stateCode}`] });
-    if (/^(your |home |current |what )*(state|province|region|state ?(\/|or|,) ?(province|region|territory).*)( of residence)?( do you .*)?\??$/.test(q)) return known(p.state) ? { key: "state", text: p.state, aliases: [p.stateCode] } : ask("Not in your profile yet");
-    if (/^(your |home |current |what )*country( of residence| \/ ?region|\/region|\/territory)?( do you .*)?\??$/.test(q)) return { ...text("country", p.country), aliases: ["United States of America", "USA", "US", "United States (US)", "United States +1"] };
+    if (/^(your |home |current |address )*(city|town)( of residence)?$/.test(q)) return text("city", p.city, { search: [p.city], aliases: [`${p.city}, ${p.state}, United States`, `${p.city}, ${p.stateCode}`] });
+    if (/^(your |home |current |address |what )*(state|province|region|state ?(\/|or|,) ?(province|region|territory).*)( of residence)?( do you .*)?\??$/.test(q)) return known(p.state) ? { key: "state", text: p.state, aliases: [p.stateCode] } : ask("Not in your profile yet");
+    if (/^(your |home |current |address |what )*country( ?\/ ?(region|territory))?( of residence)?( do you .*)?\??$/.test(q)) return { ...text("country", p.country), aliases: ["United States of America", "USA", "US", "United States (US)", "United States +1"] };
     if (/portfolio|personal (web)?site|^(your |personal |other )*(website|web site|web page|url)( ?\(?url\)?| link)?s?\b/.test(q) && q.length < 100) {
       return known(p.website) ? text("website", p.website) : known(p.github) && !/^other/.test(q) ? text("website", p.github, { check: true }) : { skip: true };
     }
