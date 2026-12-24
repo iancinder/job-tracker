@@ -1,0 +1,193 @@
+// Work experience and education: the repeated blocks that sites most often misread.
+// Matches each block the site produced to a real entry, rewrites what is wrong, adds what is missing,
+// and removes leftovers, but only when their text came from the resume.
+(function () {
+  const D = JAF.dom, A = JAF.answers;
+  const { all, visible, press, words, until, sleep, clean, norm, letters, userTouched } = D;
+
+  const ID_KEYS = {
+    jobtitle: "title", title: "title", companyname: "org", company: "org", location: "location", currentlyworkhere: "current", startdate: "start", enddate: "end", roledescription: "desc", description: "desc",
+    schoolname: "school", school: "school", degree: "degree", fieldofstudy: "field", discipline: "field", gradeaverage: "gpa", firstyearattended: "start", lastyearattended: "end",
+    "start-month": "startMonth", "start-year": "startYear", "end-month": "endMonth", "end-year": "endYear",
+  };
+  const LABELS = [
+    ["current", /^(i )?(am )?currently (work|employ|attend|enrol|stud)|^(this is my )?current (job|position|role|employer)\??$|^(i )?still (work|attend)|^present$/],
+    ["startMonth", /^(start|from)( date)?:? ?month|^month started/], ["startYear", /^(start|from)( date)?:? ?year|^year started/],
+    ["endMonth", /^(end|to)( date)?:? ?month/], ["endYear", /^(end|to)( date)?:? ?year/],
+    ["start", /^(start|from|begin|date from|first year)\b/], ["end", /^(end|to|until|date to|last year)\b|^graduation (date|year)$|^expected graduation( date)?$/],
+    ["title", /^(your |job |position |role )*(title|position|role)( title| held)?$/], ["org", /^(name of )?(company|employer|organi[sz]ation)( ?\/ ?(company|employer|organi[sz]ation))?( name)?$/],
+    ["desc", /^(role |job |work |position )*(description|responsibilities|duties|summary)\b|responsibilities|^describe your (role|duties)/],
+    ["school", /^(name of )?(school|university|college|institution)( ?(\/|or) ?(school|university|college|institution))*( name| attended)?$/],
+    ["degree", /^(type of )?degree( type| level| obtained| earned)?$|^level of education$|^qualification$/], ["field", /^(field|area) of study$|^major$|^discipline$|^(major|field) ?\/.*$|^concentration$/],
+    ["gpa", /^(gpa|overall result|grade)\b/], ["location", /^(location|city|state|country|city, state)$/],
+  ];
+  const WORK = new Set(["title", "org", "desc"]), STUDY = new Set(["school", "degree", "field", "gpa"]);
+
+  function keyOf(f) {
+    const id = `${f.el.id || ""} ${f.box?.dataset?.fkitId || ""}`;
+    const wd = /(workExperience|education)-(\d+)--([A-Za-z]+)/.exec(id);
+    if (wd) return { type: wd[1] === "education" ? "edu" : "exp", group: wd[1] + wd[2], key: ID_KEYS[wd[3].toLowerCase()] };
+    const gh = /^(school|degree|discipline|start-month|start-year|end-month|end-year|company-name|title|current-role)--(\d+)/.exec(f.el.id || "");
+    if (gh && ID_KEYS[gh[1]] && !/^(title)$/.test(gh[1])) return { type: f.el.closest("[class*=employment]") ? "exp" : "edu", group: `gh${gh[2]}${f.el.closest("[class*=employment]") ? "x" : "e"}`, key: ID_KEYS[gh[1]] };
+    const form = f.el.closest("[data-automation-id^=formField-]")?.dataset.automationId.slice(10).toLowerCase();
+    if (form && ID_KEYS[form]) return { key: ID_KEYS[form] };
+    const q = norm(f.label);
+    return { key: q.length < 60 ? LABELS.find(([, re]) => re.test(q))?.[0] : undefined };
+  }
+
+  // Walk the page in order and gather fields into blocks.
+  function gather(fields) {
+    const rows = [], byGroup = new Map();
+    let open = null;
+    for (const f of fields) {
+      const { type, group, key } = keyOf(f);
+      if (group) {
+        if (!byGroup.has(group)) { const r = { type, fields: {}, extra: [] }; byGroup.set(group, r); rows.push(r); }
+        const r = byGroup.get(group);
+        if (key) r.fields[key] = f; else r.extra.push(f);
+        open = null;
+        continue;
+      }
+      const kind = WORK.has(key) ? "exp" : STUDY.has(key) ? "edu" : null;
+      if (!key) { if (open && !["check"].includes(f.kind)) open = null; continue; }
+      if (!open || (kind && open.type && kind !== open.type) || (open.fields[key] && key !== "location")) { open = { type: kind, fields: {}, extra: [] }; rows.push(open); }
+      open.type ||= kind;
+      if (open.fields[key]) open.extra.push(f); else open.fields[key] = f;
+    }
+    return rows.filter((r) => {
+      const has = (k) => Boolean(r.fields[k]), dated = ["start", "end", "startYear", "endYear", "current"].some(has);
+      return r.type === "exp" ? has("title") && has("org") && (dated || has("desc")) : r.type === "edu" ? has("school") && (dated || has("degree") || has("field")) : false;
+    });
+  }
+
+  const anchor = (r) => (r.fields.title || r.fields.school).el;
+  const list = (r) => [...Object.values(r.fields), ...r.extra];
+  const textOf = (r) => list(r).map((f) => f.get()).join(" ");
+  const isTouched = (r) => list(r).some((f) => userTouched(f.el) || (f.els || []).some(userTouched));
+  const bag = (s) => new Set(letters(s).split(" ").filter((w) => w.length > 2 && !/^(the|and|for|with|university|team|engineering|present)$/.test(w)));
+
+  const description = (e) => (e.bullets || []).map((b) => `• ${b}`).join("\n");
+  function likeness(row, e) {
+    const mine = bag(textOf(row)), title = bag(`${e.title || e.school} ${e.org || ""}`), body = bag(description(e));
+    const share = (set) => set.size ? [...set].filter((w) => mine.has(w)).length / set.size : 0;
+    return share(title) * 2 + share(body);
+  }
+
+  function container(row, others) {
+    let box = anchor(row).parentElement;
+    const mine = list(row).map((f) => f.el);
+    while (box && !mine.every((el) => box.contains(el))) box = box.parentElement;
+    while (box?.parentElement && !others.some((o) => o !== row && box.parentElement.contains(anchor(o))) && box.parentElement !== document.body && !findIn(box, /^(delete|remove)/i)) {
+      if (all("input, textarea, select", box.parentElement).filter(visible).length > mine.length + 4) break;
+      box = box.parentElement;
+    }
+    return box;
+  }
+  const buttonText = (b) => clean(b.getAttribute("aria-label") || b.textContent);
+  const findIn = (box, re) => all("button, a[role=button], [role=button]", box).find((b) => visible(b) && (re.test(buttonText(b)) || (re.source.includes("delete") && b.dataset.automationId === "panel-set-delete-button")));
+
+  const SECTION = { exp: /experience|employment|work history|job history/i, edu: /education|school|academic/i };
+  function addButton(type, from) {
+    const other = type === "exp" ? "edu" : "exp";
+    for (const b of all("button, a[role=button], [role=button], a[href='#']", from).filter(visible)) {
+      const t = buttonText(b);
+      if (!/^[+\s]*(add|new)\b/i.test(t) || t.length > 60 || /file|attach|skill|language|website|link|certif|upload/i.test(t)) continue;
+      if (SECTION[type].test(t)) return b;
+      if (SECTION[other].test(t)) continue;
+      let up = b.parentElement;
+      for (let i = 0; i < 6 && up && up !== document.body; i++, up = up.parentElement) {
+        const by = (up.getAttribute("aria-labelledby") || "").replace(/-/g, " "), head = [...up.querySelectorAll("h1,h2,h3,h4,h5,legend")].map(words).join(" | ");
+        const about = `${by} ${head}`;
+        if (!about.trim()) continue;
+        if (SECTION[type].test(about) && !SECTION[other].test(about)) return b;
+        break;
+      }
+    }
+    return null;
+  }
+
+  function wanted(type, e) {
+    const date = (iso) => iso ? { key: "date", iso, text: iso } : null;
+    const parts = (iso, name) => { const d = A.monthYear(iso); return d ? { [`${name}Month`]: d.month ? { key: "month", text: A.MONTHS[d.month - 1], aliases: [A.MONTHS[d.month - 1].slice(0, 3), String(d.month).padStart(2, "0"), String(d.month)] } : null, [`${name}Year`]: { key: "year", text: d.year } } : {}; };
+    if (type === "exp") return {
+      title: { key: "title", text: e.title }, org: { key: "org", text: e.org }, location: e.location ? { key: "place", text: e.location } : null,
+      current: { key: "current", yes: Boolean(e.current) }, start: date(e.start), ...parts(e.start, "start"), ...(e.current ? {} : { end: date(e.end), ...parts(e.end, "end") }),
+      desc: e.bullets?.length ? { key: "desc", text: description(e) } : null,
+    };
+    return {
+      school: { key: "school", text: e.school, aliases: e.schoolAliases, search: e.schoolSearch }, degree: e.level ? { key: "degree", text: e.degree, prefer: A.DEGREES[e.level], search: ["Bachelor"] } : null,
+      field: e.field ? { key: "major", text: e.field, aliases: e.fieldAliases } : null, gpa: e.gpa ? { key: "gpa", text: e.gpa } : null,
+      current: { key: "current", yes: Boolean(e.current) }, start: date(e.start), ...parts(e.start, "start"), end: date(e.end), ...parts(e.end, "end"),
+    };
+  }
+
+  const ORDER = ["title", "org", "school", "degree", "field", "current", "startYear", "startMonth", "start", "endYear", "endMonth", "end", "location", "gpa", "desc"];
+
+  // Runs both kinds of block. `use` is the caller's fill-one-field function, which also reports.
+  async function fillRows({ from, profile, use, note, fromResume, done }) {
+    const read = (type) => gather(JAF.fields.collect(from)).filter((r) => r.type === type);
+    const handled = new Set();
+    for (const type of ["exp", "edu"]) {
+      const entries = (type === "exp" ? profile.experience : profile.education) || [];
+      let rows = read(type);
+      const adder = () => addButton(type, from);
+      if (!rows.length && !adder()) continue;
+      if (!entries.length) continue;
+
+      // Pair each block with the entry it most resembles, best pairs first.
+      const pairs = rows.flatMap((r) => entries.map((e) => [likeness(r, e), r, e])).filter(([s]) => s >= 0.7).sort((a, b) => b[0] - a[0]);
+      const plan = new Map(), taken = new Set();
+      for (const [, r, e] of pairs) if (!plan.has(r) && !taken.has(e)) { plan.set(r, e); taken.add(e); }
+      const missing = entries.filter((e) => !taken.has(e) && e.add !== false && !done.has(e));
+      const spare = rows.filter((r) => !plan.has(r) && !isTouched(r));
+      const single = !adder() && rows.length <= 1; // one fixed block: it wants the most relevant entry
+      for (const r of spare.slice()) {
+        const t = textOf(r);
+        const mine = !clean(t) || fromResume(t);
+        if (missing.length && (mine || single)) { plan.set(r, missing.shift()); spare.splice(spare.indexOf(r), 1); }
+        else if (!mine) spare.splice(spare.indexOf(r), 1);
+      }
+      for (const r of spare) { // leftovers split off from another entry
+        const box = container(r, rows), t = textOf(r).slice(0, 80), bin = box && findIn(box, /^(delete|remove)/i);
+        if (!bin) { if (clean(t)) note.ask(r.fields.title || r.fields.school, "This looks like a leftover from the resume. Please remove it."); continue; }
+        const count = rows.length;
+        press(bin);
+        if (await until(() => read(type).length < count, 2000) && clean(t)) note.fixed({ label: type === "exp" ? "Work experience" : "Education", el: null }, t, "Removed a leftover the site created");
+        rows = read(type);
+      }
+
+      const write = async (at, e) => {
+        for (const k of ORDER) {
+          const row = read(type).find((r) => anchor(r) === at || anchor(r).id && anchor(r).id === at.id);
+          const f = row?.fields[k];
+          if (!f) continue;
+          list(row).forEach((x) => handled.add(x.el));
+          const a = wanted(type, e)[k], label = `${e.title || e.school}: ${f.label}`;
+          if (a) await use({ ...f, label }, a);
+          else if (k === "location" && f.kind === "text" && f.get() && !f.required) { const was = f.get(); if (!userTouched(f.el) && fromResume(was)) { await f.clear(); note.fixed({ ...f, label }, was, "Cleared: your resume gives no location here"); } }
+          else if (f.required && !f.get()) note.ask({ ...f, label }, "Not on your resume");
+        }
+        done.add(e);
+      };
+      for (const [r, e] of plan) await write(anchor(r), e);
+
+      for (const e of missing) {
+        const b = adder();
+        if (!b) break;
+        const old = new Set(read(type).map(anchor));
+        press(b);
+        const fresh = await until(() => read(type).find((r) => !old.has(anchor(r))), 2500);
+        if (!fresh) { note.info(`I could not add ${e.title || e.school}. Please add it by hand.`); break; }
+        await sleep(60);
+        await write(anchor(fresh), e);
+        const row = read(type).find((r) => anchor(r) === anchor(fresh));
+        const save = row && findIn(container(row, read(type)), /^(save|update|done|add)$/i);
+        if (save && save !== adder()) { press(save); await sleep(300); }
+      }
+      for (const r of read(type)) list(r).forEach((x) => handled.add(x.el));
+    }
+    return handled;
+  }
+
+  JAF.rows = { gather, fillRows };
+})();

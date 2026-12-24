@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Application Autofill settings</title>
+<link rel="stylesheet" href="options.css">
+</head>
+<body>
+<main>
+  <h1>Application Autofill</h1>
+  <p class="lede">It attaches your resume, repairs what the site misread and fills in the rest. You check it and press Submit.</p>
+  <section id="load">
+    <h2>Profile</h2>
+    <p id="who">No profile loaded yet. Choose the profile file you were given.</p>
+    <div class="actions">
+      <label class="btn main">Load profile file<input type="file" id="import" accept=".json,application/json"></label>
+      <label class="btn needs-profile">Replace resume PDF<input type="file" id="resume" accept="application/pdf,.pdf"></label>
+      <button class="btn needs-profile" id="export" type="button">Save a backup</button>
+      <label class="check needs-profile"><input type="checkbox" id="paused"> Pause on all sites</label>
+    </div>
+    <p id="status" role="status"></p>
+  </section>
+  <form id="form" class="needs-profile" autocomplete="off"></form>
+</main>
+<div id="bar" class="needs-profile"><span id="saved" role="status">All changes saved</span></div>
+<script src="options.js"></script>
+</body>
+</html>

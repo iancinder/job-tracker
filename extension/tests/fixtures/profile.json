@@ -1,0 +1,135 @@
+{
+ "version": 1,
+ "person": {
+  "firstName": "Jordan",
+  "lastName": "Rivera",
+  "preferredName": "",
+  "email": "jordan.rivera@example.com",
+  "phone": "5125550142",
+  "address1": "100 Example Street",
+  "city": "Austin",
+  "state": "Texas",
+  "stateCode": "TX",
+  "zip": "78701",
+  "county": "Travis",
+  "country": "United States",
+  "linkedin": "https://linkedin.com/in/jordan-rivera-example",
+  "github": "https://github.com/jordan-rivera-example",
+  "website": ""
+ },
+ "answers": {
+  "usCitizen": true,
+  "workAuthorizedUS": true,
+  "needsSponsorship": false,
+  "gender": "Male",
+  "race": "White",
+  "hispanic": null,
+  "veteran": null,
+  "disability": null,
+  "over18": null,
+  "previousEmployee": null,
+  "relocate": null,
+  "onsite": null,
+  "sms": null,
+  "heardAbout": "",
+  "clearance": "",
+  "pronouns": "",
+  "salary": "",
+  "startDate": ""
+ },
+ "education": [
+  {
+   "school": "The University of Texas at Austin",
+   "schoolAliases": [
+    "University of Texas at Austin",
+    "University of Texas - Austin",
+    "University of Texas Austin",
+    "UT Austin"
+   ],
+   "level": "bachelor",
+   "degree": "Bachelor of Science",
+   "field": "Electrical and Computer Engineering",
+   "fieldAliases": [
+    "Electrical & Computer Engineering",
+    "Electrical Engineering",
+    "Computer Engineering"
+   ],
+   "start": "",
+   "end": "2028-05",
+   "endApprox": true,
+   "current": true,
+   "gpa": ""
+  },
+  {
+   "school": "Example State University",
+   "schoolAliases": [],
+   "level": "",
+   "degree": "",
+   "field": "Engineering",
+   "fieldAliases": [],
+   "start": "2025-08",
+   "end": "2026-05",
+   "current": false,
+   "gpa": "3.90",
+   "add": false
+  }
+ ],
+ "experience": [
+  {
+   "title": "Embedded Engineer",
+   "org": "Longhorn Solar Racing",
+   "start": "2026-08",
+   "end": "",
+   "current": true,
+   "bullets": [
+    "Wrote CAN bus firmware in C for a battery management board, cutting fault response from 80 ms to 6 ms.",
+    "Built a hardware-in-the-loop bench that replays 40 recorded drive cycles."
+   ]
+  },
+  {
+   "title": "Undergraduate Researcher",
+   "org": "Power Systems Lab, Example State University",
+   "start": "2026-01",
+   "end": "2026-05",
+   "bullets": [
+    "Trained a regression model on 12,000 feeder simulations to predict voltage sag.",
+    "Presented results at the spring research fair."
+   ]
+  },
+  {
+   "title": "Workshop Officer",
+   "org": "IEEE Student Branch, Example State University",
+   "start": "2025-09",
+   "end": "2026-06",
+   "bullets": [
+    "Led soldering and embedded C workshops for 30 students."
+   ]
+  },
+  {
+   "title": "2nd Place, Hardware Track",
+   "org": "Example Hacks 2026",
+   "start": "2026-02",
+   "end": "2026-02",
+   "kind": "project",
+   "add": false,
+   "bullets": [
+    "Built an ESP32 trail wearable with GPS and an OLED display."
+   ]
+  }
+ ],
+ "skills": [
+  "C",
+  "Python",
+  "MATLAB",
+  "KiCad",
+  "Linux",
+  "Git"
+ ],
+ "saved": {},
+ "resumeText": "Jordan Rivera\nAustin, TX | 512-555-0142 | jordan.rivera@example.com\nEDUCATION\nThe University of Texas at Austin - B.S. Electrical and Computer Engineering   Expected Spring 2028\nExample State University - Engineering coursework; GPA: 3.90   Aug 2025 - May 2026\nEXPERIENCE\nEmbedded Engineer, Longhorn Solar Racing   2026-08 - Present\n  - Wrote CAN bus firmware in C for a battery management board, cutting fault response from 80 ms to 6 ms.\n  - Built a hardware-in-the-loop bench that replays 40 recorded drive cycles.\nUndergraduate Researcher, Power Systems Lab, Example State University   2026-01 - 2026-05\n  - Trained a regression model on 12,000 feeder simulations to predict voltage sag.\n  - Presented results at the spring research fair.\nWorkshop Officer, IEEE Student Branch, Example State University   2025-09 - 2026-06\n  - Led soldering and embedded C workshops for 30 students.\n2nd Place, Hardware Track, Example Hacks 2026   2026-02 - 2026-02\n  - Built an ESP32 trail wearable with GPS and an OLED display.\nSKILLS\nC, Python, MATLAB, KiCad, Linux, Git",
+ "resume": {
+  "name": "Jordan_Rivera_Resume.pdf",
+  "type": "application/pdf",
+  "data": "JVBERi0xLjQKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2JqCjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDEgPj4KZW5kb2JqCjMgMCBvYmoKPDwgL1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCA2MTIgNzkyXSAvQ29udGVudHMgNCAwIFIgL1Jlc291cmNlcyA8PCAvRm9udCA8PCAvRjEgNSAwIFIgPj4gPj4gPj4KZW5kb2JqCjQgMCBvYmoKPDwgL0xlbmd0aCAxMjM1ID4+CnN0cmVhbQpCVCAvRjEgOSBUZiA0MCA3NTAgVGQgMTMgVEwgKEpvcmRhbiBSaXZlcmEpIFRqIFQqIChBdXN0aW4sIFRYIHwgNTEyLTU1NS0wMTQyIHwgam9yZGFuLnJpdmVyYUBleGFtcGxlLmNvbSkgVGogVCogKEVEVUNBVElPTikgVGogVCogKFRoZSBVbml2ZXJzaXR5IG9mIFRleGFzIGF0IEF1c3RpbiAtIEIuUy4gRWxlY3RyaWNhbCBhbmQgQ29tcHV0ZXIgRW5naW5lZXJpbmcgICBFeHBlY3RlZCBTcHJpbmcgMjAyOCkgVGogVCogKEV4YW1wbGUgU3RhdGUgVW5pdmVyc2l0eSAtIEVuZ2luZWVyaW5nIGNvdXJzZXdvcms7IEdQQTogMy45MCAgIEF1ZyAyMDI1IC0gTWF5IDIwMjYpIFRqIFQqIChFWFBFUklFTkNFKSBUaiBUKiAoRW1iZWRkZWQgRW5naW5lZXIsIExvbmdob3JuIFNvbGFyIFJhY2luZyAgIDIwMjYtMDggLSBQcmVzZW50KSBUaiBUKiAoICAtIFdyb3RlIENBTiBidXMgZmlybXdhcmUgaW4gQyBmb3IgYSBiYXR0ZXJ5IG1hbmFnZW1lbnQgYm9hcmQsIGN1dHRpbmcgZmF1bHQgcmVzcG9uc2UgZnJvbSA4MCBtcyB0byA2IG1zLikgVGogVCogKCAgLSBCdWlsdCBhIGhhcmR3YXJlLWluLXRoZS1sb29wIGJlbmNoIHRoYXQgcmVwbGF5cyA0MCByZWNvcmRlZCBkcml2ZSBjeWNsZXMuKSBUaiBUKiAoVW5kZXJncmFkdWF0ZSBSZXNlYXJjaGVyLCBQb3dlciBTeXN0ZW1zIExhYiwgRXhhbXBsZSBTdGF0ZSBVbml2ZXJzaXR5ICAgMjAyNi0wMSAtIDIwMjYtMDUpIFRqIFQqICggIC0gVHJhaW5lZCBhIHJlZ3Jlc3Npb24gbW9kZWwgb24gMTIsMDAwIGZlZWRlciBzaW11bGF0aW9ucyB0byBwcmVkaWN0IHZvbHRhZ2Ugc2FnLikgVGogVCogKCAgLSBQcmVzZW50ZWQgcmVzdWx0cyBhdCB0aGUgc3ByaW5nIHJlc2VhcmNoIGZhaXIuKSBUaiBUKiAoV29ya3Nob3AgT2ZmaWNlciwgSUVFRSBTdHVkZW50IEJyYW5jaCwgRXhhbXBsZSBTdGF0ZSBVbml2ZXJzaXR5ICAgMjAyNS0wOSAtIDIwMjYtMDYpIFRqIFQqICggIC0gTGVkIHNvbGRlcmluZyBhbmQgZW1iZWRkZWQgQyB3b3Jrc2hvcHMgZm9yIDMwIHN0dWRlbnRzLikgVGogVCogKDJuZCBQbGFjZSwgSGFyZHdhcmUgVHJhY2ssIEV4YW1wbGUgSGFja3MgMjAyNiAgIDIwMjYtMDIgLSAyMDI2LTAyKSBUaiBUKiAoICAtIEJ1aWx0IGFuIEVTUDMyIHRyYWlsIHdlYXJhYmxlIHdpdGggR1BTIGFuZCBhbiBPTEVEIGRpc3BsYXkuKSBUaiBUKiAoU0tJTExTKSBUaiBUKiAoQywgUHl0aG9uLCBNQVRMQUIsIEtpQ2FkLCBMaW51eCwgR2l0KSBUaiBUKiBFVAplbmRzdHJlYW0KZW5kb2JqCjUgMCBvYmoKPDwgL1R5cGUgL0ZvbnQgL1N1YnR5cGUgL1R5cGUxIC9CYXNlRm9udCAvSGVsdmV0aWNhID4+CmVuZG9iagp4cmVmCjAgNgowMDAwMDAwMDAwIDY1NTM1IGYgCjAwMDAwMDAwMDkgMDAwMDAgbiAKMDAwMDAwMDA1OCAwMDAwMCBuIAowMDAwMDAwMTE1IDAwMDAwIG4gCjAwMDAwMDAyNDEgMDAwMDAgbiAKMDAwMDAwMTUyOCAwMDAwMCBuIAp0cmFpbGVyIDw8IC9TaXplIDYgL1Jvb3QgMSAwIFIgPj4Kc3RhcnR4cmVmCjE1OTgKJSVFT0Y="
+ }
+}

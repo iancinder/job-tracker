@@ -1,0 +1,45 @@
+// Holds the profile and relays messages between a page's frames.
+// The profile stays in this browser: nothing here makes a network request.
+
+const openOptions = () => chrome.runtime.openOptionsPage();
+chrome.action.onClicked.addListener(openOptions);
+chrome.runtime.onInstalled.addListener(({ reason }) => { if (reason === "install") openOptions(); });
+// Only the extension's own pages may read storage; content scripts ask for the profile when they fill.
+chrome.storage.local.setAccessLevel?.({ accessLevel: "TRUSTED_CONTEXTS" });
+
+async function handle(msg, sender) {
+  const tab = sender.tab?.id;
+  switch (msg.type) {
+    case "settings": {
+      const { profile, sites = {}, paused = false } = await chrome.storage.local.get(["profile", "sites", "paused"]);
+      return { ready: Boolean(profile), auto: Boolean(sites[msg.host]), paused };
+    }
+    case "profile":
+      return (await chrome.storage.local.get("profile")).profile || null;
+    case "always": {
+      const { sites = {} } = await chrome.storage.local.get("sites");
+      if (msg.on) sites[msg.host] = true; else delete sites[msg.host];
+      await chrome.storage.local.set({ sites });
+      return true;
+    }
+    case "remember": {
+      const { profile } = await chrome.storage.local.get("profile");
+      if (!profile) return 0;
+      profile.saved = { ...profile.saved, ...msg.answers };
+      await chrome.storage.local.set({ profile });
+      return Object.keys(msg.answers).length;
+    }
+    case "options":
+      openOptions();
+      return true;
+    case "status": // from the frame that holds the form, to the panel in the top frame
+      return chrome.tabs.sendMessage(tab, { ...msg, frameId: sender.frameId }, { frameId: 0 }).catch(() => null);
+    case "command": // from the panel, to the frame that holds the form
+      return chrome.tabs.sendMessage(tab, msg, { frameId: msg.frameId }).catch(() => null);
+  }
+}
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (sender.id !== chrome.runtime.id) return;
+  handle(msg, sender).then(reply, () => reply(null));
+  return true;
+});

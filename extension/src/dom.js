@@ -1,0 +1,181 @@
+// Reading and setting form controls. Every click goes through press(), which refuses anything that could submit.
+(function () {
+  const { clean, norm, letters } = JAF.answers;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function until(test, ms = 2000, every = 60) {
+    const end = Date.now() + ms;
+    for (;;) {
+      const v = test();
+      if (v) return v;
+      if (Date.now() > end) return null;
+      await sleep(every);
+    }
+  }
+
+  const shadow = (el) => { try { return chrome.dom?.openOrClosedShadowRoot?.(el) || el.shadowRoot; } catch { return el.shadowRoot; } };
+
+  // querySelectorAll that also looks inside web components, in document order.
+  function all(selector, from = document) {
+    const out = [];
+    const visit = (node) => {
+      for (const el of node.querySelectorAll("*")) {
+        if (el.matches(selector)) out.push(el);
+        if (el.localName.includes("-")) { const s = shadow(el); if (s) visit(s); }
+      }
+    };
+    visit(from);
+    return out;
+  }
+
+  function visible(el) {
+    if (!el?.isConnected) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) return false;
+    const s = getComputedStyle(el);
+    return s.visibility !== "hidden" && s.display !== "none";
+  }
+  // Styled radios and checkboxes often hide the real input, so accept a visible label or parent.
+  const reachable = (el) => visible(el) || [...(el.labels || [])].some(visible) || visible(el.parentElement);
+
+  const root = (el) => el.getRootNode();
+  const byId = (el, id) => { try { return root(el).getElementById?.(id) || document.getElementById(id); } catch { return null; } };
+  const words = (el) => {
+    if (!el) return "";
+    const copy = el.cloneNode(true);
+    copy.querySelectorAll("input,select,textarea,button,script,style,svg,[role=listbox],[role=option],[aria-live]").forEach((n) => n.remove());
+    return clean(copy.textContent);
+  };
+  const ariaLabel = (el) => clean((el.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean).map((id) => words(byId(el, id))).join(" ")) || clean(el.getAttribute("aria-label"));
+
+  const BLOCK = "[data-automation-id^='formField'], fieldset, .field-wrapper, .application-question, [class*='fieldEntry'], [data-ui], .form-group, .form-field, [class*='form-item'], [class*='formField'], [class*='question']";
+  const GENERIC = /^(select( one|\.\.\.| an option)?|search|type here|start typing|choose|month|year|day|mm|yyyy|attach|upload( file)?|choose file|yes|no)[.… ]*$/i;
+
+  // The wording a person would read as this control's question.
+  function labelOf(el, group = false) {
+    const good = (t) => t && t.length < 1500 && !GENERIC.test(t) ? t : "";
+    if (!group) {
+      for (const l of el.labels || []) { const t = good(words(l)); if (t) return t; }
+      const t = good(ariaLabel(el));
+      if (t) return t;
+    }
+    const own = el.closest("[role=radiogroup],[role=group],fieldset");
+    if (own) {
+      const t = good(ariaLabel(own)) || good(words(own.querySelector("legend")));
+      if (t && (group || own.querySelectorAll("input,select,textarea").length < 4)) return t;
+    }
+    // The nearest wrapper that holds only this control and starts with some text.
+    let box = el;
+    for (let i = 0; i < 7 && box; i++) {
+      const up = box.parentElement || root(box).host;
+      if (!up || up === document.body) break;
+      const label = [...up.querySelectorAll("label, legend, [class*='label' i], [class*='question' i], [class*='title' i], h3, h4, h5, p")]
+        .find((n) => !n.contains(el) && !(group && n.querySelector("input")) && !(n.localName === "label" && n.htmlFor && n.control && n.control !== el && n.control.type !== "hidden") &&
+          (n.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) && good(words(n)));
+      if (label) return words(label);
+      const before = [...up.childNodes].slice(0, [...up.childNodes].findIndex((n) => n === box || n.contains?.(box))).map((n) => n.nodeType === 3 ? n.textContent : words(n)).join(" ");
+      if (good(clean(before))) return clean(before);
+      if (up.matches(BLOCK)) break;
+      box = up;
+    }
+    return good(clean(el.placeholder)) || clean((el.name || el.id || "").replace(/[_\-[\].]+/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2"));
+  }
+
+  const starred = (t) => /[*✱]\s*$|^\s*[*✱]|\(required\)/i.test(t || "");
+  function requiredOf(el, label) {
+    if (el.required || el.getAttribute("aria-required") === "true") return true;
+    const block = el.closest(BLOCK);
+    return starred(label) || Boolean(block && (block.querySelector("[aria-required=true], [required], abbr[title*=equired]") || /_required_|\brequired\b/.test([...block.querySelectorAll("label")].map((l) => l.className).join(" ")) || starred(words(block.querySelector("label, legend")))));
+  }
+
+  // Set while the extension is typing, so its own events are not mistaken for the person's.
+  const state = { busy: 0 };
+  const touched = new WeakSet();
+  for (const type of ["input", "change"]) {
+    document.addEventListener(type, (e) => {
+      if (e.isTrusted && !state.busy) { const t = e.composedPath()[0]; touched.add(t); const b = t.closest?.(BLOCK); if (b) touched.add(b); }
+    }, true);
+  }
+  let lastKey = 0;
+  document.addEventListener("keydown", (e) => { if (e.isTrusted && !state.busy) lastKey = Date.now(); }, true);
+  const quiet = () => until(() => Date.now() - lastKey > 1200, 20000, 200); // do not move the cursor while the person types
+  const userTouched = (el) => touched.has(el);
+  // Belt and braces: a native submit cannot go through while the extension is acting.
+  window.addEventListener("submit", (e) => { if (state.busy) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+
+  const NEVER = /\b(submit|send application|apply now|finish|complete application|save and continue|continue|next|sign in|log ?in|create account|withdraw)\b/i;
+  function press(el) {
+    if (!el) return false;
+    const control = el.closest("button, a, input[type=submit], [role=button]") || el;
+    const name = `${control.getAttribute("aria-label") || ""} ${control.value && control.matches("input[type=submit]") ? control.value : ""} ${control.children.length < 6 ? control.textContent : ""} ${control.getAttribute("data-automation-id") || ""}`;
+    if (!el.matches("[role=option], li, option, label, input[type=radio], input[type=checkbox]") && !control.dataset.jafOption && NEVER.test(name)) return false;
+    el.scrollIntoView?.({ block: "nearest" });
+    const init = { bubbles: true, cancelable: true, composed: true, button: 0, view: window };
+    el.dispatchEvent(new PointerEvent("pointerdown", { ...init, pointerId: 1, isPrimary: true }));
+    el.dispatchEvent(new MouseEvent("mousedown", init));
+    el.dispatchEvent(new PointerEvent("pointerup", { ...init, pointerId: 1, isPrimary: true }));
+    el.dispatchEvent(new MouseEvent("mouseup", init));
+    el.click();
+    return true;
+  }
+
+  function key(el, name, type = "keydown") {
+    const codes = { Enter: 13, Escape: 27, ArrowDown: 40, Tab: 9 };
+    const code = codes[name] ?? name.charCodeAt(0);
+    const e = new KeyboardEvent(type, { key: name, code: codes[name] ? name : `Digit${name}`, bubbles: true, cancelable: true, composed: true });
+    // Workday reads keyCode, which the constructor always leaves at 0.
+    for (const k of ["keyCode", "which"]) Object.defineProperty(e, k, { get: () => code });
+    el.dispatchEvent(e);
+  }
+
+  function rawSet(el, value) {
+    const proto = el.localName === "textarea" ? HTMLTextAreaElement : el.localName === "select" ? HTMLSelectElement : HTMLInputElement;
+    Object.getOwnPropertyDescriptor(proto.prototype, "value").set.call(el, value);
+    el.dispatchEvent(new InputEvent("input", { bubbles: true, composed: true, inputType: "insertText", data: value }));
+  }
+  const digits = (s) => String(s).replace(/\D/g, "");
+  const same = (a, b, type) => type === "tel" ? digits(a).slice(-10) === digits(b).slice(-10) && digits(b) !== "" : clean(a) === clean(b);
+
+  async function setText(el, value) {
+    if (el.disabled || el.readOnly) return false;
+    el.focus({ preventScroll: true });
+    rawSet(el, value);
+    el.dispatchEvent(new Event("change", { bubbles: true }));
+    await sleep(20);
+    if (!same(el.value, value, el.type)) { // some masked inputs only accept typing
+      el.focus({ preventScroll: true });
+      el.select?.();
+      document.execCommand("insertText", false, value);
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      await sleep(20);
+    }
+    el.dispatchEvent(new FocusEvent("focusout", { bubbles: true, composed: true }));
+    el.blur();
+    await sleep(20);
+    return same(el.value, value, el.type);
+  }
+
+  async function setChecked(el, on) {
+    if (el.checked === on) return true;
+    const label = [...(el.labels || [])].find(visible);
+    if (visible(el) || !label) el.click(); else label.click();
+    await sleep(40);
+    if (el.checked !== on) { el.click(); await sleep(40); }
+    return el.checked === on;
+  }
+
+  // Lists that belong to a dropdown, across the job sites and the common widget libraries.
+  const OPTION = "[role=option], [data-automation-id=promptOption], [data-automation-id=promptLeafNode], .select__option, .select2-results__option, .dropdown-results > div, .dropdown-location, .chosen-results li, .ui-menu-item, .pac-item, [class*='MenuItem']";
+  function openOptions(el) {
+    const ids = [el.getAttribute("aria-controls"), el.getAttribute("aria-owns"), el.querySelector?.("input")?.getAttribute("aria-controls")].filter(Boolean).join(" ").split(/\s+/);
+    for (const id of ids) {
+      const list = id && byId(el, id);
+      if (list && visible(list)) { const o = [...list.querySelectorAll(OPTION)].filter(visible); if (o.length) return innermost(o); }
+    }
+    return innermost(all(OPTION).filter((o) => visible(o) && !o.closest("[data-automation-id=selectedItemList], [data-automation-id=selectedItem], .iti__country-list")));
+  }
+  const innermost = (list) => list.filter((o) => !list.some((p) => p !== o && o.contains(p)));
+  const optionText = (o) => clean(o.getAttribute("aria-label") && !clean(o.textContent) ? o.getAttribute("aria-label") : o.textContent);
+
+  JAF.dom = { sleep, until, all, visible, reachable, words, labelOf, requiredOf, starred, BLOCK, state, quiet, userTouched, press, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, letters, norm, clean };
+})();
