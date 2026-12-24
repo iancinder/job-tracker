@@ -48,6 +48,9 @@ CORE = ("Embedded / firmware", "Controls / GNC", "Power / energy", "Robotics / a
 OTHER_DISCIPLINE = rx(r"\b(civil|geotech\w*|chemical|chemist(ry)?|biolog\w+|biomed\w+|biotech\w*|genom\w+|architectural (intern|design\w*|engineer\w*)|landscape architect\w*|construction|surveying|water resources|wastewater|(?<!air )traffic(?! intelligence)|roadway|bridge|petroleum|reservoir|geolog\w+|environmental(?! (test|sensing))|agricultur\w+|food science|landscap\w+|toxicolog\w+|immunolog\w+)\b")
 SPECIFIC_EE = rx(r"\b(electrical|firmware|embedded|hardware|software|robot\w*|electronics?|controls engineer\w*|power systems?|machine learning|automation|electric line|sensing|manufacturing engineer\w*)\b")
 
+# Made-up employers that job sites use to try out their own forms. Exact names only, so real firms stay.
+FAKE_COMPANIES = {"smart apply test company"}
+
 # ---- Degree and graduation date --------------------------------------------
 GRAD_TITLE = rx(r"\b(ph\.?\s?d\.?|doctora\w+|mba|m\.?b\.?a|master'?s|msc?\b|m\.s\.|graduate(?! program)|grad|post.?doc\w*|j\.?d\.?)\b(?!\s*/?\s*undergrad)")
 UNDERGRAD = rx(r"\b(undergrad\w*|bachelor'?s?|b\.?s\.?c?|b\.?s\.?/m\.?s|bs/ms|junior|sophomore|rising senior|associate'?s)\b")
@@ -259,6 +262,8 @@ def graduate_only(text):
 
 def title_screen(title, locations, company=""):
     """Cheap checks that need no description. Returns a reason, or None to keep."""
+    if company.strip().lower() in FAKE_COMPANIES:
+        return "Fake listing"
     if region(locations) == "foreign":
         return "Outside the US"
     if any(re.search(r"\bMS\b|Mississippi", x) for x in locations):  # "Canton, MS" is no degree
