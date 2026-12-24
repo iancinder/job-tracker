@@ -92,6 +92,9 @@
     if (/^(if|when|should)\b.{0,160}\bnon-?u\.?s|^(if|when|should)\b.{0,60}\b(other|yes|no|neither|nor|referred|selected|answered|so|not|applicable|above|employee referral|under 18|non-?u\.?s|sponsorship|currently hold)\b/.test(q) && !/consent|text message|sms/.test(q)) return { skip: true };
     if (/^other\b/.test(q) || /^(please )?(specify|explain|elaborate)\b/.test(q) && !/\b(your|the)\b/.test(q) || /additional details|if different/.test(q)) return { skip: true };
 
+    // The date beside a signature. The page decides when it may be filled in.
+    if (/^(date signed|date of signature|signature date|today'?s date)( \(.*\))?$/.test(q)) return { key: "today", check: true };
+
     // Private identifiers and promises are the person's to give.
     if (/social security|\bssn\b|date of birth|birth ?date|passport|driver'?s? licen|password|bank account|mother'?s maiden/.test(q)) return ask("Private detail, so I leave it to you");
     if (/\b(i|you) (hereby )?(agree|acknowledge|certify|consent|confirm|understand|attest|authorize|have read)\b|terms and conditions|privacy (policy|notice|statement)|signature|non-disclosure|do you (agree|consent|acknowledge|certify)/.test(q)) {
@@ -121,7 +124,7 @@
     }
     if (/veteran|military service|armed forces|served in the/.test(q)) {
       if (typeof a.veteran !== "boolean") return ask("Not in your profile yet");
-      return { key: "veteran", yes: a.veteran, prefer: a.veteran ? [/^(yes|i am a|i identify)/i] : [/\bnot a (protected )?veteran/i, /^no\b/i, /not a veteran/i] };
+      return { key: "veteran", yes: a.veteran, prefer: a.veteran ? [/^(?!.*\bnot\b).*(classifications|protected veteran)/i, /^(?!.*\bnot\b)(yes|i am a|i identify)/i] : [/^(no,? )?i am not a (protected )?veteran/i, /^no\b/i, /^(?!.*identify as a veteran).*\bnot a (protected )?veteran/i] };
     }
     if (/disabilit/.test(q)) {
       if (typeof a.disability !== "boolean") return ask("Not in your profile yet");
@@ -137,7 +140,7 @@
       return yn("previousEmployee", a.previousEmployee, { check: true });
     }
     if (/relocat/.test(q)) return /assistance|housing|stipend|cost|own/.test(q) ? ask("Depends on the offer") : yn("relocate", a.relocate);
-    if (/on-?site|in[- ]person|in[- ]office|hybrid|\bcommut/.test(q) && /\b(able|willing|comfortable|open|available|can you)\b/.test(q)) return yn("onsite", a.onsite);
+    if (!/^i (am|can|will)\b/.test(q) && /on[- ]?site|in[- ]person|in[- ]office|hybrid|\bcommut/.test(q) && /\b(able|willing|comfortable|open|available|can you)\b/.test(q)) return yn("onsite", a.onsite);
     if (/how did you (first )?(hear|learn|find)|hear about (us|this)|^(referral )?source$|where did you (hear|find|learn)/.test(q)) return text("heardAbout", a.heardAbout);
     if (/salary|compensation|pay (rate|expect)|hourly rate|desired pay/.test(q)) return text("salary", a.salary);
     if (/(available|able|earliest|ideal|preferred|desired|possible|anticipated).{0,30}\b(start|begin)|start date|when can you (start|begin)/.test(q)) return text("startDate", a.startDate);

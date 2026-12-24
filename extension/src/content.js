@@ -43,6 +43,8 @@
     el.style.setProperty("outline-offset", "1px", "important");
   }
   const keyFor = (el) => el?.id ? `#${el.id}` : el; // survives a site rebuilding the same box
+  // A page of legal text ends in the actual question; show that part.
+  const brief = (label) => label.length > 200 && label.split(/(?<=[.:;!?])\s+(?=[A-Z])/).filter((x) => /\?/.test(x) && x.length > 12).pop() || label;
   function put(field, stateName, extra = {}) {
     const key = keyFor(field.el) || `x${++ids}`;
     const old = items.get(key);
@@ -50,7 +52,7 @@
     // A later pass that finds our own value in place must not hide that it was corrected earlier.
     if (old?.was && stateName === "filled" && old.state === "ask") { stateName = "fixed"; extra = { ...extra, was: old.was }; } // took a second try
     if (old && stateName === "filled" && old.state !== "ask" && old.state !== "optional") { mark(field, old.state); return; }
-    items.set(key, { id: old?.id || `f${++ids}`, field, label: clean(field.label).replace(/^[*✱]\s*|\s*[*✱]+\s*(required)?\s*$/gi, ""), kind: field.kind, state: stateName, ...extra });
+    items.set(key, { id: old?.id || `f${++ids}`, field, label: brief(clean(field.label)).replace(/^[*✱]\s*|\s*[*✱]+\s*(required)?\s*$/gi, ""), kind: field.kind, state: stateName, ...extra });
     mark(field, stateName);
   }
   const note = {
@@ -59,10 +61,12 @@
     info: (text) => put({ label: text, el: null }, "ask", { why: "" }),
   };
 
+  const byHand = (f) => userTouched(f.el) || (f.els || []).some(userTouched);
+
   const bareUrl = (s) => clean(s).toLowerCase().replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
   function already(f, a, now) {
     if (!now) return false;
-    if (f.kind === "dateparts") return a.iso ? (/\//.test(now) ? now === `${a.iso.slice(5, 7)}/${a.iso.slice(0, 4)}` : now === a.iso.slice(0, 4)) : false;
+    if (f.kind === "dateparts") return a.key === "today" ? now === a.text : a.iso ? (/\//.test(now) ? now === `${a.iso.slice(5, 7)}/${a.iso.slice(0, 4)}` : now === a.iso.slice(0, 4)) : false;
     if (f.kind === "check") return a.yes === true;
     if (/^(text|textarea|date)$/.test(f.kind)) {
       const want = JAF.fields.asText(a);
@@ -74,7 +78,7 @@
 
   // Put one answer in one field, and record what happened.
   async function use(f, a) {
-    if (userTouched(f.el) || (f.els || []).some(userTouched)) return;
+    if (byHand(f)) return;
     const now = f.get(), past = seen.get(f.el);
     const was = f.inputType === "tel" && /^\+?\d{0,3}$/.test(now) ? "" : now; // a lone country code is not an answer
     if (!was && past?.failed) return; // already tried, and nothing fitted
@@ -182,7 +186,9 @@
     seen.set(f.el, { want: f.get(), tries: 9 });
   }
 
-  function answer(f) { return A.answerFor(f.label, profile, { kind: f.kind, inputType: f.inputType, required: f.required, alone }); }
+  // The federal disability form asks only "Please check one of the boxes below"; its choices say what it is about.
+  const topic = (f) => f.els && !/disabilit/i.test(f.label) && f.els.some((e) => /have a disability/i.test([...(e.labels || [])].map((l) => l.textContent).join())) ? "Disability status" : f.label;
+  function answer(f) { return A.answerFor(topic(f), profile, { kind: f.kind, inputType: f.inputType, required: f.required, alone }); }
 
   let alone = false; // the form asks for an address but never for a city
   async function pass() {
@@ -190,20 +196,22 @@
     const from = JAF.fields.scope(site.known);
     const handled = await JAF.rows.fillRows({ from, profile, use, note, fromResume, done: rowsDone });
     let count = 0;
+    const signed = [];
     const fields = JAF.fields.collect(from);
     alone = !fields.some((f) => /\b(city|zip|postal)\b/i.test(f.label));
     for (const f of fields) {
       if (!f.el.isConnected || handled.has(f.el) || JAF.rows.inBlock(f)) { if (!seen.has(f.el)) seen.set(f.el, { want: null, tries: 9 }); continue; }
       const past = seen.get(f.el);
       if (past) { // the site's resume reader can finish late and overwrite an answer
-        if (past.a && past.want && f.get() !== past.want && past.tries < 3 && !userTouched(f.el)) { await use(f, past.a); count++; }
+        if (past.a && past.want && f.get() !== past.want && past.tries < 3 && !byHand(f)) { await use(f, past.a); count++; }
         continue;
       }
       count++;
       if (/^(technical |key |relevant )*skills?\b/.test(norm(f.label)) && norm(f.label).length < 40 || f.el.closest("[data-automation-id=formField-skills]")) { await skills(f); report(); continue; }
-      const a = answer(f), now = f.get();
+      const a = f.el.closest("[data-automation-id=formField-dateSignedOn]") ? { key: "today" } : answer(f), now = f.get();
       seen.set(f.el, { want: null, tries: 0 });
-      if (userTouched(f.el)) continue;
+      if (byHand(f)) continue;
+      if (a.key === "today") { if (!now) signed.push(f); continue; }
       if (a.skip || a.ask) {
         if (!now && f.required) put(f, "ask", { why: a.why || a.ask || "Only if it applies to you" });
         else if (!now && a.ask && f.kind !== "check") put(f, "optional", { why: a.ask });
@@ -212,12 +220,41 @@
       await use(f, a);
       report();
     }
+    // A date beside a signature goes with a finished form, so it waits until nothing else is open.
+    for (const f of signed) {
+      if (unanswered(f)) { put(f, f.required ? "ask" : "optional", { why: "I add today's date once you have answered the rest of this page", waits: true }); continue; }
+      const t = new Date(), two = (n) => String(n).padStart(2, "0"), y = t.getFullYear(), m = two(t.getMonth() + 1), d = two(t.getDate());
+      await use(f, { key: "today", iso: `${y}-${m}-${d}`, text: `${m}/${d}/${y}`, check: true });
+    }
     for (const el of all("input[type=file]")) {
       if (seen.has(el) || items.has(keyFor(el)) || hasFile(el)) continue;
       const label = D.labelOf(el);
       if (D.requiredOf(el, label) && !/file-input|^resume$/i.test(label) && !JAF.sites.isResumeInput(el)) { put({ el, box: el.parentElement, label, kind: "file", required: true }, "ask", { why: "This form also wants another file" }); seen.set(el, {}); }
     }
     return count;
+  }
+
+  const unanswered = (but) => [...items.values()].some((i) => i.field !== but && !i.waits && (i.state === "ask" || i.state === "optional" && i.kind === "checks"));
+
+  // What the site itself complains about after Save and Continue. Returns how many complaints there are.
+  function complaint(f) {
+    const box = f.el.closest("[data-automation-id^=formField]");
+    const said = box && [...box.querySelectorAll("[data-automation-id=inputAlert], [data-automation-id*=error i], [role=alert]")].filter(visible).map((n) => clean(n.innerText)).find(Boolean);
+    return said || ((f.els || [f.el]).some((e) => e.getAttribute("aria-invalid") === "true") ? "The site did not accept this" : "");
+  }
+  const refused = (i) => i.site && i.field.el?.isConnected && complaint(i.field) && (!i.field.get() || i.field.get() === i.at);
+  const complained = new Map(); // what a box held when the site objected, so an old message does not outlive a new answer
+  function complaints(fields = JAF.fields.collect(JAF.fields.scope(site.known))) {
+    if (site?.name !== "Workday") return 0;
+    let n = 0;
+    for (const f of fields) {
+      const said = complaint(f), k = keyFor(f.el), now = f.get();
+      if (!said || now && complained.has(k) && complained.get(k) !== now) continue;
+      n++;
+      complained.set(k, now);
+      if (!items.get(k)?.site) put(f, "ask", { why: said, site: true, at: now });
+    }
+    return n;
   }
 
   // Workday draws each step into the same page, sometimes well after the address changes.
@@ -232,6 +269,8 @@
   function summary() {
     const n = [...items.values()].filter((i) => i.state === "ask").length;
     if (!items.size) return site.name === "Workday" ? "Nothing to fill in on this step." : "Nothing to fill in here.";
+    const bad = [...items.values()].filter((i) => i.site).length;
+    if (bad) return `Workday did not accept this page yet. See ${bad === 1 ? "the item" : `the ${bad} items`} it marked under Needs you.`;
     const then = document.querySelector("[data-automation-id=pageFooterNextButton]") ? "press Save and Continue. I fill in the next page too." : "submit it yourself.";
     return n ? `Done, except for ${n} ${n === 1 ? "item" : "items"} below. Check it over, then ${then}` : `Done. Check it over, then ${then}`;
   }
@@ -256,6 +295,7 @@
       const sent = await attach();
       message = sent ? "Checking what the site read from your resume…" : "Filling in the application…"; report();
       for (let i = 0; i < 6; i++) { again = false; if (!await pass()) break; await sleep(250); } // answers can reveal more questions
+      complaints();
       phase = "done";
       message = site.name === "Workday" && sent && items.size <= 1 ? "Resume attached. Press Continue, and I will check the next page." : summary();
       report();
@@ -268,8 +308,11 @@
   function recheck() {
     let changed = false;
     for (const [k, i] of items) {
+      if (i.site) { if (!refused(i)) { items.delete(k); mark(i.field, ""); changed = true; } continue; }
       if ((i.state === "ask" || i.state === "optional") && i.field?.get && i.field.el?.isConnected && i.field.get()) { items.delete(k); mark(i.field, ""); changed = true; }
     }
+    const waiting = [...items.values()].find((i) => i.waits);
+    if (waiting && !unanswered(waiting.field) && !running) { items.delete(keyFor(waiting.field.el)); seen.delete(waiting.field.el); schedule(300); }
     if (changed && phase === "done") { message = summary(); report(); }
   }
 
@@ -280,8 +323,8 @@
       const now = f.get();
       if (!now || now.length > 120 || f.kind === "textarea" || f.kind === "check" || !(userTouched(f.el) || (f.els || []).some(userTouched) || userTouched(f.el.closest(D.BLOCK) || f.el))) continue;
       const a = answer(f);
-      if (!a.ask && !a.skip && a.key !== "saved" || !A.reusable(f.label) || PRIVATE.test(norm(f.label))) continue;
-      answers[letters(f.label)] = now;
+      if (!a.ask && !a.skip && a.key !== "saved" || !A.reusable(topic(f)) || PRIVATE.test(norm(f.label))) continue;
+      answers[letters(topic(f))] = now;
     }
     if (!Object.keys(answers).length) return 0;
     profile.saved = { ...profile.saved, ...answers };
@@ -315,7 +358,10 @@
       return;
     }
     const from = JAF.fields.scope(site.known);
-    if (fresh || stepName() !== step || JAF.fields.collect(from).some((f) => !seen.has(f.el))) run();
+    if (fresh || stepName() !== step || JAF.fields.collect(from).some((f) => !seen.has(f.el))) return void run();
+    const before = [...items.values()].filter((i) => i.site).length;
+    complaints();
+    if ([...items.values()].filter((i) => i.site).length !== before) { message = summary(); report(); }
   }
   const inView = (el) => new Promise((r) => { const o = new IntersectionObserver((e) => { o.disconnect(); r(e[0].isIntersecting); }); o.observe(visible(el) ? el : el.parentElement); });
   let watching = null;
@@ -333,6 +379,8 @@
     looked = Date.now();
     schedule();
   }).observe(document.documentElement, { childList: true, subtree: true });
+  // Pressing Save and Continue can leave the same page up with complaints on it.
+  document.addEventListener("click", (e) => { if (e.isTrusted && started && e.composedPath()[0].closest?.("[data-automation-id=pageFooterNextButton]")) { complained.clear(); schedule(1200); } }, true);
   let check = 0;
   for (const t of ["input", "change", "click"]) document.addEventListener(t, (e) => { if (e.isTrusted && items.size) { clearTimeout(check); check = setTimeout(recheck, 500); } }, true);
   look();

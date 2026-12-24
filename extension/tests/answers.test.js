@@ -92,6 +92,13 @@ typed("What city and state is the college/university located in?", "ASK");
 typed("Take this builder's quiz: https://example.github.io/quiz/", "ASK");
 eq("Which U.S. State or Canadian Province do you reside in?", ["Ontario", "Texas"], "Texas");
 
+// Veteran status and the date beside a signature
+const VET = ["I identify as a veteran, just not a protected veteran", "I identify as one or more of the classifications of protected veterans", "I am not a veteran", "I do not wish to self-identify"];
+eq("Veteran Status", VET, "I am not a veteran", { ...profile, answers: { ...profile.answers, veteran: false } });
+eq("Veteran Status", VET, "I identify as one or more of the classifications of protected veterans", { ...profile, answers: { ...profile.answers, veteran: true } });
+is(answerFor("Date signed*", profile, {}).key, "today", "date signed");
+eq("Are you able to work on site at this location?", YN, "No", { ...profile, answers: { ...profile.answers, onsite: false } });
+
 // Never answered for the person
 for (const q of ["I certify that all information in my application is true and complete.", "Please print your name if you agree to the terms and conditions", "Social Security Number", "Date of Birth", "Have you previously applied to work at Example Corp?"]) typed(q, "ASK");
 is(reusable("Why do you want to work here?"), false, "reusable"); is(reusable("What is your strongest coding language?"), true, "reusable");

@@ -70,7 +70,7 @@
 
   // The wording a person would read as this control's question.
   function labelOf(el, group = false) {
-    const good = (t) => t && t.length < 1500 && !GENERIC.test(t) ? t : "";
+    const good = (t) => t && t.length < 5000 && !GENERIC.test(t) ? t : "";
     if (!group) {
       for (const l of el.labels || []) {
         const heading = l.contains(el) ? titleOf(el) : null; // a label wrapped round the whole block, notes and all
@@ -126,6 +126,25 @@
       if (e.isTrusted && !state.busy) { const t = e.composedPath()[0]; touched.add(t); if (t.id) touchedIds.add(t.id); const b = t.closest?.(BLOCK); if (b) touched.add(b); }
     }, true);
   }
+  const claim = (el) => { if (!el) return; touched.add(el); if (el.id) touchedIds.add(el.id); };
+  // Picking from a drawn dropdown changes no input, so remember which dropdown was opened and claim it when a choice is pressed.
+  let opened = null;
+  const dropdown = (t) => { const c = t.closest?.("[aria-haspopup=listbox], [role=combobox], [data-automation-id=multiSelectContainer], .select__control"); return c && (c.matches("button, input") ? c : c.querySelector("input:not([type=hidden])") || c); };
+  document.addEventListener("pointerdown", (e) => {
+    const t = e.composedPath()[0];
+    if (!e.isTrusted || state.busy || !t.closest) return;
+    const pill = t.closest("[data-automation-id=selectedItem], [data-automation-id=DELETE_charm]");
+    if (pill) claim(dropdown(pill) || pill.closest(BLOCK)?.querySelector("input"));
+    else if (t.closest(OPTION)) claim(opened);
+    else opened = dropdown(t) || opened;
+  }, true);
+  document.addEventListener("keydown", (e) => {
+    const t = e.composedPath()[0];
+    if (!e.isTrusted || state.busy || !t.closest || !/^(Enter| |ArrowDown|ArrowUp)$/.test(e.key)) return;
+    const own = dropdown(t);
+    if (/^(Enter| )$/.test(e.key) && opened && (t.closest(OPTION) || own === opened && openOptions(opened).length)) claim(opened);
+    if (own) opened = own;
+  }, true);
   let lastKey = 0;
   document.addEventListener("keydown", (e) => { if (e.isTrusted && !state.busy) lastKey = Date.now(); }, true);
   const quiet = () => until(() => Date.now() - lastKey > 1200, 20000, 200); // do not move the cursor while the person types
