@@ -1,6 +1,6 @@
 const $ = (id) => document.getElementById(id);
 const store = chrome.storage.local;
-let profile = null, timer = 0;
+let profile = null, sites = {}, timer = 0;
 
 const el = (tag, props = {}, ...kids) => { const n = Object.assign(document.createElement(tag), props); n.append(...kids.filter(Boolean)); return n; };
 
@@ -21,7 +21,35 @@ const SCHOOL = [["school", "School"], ["level", "Degree level", LEVELS], ["degre
 function save() {
   $("saved").textContent = "Saving…";
   clearTimeout(timer);
-  timer = setTimeout(async () => { await store.set({ profile }); $("saved").textContent = "All changes saved"; }, 300);
+  timer = setTimeout(async () => { timer = 0; await store.set({ profile }); $("saved").textContent = "All changes saved"; }, 300);
+}
+
+const blank = (v) => v === null || v === undefined || v === "";
+const same = (a, b) => String(a || "").trim().toLowerCase() === String(b || "").trim().toLowerCase();
+// A new file for the same person must not wipe what they typed here: their value stays wherever the file is blank.
+function keep(next, old) {
+  if (!old || !same(next.person.firstName, old.person?.firstName) || !same(next.person.lastName, old.person?.lastName)) return 0;
+  let kept = 0;
+  const fill = (to, from) => { for (const [k, v] of Object.entries(from || {})) if (blank(to[k]) && !blank(v)) { to[k] = v; kept++; } };
+  fill(next.person, old.person);
+  fill(next.answers ??= {}, old.answers);
+  fill(next.saved ??= {}, old.saved);
+  for (const e of next.education || []) fill(e, (old.education || []).find((o) => same(o.school, e.school)));
+  if (!next.resume?.data && old.resume) next.resume = old.resume;
+  return kept;
+}
+
+function drawSites() {
+  const rows = Object.entries(sites).sort(([a], [b]) => a.localeCompare(b)).map(([host, on]) => {
+    const pick = el("select", {}, el("option", { value: "true", textContent: "Fill in without asking" }), el("option", { value: "false", textContent: "Off" }));
+    pick.value = String(on); pick.setAttribute("aria-label", `What to do on ${host}`);
+    pick.onchange = () => { sites[host] = pick.value === "true"; store.set({ sites }); };
+    const forget = el("button", { type: "button", className: "btn", textContent: "Forget" });
+    forget.setAttribute("aria-label", `Forget ${host}`);
+    forget.onclick = () => { delete sites[host]; store.set({ sites }); drawSites(); };
+    return el("div", { className: "saved" }, el("span", { textContent: host, style: "flex: 1 1 200px; min-width: 0" }), pick, forget);
+  });
+  $("sites").replaceChildren(...(rows.length ? rows : [el("p", { className: "hint", textContent: "None yet." })]));
 }
 
 function field(object, [key, label, type]) {
@@ -51,6 +79,7 @@ function entries(title, list, defs, name, blank) {
   const section = el("section", {}, el("h2", { textContent: title }));
   list.forEach((entry, i) => {
     const remove = el("button", { type: "button", className: "btn", textContent: "Remove" });
+    remove.setAttribute("aria-label", `Remove ${entry[name] || "this entry"}`);
     remove.onclick = () => { if (confirm(`Remove ${entry[name] || "this entry"}?`)) { list.splice(i, 1); save(); draw(); } };
     section.append(el("div", { className: "entry" }, el("header", {}, el("h3", { textContent: entry[name] || "New entry" }), remove), grid(entry, defs)));
   });
@@ -62,13 +91,15 @@ function entries(title, list, defs, name, blank) {
 
 function draw() {
   for (const n of document.querySelectorAll(".needs-profile")) n.hidden = !profile;
+  $("first").hidden = Boolean(profile);
   if (!profile) return;
   for (const [k, empty] of [["person", {}], ["answers", {}], ["education", []], ["experience", []], ["skills", []], ["saved", {}]]) profile[k] ??= empty;
   $("who").textContent = `Loaded for ${profile.person.firstName || ""} ${profile.person.lastName || ""}. Resume: ${profile.resume?.name || "none yet"}.`;
   const skills = field(profile, ["skills", "One skill per line", "lines"]);
-  const saved = el("section", {}, el("h2", { textContent: "Remembered answers" }), el("p", { className: "hint", textContent: "Answers you chose to remember. They are reused only for a question with the same wording." }));
+  const saved = el("section", {}, el("h2", { textContent: "Remembered answers" }), el("p", { className: "hint", textContent: "Press Remember my answers on a filled application to keep answers here. They are reused only for a question with the same wording." }));
   for (const [q, a] of Object.entries(profile.saved)) {
     const forget = el("button", { type: "button", className: "btn", textContent: "Forget" });
+    forget.setAttribute("aria-label", `Forget ${q}`);
     forget.onclick = () => { delete profile.saved[q]; save(); draw(); };
     saved.append(el("div", { className: "saved" }, el("span", { textContent: `${q}: ${a}` }), forget));
   }
@@ -89,10 +120,12 @@ $("import").onchange = async (e) => {
   try {
     const next = JSON.parse(await file.text());
     if (!next.person || !Array.isArray(next.experience)) throw new Error("not a profile");
-    if (profile && !confirm("Replace the profile that is loaded now?")) return;
+    if (profile && !confirm("Replace the profile that is loaded now? Answers you typed stay where the new file is blank.")) return;
+    clearTimeout(timer); timer = 0;
+    const kept = keep(next, profile);
     profile = next;
     await store.set({ profile });
-    $("status").textContent = "Profile loaded. Fill in the common questions below, then open any application.";
+    $("status").textContent = `Profile loaded${kept ? `, and ${kept} of your own answers kept` : ""}. Fill in the common questions below, then open any application.`;
     draw();
   } catch { $("status").textContent = "That file is not a profile. Choose the .json profile file."; }
   e.target.value = "";
@@ -100,6 +133,7 @@ $("import").onchange = async (e) => {
 $("resume").onchange = async (e) => {
   const file = e.target.files[0];
   if (!file) return;
+  if (await file.slice(0, 5).text() !== "%PDF-") { $("status").textContent = "That file is not a PDF, so I kept the old resume."; e.target.value = ""; return; }
   const data = await new Promise((r) => { const f = new FileReader(); f.onload = () => r(f.result.split(",")[1]); f.readAsDataURL(file); });
   profile.resume = { name: file.name, type: "application/pdf", data };
   save(); draw();
@@ -114,4 +148,12 @@ $("export").onclick = () => {
 $("paused").onchange = (e) => store.set({ paused: e.target.checked });
 $("form").onsubmit = (e) => e.preventDefault();
 
-store.get(["profile", "paused"]).then((s) => { profile = s.profile || null; $("paused").checked = Boolean(s.paused); draw(); });
+// Answers remembered on a page while this tab is open must not be overwritten by the copy held here.
+chrome.storage.onChanged.addListener((c) => {
+  if (c.sites) { sites = c.sites.newValue || {}; drawSites(); }
+  const next = c.profile?.newValue;
+  if (!next || JSON.stringify(next) === JSON.stringify(profile)) return;
+  if (timer) profile.saved = { ...next.saved, ...profile.saved }; else { profile = next; draw(); }
+});
+
+store.get(["profile", "paused", "sites"]).then((s) => { profile = s.profile || null; sites = s.sites || {}; drawSites(); $("paused").checked = Boolean(s.paused); draw(); });
