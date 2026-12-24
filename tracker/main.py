@@ -59,6 +59,14 @@ def rescreen(j, prev, today):
     j.update({k: v for k, v in kept.items() if v is not None})
 
 
+def read_description(j):
+    """Description text; also corrects the location and date, which lists often cut short."""
+    text, locs, posted = S.read_detail(j)
+    j["loc"] = locs or j["loc"]
+    j["posted"] = posted or j["posted"]
+    return text
+
+
 def find_boards(listings):
     """Company boards from companies.txt plus every one ever seen on Simplify."""
     boards, bad = {}, []
@@ -120,6 +128,7 @@ def main():
     ap.add_argument("--limit", type=int, help="only poll the first N boards; writes nothing")
     ap.add_argument("--systems", help="only poll these, e.g. greenhouse,lever; others keep old data")
     ap.add_argument("--workday-seconds", type=int, default=600, help="time budget for Workday boards")
+    ap.add_argument("--detail-seconds", type=int, help="time budget for Workday descriptions, after the boards (default: up to 180)")
     args = ap.parse_args()
     t0, today = time.time(), date.today()
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
@@ -179,7 +188,9 @@ def main():
     if broken:
         warnings.append(f"{len(broken)} company boards stopped responding: {', '.join(broken[:8])}")
     print(f"  workday: {workday_pace.sent} requests, {workday_pace.refused} refused")
-    workday_pace.deadline += min(180, args.workday_seconds)  # time for descriptions of newly found jobs
+    # Descriptions get their own time, since polling the boards can use up all of theirs.
+    detail_seconds = min(180, args.workday_seconds) if args.detail_seconds is None else args.detail_seconds
+    workday_pace.deadline = time.monotonic() + detail_seconds
     print(f"  {len(okay)} ok, {len(boards) - len(okay)} failed or waiting, {len(found)} intern postings, {time.time() - t0:.0f}s")
 
     # Student lists fill in companies we cannot poll directly.
@@ -215,9 +226,7 @@ def main():
         text = j.get("text") or ""
         if j.get("detail") and not title_screen(j["title"], j["loc"]):
             try:
-                text, locs, posted = S.read_detail(j)
-                j["loc"] = locs or j["loc"]
-                j["posted"] = posted or j["posted"]
+                text = read_description(j)
             except Exception:
                 j["nodesc"] = 1
         return j, text
@@ -253,9 +262,11 @@ def main():
                 return False
             if system == "workday":  # search results can be cut short, so ask directly
                 try:
-                    path = j["url"].split("myworkdayjobs.com", 1)
-                    t, wd, site = board.split("/")
-                    S.fetch_json(f"{path[0]}myworkdayjobs.com/wday/cxs/{t}{path[1]}")
+                    j["detail"] = S.workday_detail(j)
+                    if j.get("nodesc"):  # an earlier run never read it, so do that now
+                        j["text"] = read_description(j)
+                    else:
+                        S.fetch_json(j["detail"])
                     return False
                 except Gone:
                     return True
@@ -263,15 +274,22 @@ def main():
                     return False
             return True
         return src_ok.get(j.get("src"), False)
-    missing = [j for i, j in old.items() if i not in out]
+    # Time can run out, so unread jobs go first and already filtered ones last.
+    missing = sorted((j for i, j in old.items() if i not in out), key=lambda j: (not j.get("nodesc"), bool(j.get("why"))))
     with ThreadPoolExecutor(WORKERS) as pool:
         verdicts = list(pool.map(lambda j: bool(j.get("closed")) or gone(j), missing))
     cutoff = (today - timedelta(days=KEEP_CLOSED_DAYS)).isoformat()
     for j, is_gone in zip(missing, verdicts):
+        j.pop("detail", None)
+        text = j.pop("text", None)
         if is_gone:
             j.setdefault("closed", today.isoformat())
             if j["closed"] < cutoff or j.get("why"):
                 continue
+        elif text is not None:
+            for k in ("nodesc", "term", "area", "tier", "grad", "flags", "why"):
+                j.pop(k, None)
+            classify(j, text, today)
         elif not j.get("closed"):
             rescreen(j, dict(j), today)
         out[j["id"]] = j
@@ -279,7 +297,7 @@ def main():
     rows = sorted(out.values(), key=lambda j: j["id"])
     keep, drop = [j for j in rows if not j.get("why")], [j for j in rows if j.get("why")]
     live = [j for j in keep if not j.get("closed")]
-    print(f"open {len(live)}  new {sum(j['seen'] == now for j in live)}  filtered {len(drop)}  {time.time() - t0:.0f}s")
+    print(f"open {len(live)}  new {sum(j['seen'] == now for j in live)}  filtered {len(drop)}  unread {sum(bool(j.get('nodesc')) for j in live)}  {time.time() - t0:.0f}s")
     print("tiers", dict(Counter(j["tier"] for j in live)))
     print("areas", dict(Counter(j["area"] for j in live).most_common()))
     print("filtered", dict(Counter(re.sub(r" \(.*", "", j["why"]) for j in drop).most_common()))

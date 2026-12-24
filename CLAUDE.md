@@ -29,6 +29,9 @@ clear mismatches and rank the rest; do not narrow it to one specialty.
   concurrency there; `Pace` spaces requests and backs off. Boards not reached wait for a later run.
 - On Windows, Python can pick expired root certificates from the system store. `net.py` uses Git's
   CA bundle instead. Do not turn verification off.
+- Polling uses nearly all of `--workday-seconds`, and Workday allows about 100 requests a minute.
+  Descriptions and closed-job checks therefore have their own `--detail-seconds`. If "unread" in the
+  run log keeps growing, raise it, but keep both budgets together well under the workflow's timeout.
 - LinkedIn bans scraping, so it is only a manual check: add the company's own careers link.
 - Using `--systems` without the four fast systems lets stale Simplify entries in until the next full run.
 - GitHub delays or skips scheduled runs, so expect a few updates a day, not exactly twelve.

@@ -27,7 +27,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: python -m unittest -q
-      - run: python -u -m tracker.main --workday-seconds 1500
+      - run: python -u -m tracker.main --workday-seconds 1500 --detail-seconds 1200
       - name: Save results
         run: |
           git config user.name "job-tracker"
