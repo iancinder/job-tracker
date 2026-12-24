@@ -20,14 +20,18 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 55
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
+        with:
+          # A run can wait behind another. Start from the newest data, not from the commit
+          # that queued it, or saving the results ends in a merge conflict.
+          ref: main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: python -m unittest -q
-      - run: python -u -m tracker.main --workday-seconds 1500
+      - run: python -u -m tracker.main --workday-seconds 1500 --detail-seconds 1200
       - name: Save results
         run: |
           git config user.name "job-tracker"
@@ -35,4 +39,11 @@ jobs:
           git add docs/data
           git diff --cached --quiet && exit 0
           git commit -qm "Update jobs $(date -u +'%F %H:%M')"
-          git pull -q --rebase && git push -q
+          # Main can move during a run. Put these results on top of whatever is there now.
+          saved=$(git rev-parse HEAD)
+          for wait in 2 5 10 20 40; do
+            git fetch -q origin main && git reset -q --hard origin/main && git checkout -q "$saved" -- docs/data &&
+              { git diff --cached --quiet || git commit -qC "$saved"; } && git push -q origin HEAD:main && exit 0
+            sleep $wait
+          done
+          exit 1

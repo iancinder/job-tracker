@@ -47,20 +47,22 @@ class Pace:
 
     def __init__(self, gap=0.6, budget=600):
         self.gap, self.floor, self.deadline = gap, gap, time.monotonic() + budget
-        self.next, self.refused, self.sent = 0.0, 0, 0
+        self.next, self.refused, self.sent, self.paused = 0.0, 0, 0, 0.0
         self.lock = threading.Lock()
 
     def wait(self):
-        with self.lock:
-            at = max(self.next, time.monotonic())
-            if at > self.deadline:
-                raise Skipped("time budget used")
-            self.next = at + self.gap
-        time.sleep(max(0, at - time.monotonic()))
-        if time.monotonic() > self.deadline:
-            raise Skipped("time budget used")
-        with self.lock:
-            self.sent += 1
+        # Take a turn only when it is due. Turns reserved ahead by many threads would ignore a pause.
+        while True:
+            with self.lock:
+                now = time.monotonic()
+                at = max(self.next, self.paused, now)
+                if at > self.deadline:
+                    raise Skipped("time budget used")
+                if at <= now:
+                    self.next = now + self.gap
+                    self.sent += 1
+                    return
+            time.sleep(min(at - now, 1))
 
     def ok(self):
         with self.lock:
@@ -70,20 +72,36 @@ class Pace:
         with self.lock:
             self.refused += 1
             now = time.monotonic()
-            if self.next < now + 15:  # one pause per burst, not one per refusal
+            if now >= self.paused:  # one pause per burst, not one per refusal
                 self.gap = min(5, self.gap * 1.5)
-                self.next = now + 20
+                self.paused = now + 20
 
 
 workday_pace = Pace()
+stage_end = float("inf")  # when requests to every other site stop; main.py sets it for each stage
+
+
+def read_all(r, seconds):
+    """The socket timeout restarts with every byte, so limit the whole body too."""
+    end, parts = time.monotonic() + seconds, []
+    while part := r.read1(65536):
+        parts.append(part)
+        if time.monotonic() > end:
+            raise TimeoutError
+    return b"".join(parts)
+
+
+def unpack(raw, headers):
+    return gzip.decompress(raw) if headers.get("Content-Encoding") == "gzip" else raw
 
 
 class Gone(Exception):
-    """The server clearly says this does not exist (404/410)."""
+    """The server clearly says this does not exist (404/410, or Workday's S22 for a
+    posting that was taken down)."""
 
 
-def fetch(url, body=None, timeout=40, tries=3):
-    headers = dict(HEADERS)
+def fetch(url, body=None, timeout=40, tries=3, headers=None):
+    headers = {**HEADERS, **(headers or {})}
     data = None
     if body is not None:
         data = json.dumps(body).encode()
@@ -95,23 +113,27 @@ def fetch(url, body=None, timeout=40, tries=3):
         slot = _slots[urlsplit(url).netloc]
     for attempt in range(tries):
         wait = 2 * (attempt + 1)
-        if paced:
-            workday_pace.wait()
         try:
             with slot:
+                if paced:
+                    workday_pace.wait()  # after the slot, so a request is sent as soon as it is allowed
+                elif time.monotonic() > stage_end:
+                    raise Skipped("time budget used")
                 req = urllib.request.Request(url, data=data, headers=headers)
                 with urllib.request.urlopen(req, timeout=timeout, context=TLS) as r:
-                    raw = r.read()
+                    raw = read_all(r, 2 * timeout)
                     if paced:
                         workday_pace.ok()
-                    if r.headers.get("Content-Encoding") == "gzip":
-                        raw = gzip.decompress(raw)
-                    return raw.decode("utf-8", errors="replace")
+                    return unpack(raw, r.headers).decode("utf-8", errors="replace")
+        except Skipped:
+            raise
         except urllib.error.HTTPError as e:
             if paced and e.code == 429:
                 workday_pace.refuse()
             if e.code in (404, 410):
                 raise Gone(f"HTTP {e.code}") from None
+            if paced and e.code == 403 and b'"S22"' in unpack(e.read(), e.headers):
+                raise Gone("HTTP 403 S22") from None
             if e.code not in (429, 500, 502, 503, 504) or attempt == tries - 1:
                 raise RuntimeError(f"HTTP {e.code}") from None
             retry_after = e.headers.get("Retry-After", "")

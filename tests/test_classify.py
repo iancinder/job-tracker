@@ -1,9 +1,11 @@
+import time
 import unittest
 from datetime import date
+from unittest.mock import patch
 
 from tracker.classify import area_of, classify, graduation, is_intern, past, place, region, terms, title_screen
 from tracker.main import same_firm
-from tracker.sources import parse_link, req_id
+from tracker.sources import parse_link, read_detail, req_id
 
 TODAY = date(2026, 12, 23)
 
@@ -19,17 +21,30 @@ class Titles(unittest.TestCase):
         for t in ("Internal Tools Engineer", "International Sales", "Intern Program Manager", "Senior Engineer"):
             self.assertFalse(is_intern(t), t)
 
-    def test_tiers(self):
-        for t, area, tier in [
-            ("Embedded Software Engineer Intern", "Embedded / firmware", "strong"),
-            ("Guidance, Navigation, & Control Engineer Intern", "Controls / GNC", "strong"),
-            ("Power Systems Engineering Intern", "Power / energy", "strong"),
-            ("Software Engineer Intern", "Software", "realistic"),
-            ("ASIC Design Intern", "Chip design", "long"),
-            ("Engineering Intern", "General engineering", "realistic"),
+    def test_areas(self):
+        for t, area in [
+            ("Embedded Software Engineer Intern", "Embedded / firmware"),
+            ("Guidance, Navigation, & Control Engineer Intern", "Controls / GNC"),
+            ("Power Systems Engineering Intern", "Power / energy"),
+            ("Software Engineer Intern", "Software"),
+            ("ASIC Design Intern", "Chip design"),
+            ("Engineering Intern", "General engineering"),
         ]:
-            self.assertEqual(area_of(t), (area, tier), t)
-        self.assertEqual(run("Software Engineer Intern", company="Palantir")["tier"], "long")
+            self.assertEqual(area_of(t), area, t)
+
+    def test_ranking(self):
+        """Tiers as postings with these titles were graded."""
+        for tier, titles in dict(
+                strong=("Embedded Software Engineer Intern", "Controls Engineering Intern", "Power Systems Engineering Intern",
+                        "Electrical Engineering Intern", "Robotics Controls Intern"),
+                realistic=("Hardware Engineering Intern", "Systems Engineer Intern", "Product Test Engineering Intern"),
+                long=("ASIC Design Intern", "RF Power Amplifier Design Intern", "Electrical Technician Intern", "Mechanical Engineering Intern",
+                      "Energy Storage Product Management Intern", "Robotic Process Automation Intern")).items():
+            for t in titles:
+                self.assertEqual((t, run(t)["tier"]), (t, tier))
+        self.assertLess(run("Firmware Intern", company="Tesla")["fit"], run("Firmware Intern")["fit"])
+        fits = "Pursuing a BS in electrical engineering. Embedded C, PID control, I2C and an oscilloscope."
+        self.assertGreater(run("Engineering Intern", text=fits)["fit"], run("Engineering Intern", text="Pursuing a BS in civil engineering.")["fit"])
 
     def test_screen(self):
         bad = {"Marketing Intern": "Not an engineering role", "Hardware Sourcing Intern": "Not an engineering role",
@@ -51,6 +66,31 @@ class Titles(unittest.TestCase):
         self.assertFalse(same_firm("apex", "ambiq"))
 
 
+    def test_wrongly_hidden_before(self):
+        for t in ("Application Development Intern", "RFIC Design Intern", "Digital Twin Development Intern", "DERMS Co-Op/Intern", "Failure Analysis Intern",
+                  "Air Traffic Control Systems Intern", "Environmental Test & Validation Intern", "Engneering Co-op", "Intern - Multiple Teams"):
+            self.assertIsNone(title_screen(t, ["Austin, TX"]), t)
+        self.assertIsNone(title_screen("Electrical Engineer Intern - Canton, MS", ["Canton, MS"]))
+        self.assertIsNone(title_screen("2027 Summer Intern - Bland, VA", ["Bland, VA, United States"]))
+        self.assertIsNotNone(title_screen("Electrical Engineer Intern, MS", ["Austin, TX"]))
+        self.assertIsNotNone(title_screen("2027 Summer Intern - Payroll", ["Bland, VA"]))
+
+    def test_fake_companies(self):
+        title, where = "Embedded Systems Intern", ["Malvern, PA"]
+        self.assertEqual(title_screen(title, where, "Smart Apply Test Company"), "Fake listing")
+        for real in ("Rajant Corporation", "Test Equity", "Smart Apply"):
+            self.assertIsNone(title_screen(title, where, real), real)
+
+    def test_closed_to_others(self):
+        for t in ("Avionics Internship - SkillBridge", "Drexel University Co-op: Embedded Software", "Embedded Intern at UIUC Research Park"):
+            self.assertEqual(title_screen(t, ["Austin, TX"]), "Not open to all students", t)
+        for s in ("This position is for current/former HNTB interns only.", "Enrolled at the University of Dayton, pursuing a degree",
+                  "Must be enrolled in a co-op program through Kettering University"):
+            self.assertEqual(run("Electrical Intern", text=s).get("why"), "Not open to all students", s)
+        for s in ("Enrolled at an accredited college or university", "Enrolled full time at The University of Texas at Austin", "Enrolled at a U.S. University"):
+            self.assertNotIn("why", run("Electrical Intern", text=s), s)
+
+
 class Places(unittest.TestCase):
     def test_place(self):
         for s in ("Austin, TX", "Albuquerque, New Mexico", "Indianapolis, IN", "Dublin, OH", "Vancouver, WA",
@@ -60,6 +100,45 @@ class Places(unittest.TestCase):
             self.assertEqual(place(s), "foreign", s)
         self.assertEqual(place("Flexible - Any Site"), "unknown")
         self.assertEqual(region(["London, UK", "Austin, TX"]), "us")
+
+    def test_real_strings(self):
+        """Copied from collected jobs; the country was checked on the employer's page where there was doubt."""
+        for s in ("CHN - WUHAN", "SGP - Woodlands", "Treviso,ITA", "Seneffe (BEL)", "GBR -Stansted", "CN Nantong",
+                  "IT-FI-FLORENCE-VIA PERFETTI RICASOLI 78", "HK.Kowloon_Harbour City", "SG.50 Cuscaden Road.HPL House",
+                  "Emmen, NL", "CH - Adliswil", "Sparwood, BC", "Rexdale, Ontario", "Ontario", "CA | BC | Victoria - 1515 Douglas Street",
+                  "CA - Edmonton - Office", "IN - Bangalore", "IL - Petah Tikva", "DE-CELLE-BAKER-HUGHES-STRASSE 1",
+                  "CO - MEDELLIN II GLOBAL BUSINESS SERVICES-GBS (COMEL)", "PA - Panama City, Panama", "AZ - Baku, Azerbaijan",
+                  "MA - Casablanca, Morocco", "Tijuana, Baja California", "London OR Brussels", "Beirut, Lebanon", "Cardiff, Wales", "Luanda, Angola",
+                  "800 RUE DE LA GAUCHETIÈRE O, SUITE 4021:MONTRÉAL", "United Kingdom, Edinburgh, SC, Freer", "Basel", "无锡"):
+            self.assertEqual(place(s), "foreign", s)
+        for s in ("IN - Lebanon", "PA - Lebanon", "FL - Lake Wales", "FL, Panama City", "OH-Dublin-Cardinal Place", "GA - Athens",
+                  "CA-Ontario-Med Prod #4551", "IN - Alexandria", "MI - Holland", "FL - Melbourne", "London, NYC", "SF", "Minneapolis",
+                  "Peachtree City", "HQ_Louisville", "CINCINNATI GENERAL OFFICES", "Flexible - Any SpaceX Site", "MA - Belmont",
+                  "US-LA-BROUSSARD-1046 ALLIER ROAD", "US PA Lock Haven", "Hillsboro", "Waltham Office (POST)", "SC - Florence"):
+            self.assertEqual(place(s), "us", s)
+        # Same name in several countries, or no place at all: keep it until the posting gives a country.
+        for s in ("Remote", "Moscow", "Belleville", "Newcastle - Bank", "Beaver Valley", "7 E Redwood St", ""):
+            self.assertEqual(place(s), "unknown", s)
+
+    def test_towns_after_a_foreign_main_location(self):
+        self.assertEqual(region(["Kronberg, Germany", "Crailsheim", "Euskirchen"]), "foreign")
+        self.assertEqual(region(["Kronberg, Germany", "Crailsheim", "Austin, TX"]), "us")
+        self.assertEqual(region(["London, UK", "Remote"]), "unknown")
+        self.assertEqual(region(["Batavia", "London, UK"]), "unknown")
+
+    def test_city_shared_with_a_state(self):
+        for s in ("Warsaw, IN", "Geneva, IL", "Dublin, CA", "Lebanon, NH", "Angola, IN", "Milan, MI", "Moscow, ID"):
+            self.assertEqual(place(s), "us", s)
+
+    def test_country_from_posting(self):
+        def locs(country, first, *more):
+            info = dict(jobPostingInfo=dict(country=dict(descriptor=country), location=first, additionalLocations=list(more)))
+            with patch("tracker.sources.fetch_json", return_value=info):
+                return read_detail(dict(detail="x", loc=[]))[1]
+        self.assertEqual(region(locs("Russian Federation", "Moscow")), "foreign")
+        self.assertEqual(region(locs("United States of America", "Beaver Valley")), "us")
+        self.assertEqual(region(locs("United States of America", "Batavia", "Aurora")), "us")
+        self.assertEqual(region(locs("Netherlands", "Son", "Austin, TX")), "us")
 
 
 class Dates(unittest.TestCase):
@@ -71,17 +150,59 @@ class Dates(unittest.TestCase):
         self.assertIn("Past term", run("Firmware Intern Summer 2026")["why"])
         self.assertNotIn("why", run("Firmware Intern Summer 2027"))
 
+    def test_terms_in_text(self):
+        self.assertEqual(run("Controls Intern", text="Must be graduating between Spring 2027 and Summer 2028")["term"], [])
+        self.assertEqual(terms("Co-op January - June 2027"), ["Winter 2027"])
+        self.assertEqual(terms("Co-op (Jun-Dec '27)"), ["Summer 2027"])
+
+    def test_terms_from_lists(self):
+        def listed(term, posted):
+            return classify(dict(title="Firmware Intern", loc=["Austin, TX"], company="Acme", posted=posted, list_terms=[term]), "", TODAY)
+        self.assertEqual(listed("Winter 2026", "2026-10-01")["term"], ["Winter 2027"])
+        self.assertNotIn("why", listed("Summer 2026", "2026-10-01"))  # posted after it began, so a mistake
+        self.assertIn("Past term", listed("Summer 2026", "2026-02-01")["why"])
+
     def test_graduation(self):
         for s in ("Graduating between December 2027 and June 2028", "Expected graduation date of December 2027 or later",
                   "Must graduate after August 2027", "Graduating no later than 2029", "No year, graduating soon",
-                  "Spring 2027 graduates are not eligible for this program", "High school graduation in 2025"):
+                  "Spring 2027 graduates are not eligible for this program", "High school graduation in 2025",
+                  "Rising seniors only; seniors graduating in May 2027 are welcome", "An undergraduate or graduate student for a summer 2027 internship",
+                  "Graduation Year 2029 or sooner", "Graduation date is no sooner than December 2027",
+                  "Candidates who expect to graduate before Fall 2027 or who have already graduated are encouraged to apply to our full-time position",
+                  "Be currently enrolled or recently (2027) graduated with a Bachelor's Degree", "2027 - Internship or Graduate, FPGA Engineering",
+                  "Pursuing an undergraduate or graduate degree and enrolled full-time in Fall 2027",
+                  "For the master's rate, provide proof of your undergraduate degree and date of graduation for fall 2027"):
             self.assertTrue(graduation(s)[0], s)
-        for s in ("Must be graduating in 2027", "Graduating Fall 2026 or Spring 2027", "Graduation date of 2029 or later"):
+        for s in ("Must be graduating in 2027", "Graduating Fall 2026 or Spring 2027", "Graduation date of 2029 or later", "Graduation date no later than end 2025",
+                  "Senior undergraduate student on track to graduate in 2027",
+                  "Enrolled in a Bachelor's or Graduate degree program, with an expected graduation date of Spring 2027"):
             self.assertFalse(graduation(s)[0], s)
 
     def test_degree(self):
         self.assertIn("why", run("ML Research Intern", text="Currently pursuing a PhD in computer science"))
-        self.assertNotIn("why", run("ML Intern", text="Currently pursuing a Bachelor's or Master's in CS"))
+        for s in ("Minimum Education Level: PhD\nEnrolled in a four year program", "Currently enrolled in a Master's or Ph.D. program",
+                  "Master\u2019s degree or PhD in electrical engineering required", "Pursuing MS or PhD in Statistics, or equivalent field",
+                  "Pursuing a Master's in Statistics\nEnrolled at an accredited college or university throughout", "Currently pursing a Masters degree in EE",
+                  "College or university student pursuing a graduate degree in Computer Science", "Currently working on a PhD in Optics",
+                  "Currently pursuing an M.Sc. or Ph.D. in AI", "Preferred Qualifications\nPython\nRequired Qualifications\nPursuing a PhD in Physics"):
+            self.assertEqual(run("Power Intern", text=s).get("why"), "Graduate students only", s)
+        for s in ("Currently pursuing a Bachelor's or Master's in CS", "Junior standing required. Pursuing an MS is a plus.",
+                  "Students work with PhD researchers", "Pursuing a B.S. or M.S. in Electrical Engineering", "Pay: $21 for students, $32 for graduate students",
+                  "Preferred Qualifications:\nPython\nCurrently enrolled in a Ph.D. program in Physics", "A Ph.D. is not required; we care what you built",
+                  "Pursuing an M.S. or Ph.D. in CS. Exceptional undergraduates are welcome to apply.", "You must possess the velocity to master complex fields",
+                  "For Master's and undergraduate students, although PhD students are also welcome to apply",
+                  "Enrolled in a STEM field (e.g. Health Informatics) at the Bachelor's or Master's level\nMaster's students are encouraged to apply"):
+            self.assertNotIn("why", run("ML Intern", text=s), s)
+        for t in ("2027 - Internship or Graduate, FPGA Engineering", "Silicon Packaging Engineer - Intern & New Grad"):
+            self.assertIsNone(title_screen(t, ["New York"]), t)
+        for t in ("Graduate Engineer Intern", "Software Engineering - Intern, Graduate", "Intern or Graduate Student, FPGA"):
+            self.assertEqual(title_screen(t, ["New York"]), "Graduate students only", t)
+
+    def test_long_text_is_fast(self):
+        start = time.perf_counter()
+        for s in ("\n", "\n ", "graduate "):
+            run("Robotics Intern", text=s * 20000)
+        self.assertLess(time.perf_counter() - start, 5)
 
 
 class Links(unittest.TestCase):

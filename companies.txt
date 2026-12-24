@@ -1,7 +1,9 @@
 # Extra companies to follow, on top of every company ever seen on Simplify.
 # Spotted a job this tracker missed? Paste its careers link on a new line:
 #     Company Name | https://job link or careers page link
-# Works with Greenhouse, Lever, Ashby, Workday and SmartRecruiters links.
+# Works with Greenhouse, Lever, Ashby, Workday, SmartRecruiters, Oracle, SuccessFactors, Eightfold,
+# Paylocity, JazzHR, Workable, Rippling, Pinpoint, Recruitee, Breezy, Gem and Taleo links,
+# and with the few sites listed in tracker/systems (Phenom, Avature, Google, ByteDance).
 # (LinkedIn links don't work: click Apply there and copy the company's own link.)
 
 Hyliion | https://boards.greenhouse.io/hyliion
@@ -40,3 +42,1071 @@ Whoop | https://jobs.ashbyhq.com/whoop
 Ouster | https://jobs.ashbyhq.com/ouster
 Aeva | https://jobs.lever.co/aeva
 Rocket Lab | https://boards.greenhouse.io/rocketlab
+
+# Found missing in December 2026 when checked against jobs seen elsewhere on the web.
+Kairos Power | https://job-boards.greenhouse.io/kairospower
+Olsson | https://job-boards.greenhouse.io/olsson
+DLR Group | https://job-boards.greenhouse.io/dlrgroup
+Re:Build Manufacturing | https://job-boards.greenhouse.io/rebuildmanufacturing
+Archer Aviation | https://job-boards.greenhouse.io/archer56
+Jump Trading | https://job-boards.greenhouse.io/jumptrading
+TKDA | https://jobs.lever.co/tkda
+Foth | https://jobs.lever.co/foth
+ms consultants | https://jobs.lever.co/msconsultants
+Nexus Engineering Group | https://jobs.lever.co/nexuse-group
+Spinor Energy | https://jobs.ashbyhq.com/spinorenergy
+OpenAI | https://jobs.ashbyhq.com/openai
+Associated Electric Cooperative | https://aeci.wd1.myworkdayjobs.com/AECI
+Duke Energy | https://dukeenergy.wd1.myworkdayjobs.com/Search
+Idaho Power | https://idahopowercompany.wd1.myworkdayjobs.com/External
+IMEG | https://imeg.wd1.myworkdayjobs.com/Imeg_Careers
+Silicon Labs | https://silabs.wd1.myworkdayjobs.com/SiliconLabsCareers
+Bridgestone | https://bridgestone.wd5.myworkdayjobs.com/External
+DuPont | https://dupont.wd5.myworkdayjobs.com/Jobs
+Broadcom | https://broadcom.wd1.myworkdayjobs.com/External_Career
+
+# Added in December 2026 with the new job systems. Each board answered when it was added.
+Google | https://www.google.com/about/careers/applications/jobs/results
+ByteDance | https://joinbytedance.com/search
+
+# ashby
+9 Mothers | https://jobs.ashbyhq.com/9-mothers
+Aescape | https://jobs.ashbyhq.com/aescape
+Alloy Enterprises | https://jobs.ashbyhq.com/alloyenterprises
+Alva Energy | https://jobs.ashbyhq.com/alva-energy
+AMCA | https://jobs.ashbyhq.com/amca
+Andromeda Surgical | https://jobs.ashbyhq.com/andromedasurgical
+Apolink | https://jobs.ashbyhq.com/apolink
+Aurelius Systems | https://jobs.ashbyhq.com/aureliussystems
+Beacon AI | https://jobs.ashbyhq.com/beaconai
+Bedrock Ocean | https://jobs.ashbyhq.com/bedrockocean
+Beyond Reach Labs | https://jobs.ashbyhq.com/beyondreachlabs
+Blissway | https://jobs.ashbyhq.com/blissway
+Blue Energy | https://jobs.ashbyhq.com/blue-energy
+Brimstone | https://jobs.ashbyhq.com/brimstone
+BRINC | https://jobs.ashbyhq.com/brinc
+Built Robotics | https://jobs.ashbyhq.com/built-robotics
+ButterflyMX | https://jobs.ashbyhq.com/butterflymx
+Charge Robotics | https://jobs.ashbyhq.com/charge-robotics
+CircuitHub | https://jobs.ashbyhq.com/circuithub
+Cosmic Robotics | https://jobs.ashbyhq.com/cosmic-robotics
+Credo Semiconductor | https://jobs.ashbyhq.com/credo
+Diode Computers | https://jobs.ashbyhq.com/Diode
+Distributed Spectrum | https://jobs.ashbyhq.com/distributed-spectrum
+Dyna Robotics | https://jobs.ashbyhq.com/dyna-robotics
+Electric Air | https://jobs.ashbyhq.com/electricair
+Emerald AI | https://jobs.ashbyhq.com/emerald-ai
+Extropic | https://jobs.ashbyhq.com/extropic
+Fluidstack | https://jobs.ashbyhq.com/fluidstack
+Fourier | https://jobs.ashbyhq.com/fourier
+Fourth Power | https://jobs.ashbyhq.com/fourth-power
+Fuse Energy | https://jobs.ashbyhq.com/fuse
+General Astronautics | https://jobs.ashbyhq.com/generalastronautics
+Generalist AI | https://jobs.ashbyhq.com/generalist
+Giga Energy | https://jobs.ashbyhq.com/giga-energy
+Glacier | https://jobs.ashbyhq.com/glacier
+Harmattan AI | https://jobs.ashbyhq.com/harmattan-ai
+HavocAI | https://jobs.ashbyhq.com/havocai
+Hayden AI | https://jobs.ashbyhq.com/haydenai
+Impulse Labs | https://jobs.ashbyhq.com/impulse
+Inductive Automation | https://jobs.ashbyhq.com/inductive-automation-llc
+Inertia | https://jobs.ashbyhq.com/inertia
+Innate Robotics | https://jobs.ashbyhq.com/innate
+Limelight Steel | https://jobs.ashbyhq.com/limelight-steel
+Lucid Bots | https://jobs.ashbyhq.com/lucid-bots
+Lumilens | https://jobs.ashbyhq.com/lumilens
+MatX | https://jobs.ashbyhq.com/matx
+Miovision | https://jobs.ashbyhq.com/miovision
+Netgear | https://jobs.ashbyhq.com/netgear
+Neurophos | https://jobs.ashbyhq.com/neurophos
+Nudge | https://jobs.ashbyhq.com/nudge
+Observable Space | https://jobs.ashbyhq.com/observable-space
+Pano AI | https://jobs.ashbyhq.com/pano-ai
+Picogrid | https://jobs.ashbyhq.com/picogrid
+Point One Navigation | https://jobs.ashbyhq.com/point-one-navigation
+Quilter | https://jobs.ashbyhq.com/quilter
+Quindar | https://jobs.ashbyhq.com/quindar
+Red 6 | https://jobs.ashbyhq.com/red6
+Reflex Robotics | https://jobs.ashbyhq.com/reflexrobotics
+Remedy Robotics | https://jobs.ashbyhq.com/remedyrobotics
+Resurgent Industries | https://jobs.ashbyhq.com/resurgent-industries
+Rowan Digital Infrastructure | https://jobs.ashbyhq.com/rowan
+Sandbar | https://jobs.ashbyhq.com/sandbar
+Seneca | https://jobs.ashbyhq.com/seneca
+Serve Robotics | https://jobs.ashbyhq.com/serverobotics
+Sesame | https://jobs.ashbyhq.com/sesame
+Sift | https://jobs.ashbyhq.com/siftstack
+Skip | https://jobs.ashbyhq.com/skip
+Skylo | https://jobs.ashbyhq.com/skylo
+Slingshot Aerospace | https://jobs.ashbyhq.com/slingshot-aerospace
+Sofar Ocean | https://jobs.ashbyhq.com/sofarocean
+Standard Bots | https://jobs.ashbyhq.com/standardbots
+Still Bright | https://jobs.ashbyhq.com/stillbright
+Substrate | https://jobs.ashbyhq.com/substrate
+T1 Energy | https://jobs.ashbyhq.com/t1energy
+TAE Power Solutions | https://jobs.ashbyhq.com/tae-power-solutions
+Tandem PV | https://jobs.ashbyhq.com/tandempv
+Teleo | https://jobs.ashbyhq.com/teleo
+The Bot Company | https://jobs.ashbyhq.com/thebotcompany
+ThinkLabs | https://jobs.ashbyhq.com/thinklabs
+ThinkOrbital | https://jobs.ashbyhq.com/thinkorbital
+Tonal | https://jobs.ashbyhq.com/tonal
+Trilobio | https://jobs.ashbyhq.com/trilobio
+Turion Space | https://jobs.ashbyhq.com/turion-space
+Tutor Intelligence | https://jobs.ashbyhq.com/tutor-intelligence
+Twelve | https://jobs.ashbyhq.com/twelve
+Valinor | https://jobs.ashbyhq.com/valinor
+Vaulted Deep | https://jobs.ashbyhq.com/vaulted-deep
+Voyant Photonics | https://jobs.ashbyhq.com/voyant-photonics
+ZeroMark | https://jobs.ashbyhq.com/zeromark
+
+# breezy
+Aeroseal | https://aeroseal.breezy.hr/
+Altanova | https://altanova.breezy.hr/
+Archangel Autonomy | https://archangelautonomy.breezy.hr/
+Artis Energy Solutions | https://artis-energy-solutions.breezy.hr/
+ATS Companies (ATS Inland NW) | https://ats-automation.breezy.hr/
+Avidyne | https://avidyne.breezy.hr
+Baisch Engineering | https://baisch-engineering.breezy.hr/
+Bear Robotics | https://bear-robotics.breezy.hr/
+Beli | https://beli.breezy.hr/
+Benchmark Space Systems | https://benchmark-space-systems-inc.breezy.hr/
+Bexorg | https://bexorg.breezy.hr/
+Capture6 | https://capture6.breezy.hr/
+CardioQuip | https://cardioquip.breezy.hr/
+Carnegie Robotics | https://carnegie-robotics.breezy.hr/
+Climavision | https://climavision.breezy.hr/
+Concurrent Technologies Corporation | https://concurrent-technologies-corporation.breezy.hr/
+ControlPoint Technologies | https://controlpoint-technologies.breezy.hr/
+DiamondBack Covers | https://diamondback-automotive-accessories.breezy.hr/
+Forge Nano | https://forge-nano.breezy.hr/
+Frequency Electronics | https://fei.breezy.hr/
+Grid Aero | https://grid-aero.breezy.hr/
+Grid United | https://grid-united.breezy.hr/
+Interlune | https://interlune.breezy.hr/
+LufCo | https://lufco.breezy.hr/
+Matrix Design Group | https://matrix-design-group.breezy.hr/
+Matrix Technologies | https://matrix-technologies-inc.breezy.hr/
+Movandi | https://movandi.breezy.hr/
+Mussett Nicholas & Associates | https://mussett-nicholas-associates.breezy.hr/
+Netlist | https://netlist.breezy.hr/
+Ondas | https://ondas.breezy.hr/
+Opterus | https://opterus.breezy.hr/
+OTTO Engineering | https://otto-engineering-inc.breezy.hr/
+Pensa | https://pensa.breezy.hr/
+PlanetiQ | https://planetiq.breezy.hr/
+RenewCO2 | https://renewco2.breezy.hr/
+Revamp Engineering | https://revamp-engineering-inc.breezy.hr/
+RH2 Engineering | https://rh2-engineering-inc.breezy.hr/
+RightHand Robotics | https://righthand-robotics.breezy.hr/
+Sabanto | https://sabanto.breezy.hr/
+Solugen | https://solugen.breezy.hr/
+SunEnergy1 | https://sunenergy1.breezy.hr/
+TrustPoint | https://trustpoint.breezy.hr/
+Vale Concepts | https://vale-concepts.breezy.hr/
+Vantage Point Solutions | https://vantage-point-solutions-inc.breezy.hr/
+Wavetronix | https://wavetronix.breezy.hr/
+Zendar | https://zendar.breezy.hr/
+Zeno Power | https://zeno-power.breezy.hr
+
+# eightfold
+Dexcom | https://dexcom.eightfold.ai/careers
+Ericsson | https://jobs.ericsson.com/careers
+Fluke (Fortive) | https://fortive.eightfold.ai/careers
+Fluor | https://fluor.eightfold.ai/careers
+Infineon | https://jobs.infineon.com/careers
+Lam Research | https://careers.lamresearch.com/careers
+Lockheed Martin | https://lockheedmartin.eightfold.ai/careers
+Lumen | https://lumen.eightfold.ai/careers
+Modern Technology Solutions (MTSI) | https://mtsi-va.eightfold.ai/careers
+Plexus | https://jobs.plexus.com/careers
+SLB | https://apply.slb.com/careers
+STMicroelectronics | https://stmicroelectronics.eightfold.ai/careers
+Whirlpool | https://jobs.whirlpool.com/careers
+Worley | https://worley.eightfold.ai/careers
+
+# gem
+Albacore | https://jobs.gem.com/albacore
+Andrenam | https://jobs.gem.com/andrenam
+AscendArc | https://jobs.gem.com/ascendarc
+AstroForge | https://jobs.gem.com/astroforge-io
+Baxter Aerospace | https://jobs.gem.com/baxter-aerospace
+Butcher Power Products | https://jobs.gem.com/butcher-power-products
+Chef Robotics | https://jobs.gem.com/chef-robotics
+Cox Exponential | https://jobs.gem.com/cox-exponential
+Crabi Robotics | https://jobs.gem.com/crabi-robotics-com
+Deep Infra | https://jobs.gem.com/deep-infra
+Expedition Technology | https://jobs.gem.com/expedition-technology
+Firestorm | https://jobs.gem.com/firestorm
+Groq | https://jobs.gem.com/groq
+Hacktron | https://jobs.gem.com/hacktron
+JetZero | https://jobs.gem.com/jetzero
+Massman Construction | https://jobs.gem.com/massman-construction-co-
+Neuron | https://jobs.gem.com/neuron
+Nominal | https://jobs.gem.com/nominal
+Nuvo | https://jobs.gem.com/nuvo
+Piq Energy | https://jobs.gem.com/piqenergy
+Plix | https://jobs.gem.com/plixai
+PreScalar | https://jobs.gem.com/prescalar
+Realm Labs | https://jobs.gem.com/realm-labs
+Second Order Effects | https://jobs.gem.com/soeffects
+Silkline | https://jobs.gem.com/silkline
+Strata Robot | https://jobs.gem.com/stratarobot-com
+The Boring Company | https://jobs.gem.com/the-boring-company
+Thoro.ai | https://jobs.gem.com/thoro-ai
+Tractian | https://jobs.gem.com/tractian-technologies-inc-
+Wardstone Space | https://jobs.gem.com/wardstone-space
+
+# greenhouse
+ANELLO Photonics | https://boards.greenhouse.io/anellophotonics
+Applied Control Engineering | https://boards.greenhouse.io/appliedcontrolengineering
+Arbor Energy | https://boards.greenhouse.io/arborenergy
+AssetWatch | https://boards.greenhouse.io/assetwatch
+AST SpaceMobile | https://boards.greenhouse.io/astspacemobile
+Atomic Machines | https://boards.greenhouse.io/atomicmachines
+Atwell | https://job-boards.greenhouse.io/atwellgroup
+Augury | https://boards.greenhouse.io/augury
+Auterion | https://boards.greenhouse.io/auterion
+Avantus | https://boards.greenhouse.io/avantus
+Avathon | https://job-boards.greenhouse.io/avathon
+Avegant | https://boards.greenhouse.io/avegantcorp
+Avnos | https://boards.greenhouse.io/avnos
+Aypa Power | https://boards.greenhouse.io/aypapower
+Baya Systems | https://boards.greenhouse.io/bayasystems
+Beta Technologies | https://boards.greenhouse.io/betatechnologiesinc
+BlackSky | https://boards.greenhouse.io/blacksky
+Brightcore Energy | https://boards.greenhouse.io/brightcoreenergy
+Burgess & Niple | https://boards.greenhouse.io/burgessniple
+Burns Engineering | https://boards.greenhouse.io/burnsengineeringinc
+Butterfly Network | https://boards.greenhouse.io/butterflynetwork
+Cala Health | https://boards.greenhouse.io/calahealth
+Calnetix | https://boards.greenhouse.io/calnetix
+Captura | https://boards.greenhouse.io/captura
+CelLink | https://boards.greenhouse.io/cellink
+Ceribell | https://boards.greenhouse.io/ceribell
+Chariot Defense | https://boards.greenhouse.io/chariotdefense
+City of Fort Worth | https://job-boards.greenhouse.io/cityoffortworth
+Clearway Energy | https://boards.greenhouse.io/clearwayjobs
+Colovore | https://boards.greenhouse.io/colovore
+Copper | https://boards.greenhouse.io/copperhome
+CoreWeave | https://boards.greenhouse.io/coreweave
+Corvus Robotics | https://boards.greenhouse.io/corvusrobotics
+Divergent | https://job-boards.greenhouse.io/dti
+DMC | https://boards.greenhouse.io/dmcengineering
+Dragos | https://boards.greenhouse.io/dragos
+DroneShield | https://boards.greenhouse.io/droneshield
+E Technologies Group | https://boards.greenhouse.io/etechgroup
+EdgeConneX | https://boards.greenhouse.io/edgeconnex
+Electra Steel | https://boards.greenhouse.io/electrasteel
+Electra | https://boards.greenhouse.io/electraaero
+Electreon | https://boards.greenhouse.io/electreon
+Electric Hydrogen Internships | https://boards.greenhouse.io/eh2internship
+Electric Hydrogen | https://boards.greenhouse.io/eh2
+Element Science | https://boards.greenhouse.io/elementscience
+EMIT Technologies | https://job-boards.greenhouse.io/emittechnologiesinc
+EnCharge AI | https://boards.greenhouse.io/enchargeai36
+Endeavour | https://job-boards.greenhouse.io/summer_intern_program
+Eridan | https://boards.greenhouse.io/eridan
+Factorial Energy | https://boards.greenhouse.io/factorialenergy
+Fictiv | https://boards.greenhouse.io/fictiv
+Flexential | https://boards.greenhouse.io/flexentialcorp
+Formic | https://boards.greenhouse.io/formic
+Formlabs | https://job-boards.greenhouse.io/formlabsinternships
+Frontline Wildfire | https://boards.greenhouse.io/frontlinewildfire
+Gather AI | https://boards.greenhouse.io/gatherai
+General Galactic | https://boards.greenhouse.io/generalgalactic
+Glydways | https://boards.greenhouse.io/glydways
+Gravitics | https://boards.greenhouse.io/graviticsinc
+Group14 | https://boards.greenhouse.io/group14
+Hubble Network | https://boards.greenhouse.io/hubblenetwork
+Hut 8 | https://boards.greenhouse.io/hut8
+Hydrite | https://job-boards.greenhouse.io/hydritechemicalco
+Hyperfine | https://boards.greenhouse.io/hyperfine53
+Icarus | https://boards.greenhouse.io/icarus
+Impinj | https://boards.greenhouse.io/impinjexternal
+indie Semiconductor | https://boards.greenhouse.io/indiesemiconductor
+Inspire Medical Systems | https://job-boards.greenhouse.io/inspiremedicalsystemsinc
+Interstates | https://boards.greenhouse.io/interstates
+Jensen Hughes | https://boards.greenhouse.io/jensenhughes
+Jetson Home | https://boards.greenhouse.io/jetsonhome
+Karman Space & Defense | https://boards.greenhouse.io/karmanspacedefense
+Katalyst Space Technologies | https://boards.greenhouse.io/katalyst
+KCF Technologies | https://boards.greenhouse.io/kcftechnologies
+LaPorte | https://job-boards.greenhouse.io/laporteusa
+Latitude AI | https://boards.greenhouse.io/latitude
+Lemurian Labs | https://boards.greenhouse.io/lemurianlabs
+LeoLabs | https://boards.greenhouse.io/leolabsinc
+Loenbro | https://job-boards.greenhouse.io/loenbro
+Lumos & Associates | https://job-boards.greenhouse.io/lumosassociates
+Lumos Fiber | https://job-boards.greenhouse.io/lumosfiber
+MacKay Sposito | https://job-boards.greenhouse.io/mackaysposito
+Maddox Transformer | https://boards.greenhouse.io/maddoxindustrialtransformer
+Markforged | https://boards.greenhouse.io/markforged
+May Mobility | https://job-boards.greenhouse.io/maymobility
+Maybell Quantum | https://boards.greenhouse.io/maybellquantum
+Meade | https://job-boards.greenhouse.io/meadeengineeringinc
+Mesh Optical Technologies | https://boards.greenhouse.io/meshopticaltechnologies
+Metron | https://boards.greenhouse.io/metron
+Momentus | https://boards.greenhouse.io/momentus
+Motif Neurotech | https://boards.greenhouse.io/motifneurotech
+Nanit | https://boards.greenhouse.io/nanit
+Nebius | https://boards.greenhouse.io/nebius
+NeuroPace | https://boards.greenhouse.io/neuropace
+Nexamp | https://boards.greenhouse.io/nexamp
+Nimble Robotics | https://boards.greenhouse.io/nimblerobotics
+Noah Medical | https://job-boards.greenhouse.io/noahmedical
+NYISO | https://boards.greenhouse.io/nyiso
+ON.energy | https://boards.greenhouse.io/onenergy
+Orbital Operations | https://boards.greenhouse.io/orbitaloperations
+Outrider | https://boards.greenhouse.io/outrider
+Outset Medical | https://boards.greenhouse.io/outsetmedical
+Owl Labs | https://boards.greenhouse.io/owllabs
+Peak Energy | https://boards.greenhouse.io/peakenergy
+Plus Power | https://boards.greenhouse.io/pluspower
+Portal Space Systems | https://boards.greenhouse.io/portalspacesystems
+POWERX | https://boards.greenhouse.io/powerx
+Pronto | https://boards.greenhouse.io/pronto
+Proteus Space | https://boards.greenhouse.io/proteusspace
+PsiQuantum | https://boards.greenhouse.io/psiquantum
+Pulse Biosciences | https://boards.greenhouse.io/pulsebiosciences
+Quaise | https://boards.greenhouse.io/quaise
+Quantum Space | https://boards.greenhouse.io/quantumspacellc
+Raft | https://boards.greenhouse.io/raft
+Real-Time Innovations | https://job-boards.greenhouse.io/rti
+Roku | https://boards.greenhouse.io/roku
+Rondo Energy | https://boards.greenhouse.io/rondoenergy
+Runwise | https://boards.greenhouse.io/runwise
+S&B USA | https://job-boards.greenhouse.io/sbusa
+Saildrone | https://boards.greenhouse.io/saildroneinc
+SambaNova Systems | https://boards.greenhouse.io/sambanovasystems
+Senra Systems | https://boards.greenhouse.io/senrasystems
+SES AI | https://boards.greenhouse.io/sesai
+Seurat Technologies | https://boards.greenhouse.io/seurat
+Shift5 | https://boards.greenhouse.io/shift5
+Silicon Ranch | https://boards.greenhouse.io/siliconranch
+Silvus Technologies | https://boards.greenhouse.io/silvus
+Simpson Gumpertz & Heger | https://boards.greenhouse.io/simpsongumpertzheger
+Singular Genomics | https://boards.greenhouse.io/singulargenomics
+Skyryse | https://boards.greenhouse.io/skyryse
+SMA America | https://boards.greenhouse.io/smaamerica
+Sol Systems | https://boards.greenhouse.io/solsystems
+Sonatus | https://boards.greenhouse.io/sonatus
+Star Catcher | https://boards.greenhouse.io/star-catcher
+Swift Solar | https://boards.greenhouse.io/swiftsolar
+Synaptrix Labs | https://job-boards.greenhouse.io/synaptrixlabs
+Terran Orbital | https://boards.greenhouse.io/terranorbitalcorporation
+Tomorrow.io | https://boards.greenhouse.io/tomorrow
+TrellisWare Technologies | https://boards.greenhouse.io/trelliswaretechnologies
+Tulip Interfaces | https://boards.greenhouse.io/tulip
+Twist Bioscience | https://job-boards.greenhouse.io/twistbioscience
+Ubiquiti | https://job-boards.greenhouse.io/ubiquiti
+Ultima Genomics | https://boards.greenhouse.io/ultimagenomics
+Unconventional AI | https://boards.greenhouse.io/unconventionalinc
+Unusual Machines | https://boards.greenhouse.io/unusualmachines
+Vannevar Labs | https://boards.greenhouse.io/vannevarlabs
+Vatn Systems | https://boards.greenhouse.io/vatnsystems
+VEIR | https://boards.greenhouse.io/veir
+Vertical Bridge | https://job-boards.greenhouse.io/verticalbridge
+Vulcan Elements | https://boards.greenhouse.io/vulcanelements
+Whisper Aero | https://boards.greenhouse.io/whisperaero
+Xos Trucks | https://boards.greenhouse.io/xosinc
+
+# jazzhr
+Acre Security | https://acresecurity.applytojob.com/apply
+Acutronic | https://theacutroniccompany.applytojob.com/apply
+Andrews Cooper | https://andrewscooper.applytojob.com/apply
+Arcanum Infrastructure | https://arcanuminfrastructurellc.applytojob.com/apply
+Ardmore Roderick | https://ardmoreroderick.applytojob.com/apply
+Armtec Defense | https://armtecdefensetechnologies.applytojob.com/apply
+AST (Automated Systems of Tacoma) | https://automatedsystemsoftacoma.applytojob.com/apply
+ATA Engineering | https://ataengineering.applytojob.com/apply
+Baird, Hampton & Brown | https://bhbinc.applytojob.com/apply
+Bright Silicon Technologies | https://brightsilicontechnologies.applytojob.com/apply
+Broadata Communications | https://broadatacommunications.applytojob.com/apply
+Busek | https://busek.applytojob.com/apply
+CAGE Engineering | https://cageengineering.applytojob.com/apply
+Coats | https://coatscompany.applytojob.com/apply
+DAS Technology Group | https://dastechgrp.applytojob.com/apply
+EControls | https://econtrols.applytojob.com/apply
+EnduroSat | https://endurosat.applytojob.com/apply
+Estes Energy | https://estesenergy.applytojob.com/apply
+Evertz | https://evertz.applytojob.com/apply
+Fresh Consulting | https://freshconsulting.applytojob.com/apply
+FST Technical Services | https://fsttechnicalservices.applytojob.com/apply
+GA Telesis | https://gatelesis.applytojob.com/apply
+GridStor | https://gridstor.applytojob.com/apply
+Griffith Company | https://griffithcareers.applytojob.com/apply
+Harder Mechanical Contractors | https://harder.applytojob.com/apply
+Hertha Metals | https://herthametals.applytojob.com/apply
+Iconica | https://iconica.applytojob.com/apply
+Imperative Care | https://imperativecare.applytojob.com/apply
+Innoflight | https://innoflightinc.applytojob.com/apply
+JB&B | https://jbb.applytojob.com/apply
+Karman | https://karman.applytojob.com/apply
+Koops | https://koops.applytojob.com/apply
+Lanco Integrated | https://lancointegrated.applytojob.com/apply
+LiquidPiston | https://liquidpiston.applytojob.com/apply
+Logical Systems Inc. | https://logicalsystemsinc.applytojob.com/apply
+LPL Solar | https://lplsolarllc.applytojob.com/apply
+MacroFab | https://macrofab.applytojob.com/apply
+McKenney's | https://mckenneys.applytojob.com/apply
+Mesabi Metallics | https://essar.applytojob.com/apply
+MMR Group | https://mmrgroup.applytojob.com/apply
+NDI Engineering | https://ndiengineering.applytojob.com/apply
+Near Earth Autonomy | https://nearearthautonomy.applytojob.com/apply
+OffWorld | https://offworld.applytojob.com/apply
+Omitron | https://omitron.applytojob.com/apply
+Omni Powertrain Technologies | https://omnipowertraintechnologiesllc.applytojob.com/apply
+P.J. Wallbank Springs | https://pjwallbankspringsinc.applytojob.com/apply
+Paradromics | https://paradromicsinc.applytojob.com/apply
+Peter Basso Associates | https://peterbassoassociates.applytojob.com/apply
+PowerFlex | https://powerflex.applytojob.com/apply
+ProAutomated | https://proautomated.applytojob.com/apply
+Progressive Design | https://progressivedesign.applytojob.com/apply
+RavenVolt | https://ravenvolt.applytojob.com/apply
+Rittal | https://rittal.applytojob.com/apply
+Sagetech | https://sagetech.applytojob.com/apply
+SEnergy (Schneider Engineering) | https://schneiderengineering.applytojob.com/apply
+Structural Integrity Associates | https://structint.applytojob.com/apply
+SV Microwave (Amphenol) | https://svmicrowave.applytojob.com/apply
+Tri-Mack Plastics | https://trimack.applytojob.com/apply
+uAvionix | https://uavionix.applytojob.com/apply
+Ursa Space Systems | https://ursaspacesystems.applytojob.com/apply
+Vanguard Energy Partners | https://vanguardenergypartnersllc.applytojob.com/apply
+WB Engineers | https://wbengineering.applytojob.com/apply
+Wilder Systems | https://wildersystems.applytojob.com/apply
+Yotta Energy | https://yottaenergy.applytojob.com/apply
+
+# lever
+ANYbotics | https://jobs.lever.co/anybotics
+BioIntelliSense | https://jobs.lever.co/biointellisense
+Cardiosense | https://jobs.lever.co/cardiosense
+Cellares | https://jobs.lever.co/cellares
+CESO | https://jobs.lever.co/ceso
+Charm Industrial | https://jobs.lever.co/charmindustrial
+Cologix | https://jobs.lever.co/cologix
+Craftwater | https://jobs.lever.co/craftwater
+CVRx | https://jobs.lever.co/CVRx
+CX2 | https://jobs.lever.co/cx2
+ECL Data Centers | https://jobs.lever.co/ecldc
+Eliyan | https://jobs.lever.co/eliyan
+Elroy Air | https://jobs.lever.co/elroyair
+Extreme Networks | https://jobs.lever.co/extremenetworks
+Fi | https://jobs.lever.co/fi
+Fleetzero | https://jobs.lever.co/fleetzero
+HEVO | https://jobs.lever.co/hevo
+Hgen | https://jobs.lever.co/hgen
+Intersect Power | https://jobs.lever.co/intersect
+ISEE | https://jobs.lever.co/isee
+Kickmaker | https://jobs.lever.co/kickmaker
+Last Energy | https://jobs.lever.co/last-energy
+Layup Parts | https://jobs.lever.co/layup
+Long Wall | https://jobs.lever.co/longwall
+Lumafield | https://jobs.lever.co/lumafield
+Lumotive | https://jobs.lever.co/lumotive
+Mainspring Energy | https://jobs.lever.co/mainspringenergy
+Mashgin | https://jobs.lever.co/mashgin
+MaverickX | https://jobs.lever.co/maverickx
+MicroVision | https://jobs.lever.co/microvision
+Mythic | https://jobs.lever.co/mythic-ai.com
+OSARO | https://jobs.lever.co/osaro
+Pickle Robot | https://jobs.lever.co/picklerobot
+Protolabs | https://jobs.lever.co/protolabs
+Pyka | https://jobs.lever.co/pyka
+restor3d | https://jobs.lever.co/restor3d
+Serverfarm | https://jobs.lever.co/serverfarm
+Skyways | https://jobs.lever.co/skyways
+Solestial | https://jobs.lever.co/solestial
+Stanley Consultants | https://jobs.lever.co/stanleygroup
+T5 Data Centers | https://jobs.lever.co/t5datacenters-2
+Travertine | https://jobs.lever.co/travertine
+United Flow Technologies (Tesco Controls) | https://jobs.lever.co/uft
+Velaura | https://jobs.lever.co/velaura
+Velo3D | https://jobs.lever.co/velo3d
+Venus Aerospace | https://jobs.lever.co/venusaero
+Wade Trim | https://jobs.lever.co/wadetrim
+Woodard Curran | https://jobs.lever.co/woodardcurran
+World View | https://jobs.lever.co/world-view-enterprises-inc.
+
+# oracle
+ACCO Engineered Systems | https://ekkt.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+Archrock | https://edva.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+Atmus Filtration | https://fa-ewfi-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+Bel Fuse | https://icjqjb.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/BelCareers
+Brembo | https://fa-eonj-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/requisitions
+CapMetro (Austin) | https://fa-eujk-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+Centrus Energy | https://eese.fa.us8.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CentrusEnergyCareers
+Cheniere | https://hcgi.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2
+Cohu | https://hcbo.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+Con Edison | https://ejcu.fa.us6.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1035
+CTB | https://emsl.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1001/requisitions
+DENSO | https://hcwt.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX
+El Paso Electric | https://ibrvjb.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+EXP | https://elcn.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX
+First Solar | https://fa-esbv-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+FirstEnergy | https://fa-etjd-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+Frontgrade | https://exzj.fa.us8.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2001
+Garrett Motion | https://ehth.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2001/requisitions
+GKN Automotive | https://fa-eryf-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/requisitions
+Glaukos | https://ekpl.fa.us6.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_3001
+Harmonic | https://egmn.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+ICU Medical | https://eduu.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+Idaho National Laboratory | https://elhe.fa.us8.oraclecloud.com/hcmUI/CandidateExperience/en/sites/intern
+International Paper | https://iazbqy.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+Intertek | https://hcog.fa.em2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+ITC Holdings | https://edqo.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/ITCHOLDINGS
+Linamar | https://fa-epmd-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_3001/requisitions
+Manitowoc | https://fda.fa.us1.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/requisitions
+Mattson Technology | https://eidg.fa.us6.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2
+McDermott | https://edsv.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+Metalsa | https://hcun.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+Mouser Electronics | https://eabw.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+NOV | https://egay.fa.us6.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2001
+Oceaneering | https://ebfr.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/jobs
+ONE Gas | https://ibedqy.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/ONEGas-Careers
+Powell Industries | https://ekcf.fa.us6.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+Ricoh USA | https://cbha.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+SAIC | https://eihu.fa.us8.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX
+Southern Company | https://emje.fa.us6.oraclecloud.com/hcmUI/CandidateExperience/en/sites/SouthernCompanyJobs
+Southwest Gas | https://ebtw.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+Southwest Gas | https://ebtw.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_4
+Sunflower Electric | https://ecvu.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/SunflowerCareers
+Terracon | https://ibspjb.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+Trail King Industries | https://hcre.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+Tremco CPG | https://hcwx.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_6
+Tri-State G&T | https://fa-exbd-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+TTX | https://ejjc.fa.us6.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX
+Weatherford | https://fa-exmi-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+WMATA | https://ibpbjb.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2011
+Worthington Enterprises | https://fa-eygo-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_2001
+Yanfeng | https://fa-epuh-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+Zachry Group | https://fa-evfm-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1029
+
+# paylocity
+ABEC | https://recruiting.paylocity.com/Recruiting/Jobs/All/5fa9e5d7-bb1d-4f88-ba0b-4eecc1af560a
+Advanced Cooling Technologies | https://recruiting.paylocity.com/Recruiting/Jobs/All/698ae7dc-5433-43b7-9995-6252db90aab7
+Aero Simulation | https://recruiting.paylocity.com/Recruiting/Jobs/All/e17a7243-f72c-4258-97f1-00072135ab44
+Agile Space Industries | https://recruiting.paylocity.com/Recruiting/Jobs/All/d306a0c0-96a3-47d9-8d66-1e9775aad079
+Aptima | https://recruiting.paylocity.com/Recruiting/Jobs/All/c43deb96-834e-409d-adc2-80ebc9051c83
+Arctic Cat | https://recruiting.paylocity.com/recruiting/jobs/All/b7f675f9-7269-4563-a2e6-dcb6003ebe72/Arctic-Cat-Careers
+Assured Information Security | https://recruiting.paylocity.com/recruiting/jobs/All/4cc515ee-a8ad-4e3a-ac7d-c105c5d24074/ASSURED-INFORMATION-SECURITY-INC
+ATMI Indy | https://recruiting.paylocity.com/Recruiting/Jobs/All/bee23baf-fc44-4be1-a73f-e6de0b783dfc
+Avanceon | https://recruiting.paylocity.com/recruiting/jobs/All/2290a3f1-f620-4aef-a107-7fea09053606/Avanceon-LLC
+Barber-Nichols | https://recruiting.paylocity.com/Recruiting/Jobs/All/7c93589b-cde5-4150-8a12-8b2c4e916295
+Barton Associates (Pennsylvania engineers) | https://recruiting.paylocity.com/Recruiting/Jobs/All/c6284719-c34c-42bb-80ba-244e2aba2024
+BCI Burke | https://recruiting.paylocity.com/Recruiting/Jobs/All/3876b9cb-3f4c-41a0-a88e-91ef0efab17e
+BHMG Engineers | https://recruiting.paylocity.com/Recruiting/Jobs/All/0c0f77da-bcaa-4288-8f82-3f92d3f87353
+Bluebonnet Electric Cooperative | https://recruiting.paylocity.com/recruiting/jobs/All/6277138a-5749-486a-9d72-31e05808e837/BLUEBONNET-ELECTRIC-COOP-INC
+Burke Aerospace | https://recruiting.paylocity.com/Recruiting/Jobs/All/2f18944f-3313-435b-89e1-585c5209b357
+Cannon | https://recruiting.paylocity.com/Recruiting/Jobs/All/80846ac9-8482-4519-8509-7071d98b1b90
+Celona | https://recruiting.paylocity.com/Recruiting/Jobs/All/2a4006b3-b639-4728-bbf6-8058cf72a3a6
+Clark Dietz | https://recruiting.paylocity.com/Recruiting/Jobs/All/4d5f7db1-d0b7-4a09-93e3-fd46fbe05cfb
+Control Touch Systems | https://recruiting.paylocity.com/Recruiting/Jobs/All/f08f963d-b2dd-4e55-acf6-1848807c1c1b
+Crafton Tull | https://recruiting.paylocity.com/Recruiting/Jobs/All/d9e0d5e8-b872-488e-a647-f67748cca41c
+DCCM (Binkley & Barfield) | https://recruiting.paylocity.com/Recruiting/Jobs/All/dcf96dd8-75af-49cc-8b4a-d86e13175def
+DeShazo | https://recruiting.paylocity.com/Recruiting/Jobs/All/fbdda7dd-4e47-4c13-9252-df255b179e51
+Diamond Antenna and Microwave | https://recruiting.paylocity.com/Recruiting/Jobs/All/8972d204-3e05-46b0-8d4c-d2ed6c82cb37
+DwyerOmega | https://recruiting.paylocity.com/Recruiting/Jobs/All/f846c487-d7c6-4a75-81f5-6a115672fa77
+ElectroCraft | https://recruiting.paylocity.com/Recruiting/Jobs/All/fa25915f-1491-4b2f-964e-4032a7ba11af
+Enchanted Rock | https://recruiting.paylocity.com/Recruiting/Jobs/All/375dd214-5f6e-4329-8f4f-024a022eaf32
+ENGEO | https://recruiting.paylocity.com/Recruiting/Jobs/All/a77fc967-00ed-4635-acd4-b6b24e98889a
+England-Thims & Miller | https://recruiting.paylocity.com/Recruiting/Jobs/All/46207c20-2fb9-4c07-969e-257921609e34
+Enovation Controls | https://recruiting.paylocity.com/Recruiting/Jobs/All/a823f57c-b9a5-4ee3-95e0-35a6f1f00206
+EOSYS Group | https://recruiting.paylocity.com/Recruiting/Jobs/All/f39eb1d4-e4c7-4264-8cc8-2e93d25ffb93
+EPC Power | https://recruiting.paylocity.com/Recruiting/Jobs/All/c1f3b7e2-3b9f-4552-ae5e-972d37009918
+Epiq Design Solutions | https://recruiting.paylocity.com/Recruiting/Jobs/All/be21f9f4-c59d-4d43-816d-9665248384b6
+Equipment & Controls | https://recruiting.paylocity.com/Recruiting/Jobs/All/e9a023a0-32b4-4280-b560-8cba2cfd72db
+Ferguson Electric | https://recruiting.paylocity.com/Recruiting/Jobs/All/fd128503-c3c1-4308-9529-2f430dca4637
+FEV North America | https://recruiting.paylocity.com/Recruiting/Jobs/All/c4680135-a10e-4943-b198-09ecfe4c72ad
+FiberLight | https://recruiting.paylocity.com/Recruiting/Jobs/All/526dcf1e-342a-4b79-8578-cd0591e414e7
+FMI Aerostructures | https://recruiting.paylocity.com/Recruiting/Jobs/All/b72192a8-bdf4-41ec-b808-728353e84325
+Fortem Technologies | https://recruiting.paylocity.com/recruiting/jobs/All/fa9b835a-8112-420d-9c09-631d7b67b31c/FORTEM-TECHNOLOGIES
+Fulton Group | https://recruiting.paylocity.com/Recruiting/Jobs/All/e15edc5c-8885-4744-9a7f-a3ac5a08703f
+Gauss Management Research & Engineering | https://recruiting.paylocity.com/Recruiting/Jobs/All/3299dce3-0cdc-4039-97b3-5ce421734fe9
+Gentex Corporation | https://recruiting.paylocity.com/Recruiting/Jobs/All/302a0fa8-9c10-4c4f-bc49-27fd3045595d/Gentex-Corp
+Ghost Robotics | https://recruiting.paylocity.com/recruiting/jobs/All/3cda40d5-c81c-47e7-943a-37b673cc4d1b/Ghost-Robotics-Corporation
+Gooch & Housego | https://recruiting.paylocity.com/recruiting/jobs/All/776aac21-9d1f-4eb3-a0dc-ee04a5eed649/Gooch-Housego-PLC
+Gordon M. Buitendorp Associates | https://recruiting.paylocity.com/Recruiting/Jobs/All/6d1bed28-8fd9-4e09-9ae5-748e89f24494
+Hooper | https://recruiting.paylocity.com/Recruiting/Jobs/All/22d7e63b-9e84-41cf-b3c7-f09ddb232703
+Huitt-Zollars | https://recruiting.paylocity.com/recruiting/jobs/All/dc4e0253-c3db-4887-87de-0274d7704f19/HUITT-ZOLLARS
+Innovative Aerosystems (formerly Innovative Solutions & Support) | https://recruiting.paylocity.com/recruiting/jobs/All/f30d422b-e457-4411-ad97-cf04c0a6b0b5/INNOVATIVE-SOLUTIONS-AND-SUPPORT-LLC
+INTERA | https://recruiting.paylocity.com/Recruiting/Jobs/All/ed8ec536-0e71-43db-b830-af18fd33126b
+Intermountain Electronics | https://recruiting.paylocity.com/Recruiting/Jobs/All/f21db9ee-c8ff-4f57-96df-4aa596d074d9
+Intrepid Control Systems | https://recruiting.paylocity.com/Recruiting/Jobs/All/b8856964-05f7-4b96-86bd-d7bea63d7102
+Ipsen | https://recruiting.paylocity.com/Recruiting/Jobs/All/5bb721ef-b458-4a18-834f-26612b119f93
+Ironmark Commercial | https://recruiting.paylocity.com/Recruiting/Jobs/All/d087db33-9379-4ea2-8d6e-a31bf7b865b0
+J-U-B Engineers | https://recruiting.paylocity.com/Recruiting/Jobs/All/5d92621d-0bfc-4f8b-a54f-c86e3804c49e
+Lactalis | https://recruiting.paylocity.com/Recruiting/Jobs/All/6197b9db-7396-41d1-9bab-a64d738c1d73
+LayerZero Power Systems | https://recruiting.paylocity.com/Recruiting/Jobs/All/4d265716-84a9-4c4e-85d8-1382f4517c8c
+Lenze Americas | https://recruiting.paylocity.com/recruiting/jobs/All/49010838-1dad-4b04-b9a1-958785bd160b/Lenze-Americas-Corporation
+LEO A DALY | https://recruiting.paylocity.com/recruiting/jobs/All/7c5bbefe-1e5f-4800-9475-b1812492a6ba/leo-a-daly-company
+LineVision | https://recruiting.paylocity.com/Recruiting/Jobs/All/e85e8980-8325-4e41-9404-be920804d97d
+Lockwood, Andrews & Newnam | https://recruiting.paylocity.com/recruiting/jobs/All/534cca7e-606a-4a6c-8636-e12a75fd003b/Lockwood-Andrews-Newnam-Inc
+Magnusson Klemencic Associates | https://recruiting.paylocity.com/Recruiting/Jobs/All/444ceafc-db40-4f3a-a782-68e9b1eb7611
+Mate Precision Technologies | https://recruiting.paylocity.com/recruiting/jobs/All/0da00de4-1c2c-4263-8cd1-8a77616622ae/Mate-Precision-Technologies
+Mazzetti | https://recruiting.paylocity.com/recruiting/jobs/All/041ff081-cd3d-4a99-8b9c-33621d4c2ed7/Mazzetti-INC
+McClure Engineering | https://recruiting.paylocity.com/Recruiting/Jobs/All/df12c878-b0e7-4233-859f-1a043354e45a
+Michaud Cooley Erickson | https://recruiting.paylocity.com/Recruiting/Jobs/All/46391fc2-4969-475a-b5ae-f7d27730bb94
+Midwest Aerospace Casting | https://recruiting.paylocity.com/Recruiting/Jobs/All/5f4a953f-1e40-47e8-96eb-783593c42c25
+Newcomb & Boyd | https://recruiting.paylocity.com/recruiting/jobs/All/e669ab58-4d57-473a-842f-aad46dd3ea82/Newcomb-Boyd-LLP
+North Atlantic Industries | https://recruiting.paylocity.com/Recruiting/Jobs/All/03d28297-d3eb-4490-a5a8-e525e673a55a
+Optikos | https://recruiting.paylocity.com/recruiting/jobs/All/cddb98d3-a9a4-4a87-9b00-38c0e7613a56/Optikos-Corporation
+Orbion Space Technology | https://recruiting.paylocity.com/recruiting/jobs/All/bfdde1c9-2b02-46d9-95a3-801a816131e8/Orbion-Space-Technology-Inc
+Paragon Space Development | https://recruiting.paylocity.com/recruiting/jobs/All/b8df2c12-e6d9-49df-b7e9-a007432620f1/Paragon-Space-Development-Corp
+Pearson Packaging Systems | https://recruiting.paylocity.com/recruiting/jobs/All/7bd0270b-3ce1-44d7-80c8-82dd83d6c8e5/R-A-Pearson-Company
+Primera Engineers | https://recruiting.paylocity.com/Recruiting/Jobs/All/1a2d1905-b2fe-4603-b860-0fd9b80b3177
+Priority Power | https://recruiting.paylocity.com/recruiting/jobs/All/a193a9dc-c8f4-4f19-ba6e-8e0ae129780d/Priority-Power-Management-LLC
+Propio Language Services | https://recruiting.paylocity.com/Recruiting/Jobs/All/e9e89c05-837a-46bc-91b8-b5069b04affd
+Pure Power Engineering | https://recruiting.paylocity.com/Recruiting/Jobs/All/a8590bda-2f17-4a4e-8c2e-1c0225fe6969
+PURIS | https://recruiting.paylocity.com/Recruiting/Jobs/All/7016bea2-43b3-4728-b2d6-ef438a621e35
+Q Comp Technologies | https://recruiting.paylocity.com/Recruiting/Jobs/All/5d79187a-f024-48c4-a752-d668b345129f
+Quantum Design | https://recruiting.paylocity.com/Recruiting/Jobs/All/4427652d-7c86-4bad-a7aa-8c96be8b79d7
+raSmith | https://recruiting.paylocity.com/Recruiting/Jobs/All/815470ae-da2d-4858-9228-17ac172013d7
+Raymond L Goodson Jr | https://recruiting.paylocity.com/recruiting/jobs/All/0b0e65d8-0e53-499c-b510-583fa42f82ed/Raymond-L-Goodson-Jr-Inc
+RETTEW | https://recruiting.paylocity.com/Recruiting/Jobs/All/82feba45-67e5-4da7-8c36-6b67d746497b
+Scot Forge | https://recruiting.paylocity.com/Recruiting/Jobs/All/cc86d9ec-9a9d-453f-a033-64e7e859ebb8
+Seamon Whiteside | https://recruiting.paylocity.com/Recruiting/Jobs/All/7846150c-4c22-4949-9c8d-b02337b3c407
+Seek Thermal | https://recruiting.paylocity.com/Recruiting/Jobs/All/0ae53f7a-7644-417f-83b8-3e6e4489a7de/Seek-Thermal-Inc
+SENKO Advanced Components | https://recruiting.paylocity.com/Recruiting/Jobs/All/b9cb3986-ed70-4ac5-851c-42c5ca3100da
+SetPoint Medical | https://recruiting.paylocity.com/recruiting/jobs/All/7c62304e-b408-47d4-a0a0-b3783f1ced0c/Setpoint-Medical-Corporation
+Shellback Semiconductor Technology | https://recruiting.paylocity.com/Recruiting/Jobs/All/3326ba92-676f-4f24-b839-1c9a2df512e5
+SHINE Technologies | https://recruiting.paylocity.com/Recruiting/Jobs/All/2b42e142-6094-4a5e-a72b-be90060459fe
+Shive-Hattery | https://recruiting.paylocity.com/Recruiting/Jobs/All/f866f1ca-c55f-404f-a55c-796fc5222e87
+SK&A | https://recruiting.paylocity.com/Recruiting/Jobs/All/9b5f6dc3-882e-4b39-be4b-bf183cba32cd
+Skorpios Technologies | https://recruiting.paylocity.com/Recruiting/Jobs/All/5857ddb3-132a-4258-b32b-20020d0dcb40
+SOCOTEC USA | https://recruiting.paylocity.com/Recruiting/Jobs/All/0c6e953e-969a-4bb6-a5ec-6ca8b1ad0436
+SoundOff Signal | https://recruiting.paylocity.com/Recruiting/Jobs/All/34ebcf7f-cf28-4e77-b9d9-0ef9631c4ce0
+Spartronics | https://recruiting.paylocity.com/Recruiting/Jobs/All/e84b04be-db42-4207-9bf5-b6cbc9825f1a
+SRF Consulting Group | https://recruiting.paylocity.com/Recruiting/Jobs/All/9ee56b6a-3b35-4bd1-8584-8a6c3bdeee2b
+Summer Consultants | https://recruiting.paylocity.com/Recruiting/Jobs/All/c40c6ed3-8a5c-4dfe-a576-42a4ee778071
+Telit Cinterion | https://recruiting.paylocity.com/recruiting/jobs/All/9af0fdda-7bbc-4ddf-865d-e78c9593fb3f/TELIT-IOT-SOLUTIONS-INC
+Think Power Solutions | https://recruiting.paylocity.com/recruiting/jobs/All/c27d8437-8aaf-4007-8244-6a65d169f390/Think-Power-Solutions-LLC
+TMRW Sports | https://recruiting.paylocity.com/Recruiting/Jobs/All/a54ace5e-adaf-47f4-b60a-3255ecb52746
+Toyon Research | https://recruiting.paylocity.com/Recruiting/Jobs/All/bd41550a-6e7b-4b7e-a126-f71f29045093
+TRAK / Tecom | https://recruiting.paylocity.com/recruiting/jobs/All/39a933cc-d07e-4d3a-a804-d96eacfb8c14
+Transcard Payments | https://recruiting.paylocity.com/Recruiting/Jobs/All/acf634cc-bb17-43ff-950e-ad7dfb8b47de
+UEC Electronics | https://recruiting.paylocity.com/Recruiting/Jobs/All/6d740c2e-c09f-4d6a-a8c8-762991918133
+United Consulting | https://recruiting.paylocity.com/Recruiting/Jobs/All/77ea2e72-3c4e-42ca-be09-4ce6f5fa4c88
+United Imaging Healthcare | https://recruiting.paylocity.com/Recruiting/Jobs/All/d527ad39-680d-45fa-9178-38a81898aec2
+US Tsubaki Automotive | https://recruiting.paylocity.com/Recruiting/Jobs/All/a5f3629e-f97d-44ee-beff-2fd934df9426
+US Tsubaki Power Transmission | https://recruiting.paylocity.com/Recruiting/Jobs/All/58719e28-3ea1-47ab-b11e-1fcd3cff5b03
+Vadum | https://recruiting.paylocity.com/Recruiting/Jobs/All/4a8ae764-d0e3-4b41-af2d-350aeaaa981c
+Velentium Medical | https://recruiting.paylocity.com/Recruiting/Jobs/All/c3536844-cbf9-4e0b-9a9a-e7a00bd71ada
+Vertosoft | https://recruiting.paylocity.com/Recruiting/Jobs/All/bb364065-bffa-46b5-96a0-b7499815eca3
+Veyra (Integrated Water Services) | https://recruiting.paylocity.com/Recruiting/Jobs/All/b41970ef-a669-4fcb-adee-49e43cd8844e
+Vita Inclinata | https://recruiting.paylocity.com/recruiting/jobs/All/8c5739d6-8da2-4a34-8364-119c10f8d53b/Vita-Inclinata-Technologies-Inc
+Vuzix | https://recruiting.paylocity.com/recruiting/jobs/All/af00d8b5-1b0c-4956-a993-3e76e9c19794/Vuzix-Corporation
+WEG | https://recruiting.paylocity.com/Recruiting/Jobs/All/c2f14be2-0c68-4429-94f2-7b7afe6e56d9
+Wescom Solutions | https://recruiting.paylocity.com/Recruiting/Jobs/All/dfc5bfbe-d5b0-4f83-8d6a-2237b53781e7
+Westwood Professional Services | https://recruiting.paylocity.com/Recruiting/Jobs/All/d76583f8-99cd-4e70-aa50-2c32e3a2c89f
+Whisker | https://recruiting.paylocity.com/Recruiting/Jobs/All/8fc5e59d-6c0d-4b55-bef0-6bf038e99380
+WithersRavenel | https://recruiting.paylocity.com/Recruiting/Jobs/All/17529fbd-9afd-49ba-b923-6cec2a75a303
+Workhorse | https://recruiting.paylocity.com/Recruiting/Jobs/All/df0f8067-2068-443e-a66a-7c50cd057385/Workhorse-Technologies-Inc
+
+# phenom
+ATI | https://careers.atimaterials.com/us/en
+BAE Systems | https://jobs.baesystems.com/global/en
+STERIS | https://careers.steris.com/us/en
+
+# pinpoint
+Astrolab | https://astrolab.pinpointhq.com/
+BroadFutures | https://broadfutures.pinpointhq.com/
+HOLT Group | https://holtgrp.pinpointhq.com/
+inMusic Brands (Moog Music) | https://inmusicbrands.pinpointhq.com/
+ISG | https://isginc.pinpointhq.com/
+Stratom | https://stratom.pinpointhq.com/
+Superior Group | https://superiorgroup.pinpointhq.com/
+Trilon Group | https://trilongroup.pinpointhq.com/
+Wood Rodgers | https://woodrodgers.pinpointhq.com/
+
+# recruitee
+Sustainable Comfort | https://sustainablecomfort.recruitee.com/
+Zero Motorcycles | https://zeromotorcycles.recruitee.com/
+
+# rippling
+Aalo Atomics | https://ats.rippling.com/aalo-atomics/jobs
+Aalyria | https://ats.rippling.com/aalyria-careers/jobs
+Adden Energy | https://ats.rippling.com/adden-energy/jobs
+Aepnus Technology | https://ats.rippling.com/aepnus-technology/jobs
+Aptera | https://ats.rippling.com/aptera/jobs
+Astra | https://ats.rippling.com/astra/jobs
+AtmosZero | https://ats.rippling.com/atmoszero-careers/jobs
+Beehive Industries | https://ats.rippling.com/beehive-industries/jobs
+Blackrock Neurotech | https://ats.rippling.com/blackrockneurotech/jobs
+Blackwood Solutions | https://ats.rippling.com/blackwood-solutions/jobs
+Blue Water Autonomy | https://ats.rippling.com/blue-water-autonomy/jobs
+BlueWave | https://ats.rippling.com/bluewave/jobs
+Cyngn | https://ats.rippling.com/cyngn/jobs
+Delve Underground | https://ats.rippling.com/delve-underground-careers/jobs
+DESRI | https://ats.rippling.com/desri-careers/jobs
+Divcon Controls | https://ats.rippling.com/divcon-controls/jobs
+DLB Associates | https://ats.rippling.com/dlb-associates/jobs
+Ephemeris | https://ats.rippling.com/ephemeris-net/jobs
+etc. | https://ats.rippling.com/etc/jobs
+Exus Renewables North America | https://ats.rippling.com/exus-renewables-north-america/jobs
+Halker Consulting | https://ats.rippling.com/halker-consulting/jobs
+Heads Up Technologies | https://ats.rippling.com/heads-up-technologies/jobs
+Inseego | https://ats.rippling.com/inseego/jobs
+iSono Health | https://ats.rippling.com/isonohealth/jobs
+L&L Blue Engineering | https://ats.rippling.com/l-l-blue-engineering/jobs
+Lilac Solutions | https://ats.rippling.com/lilac-solutions/jobs
+Longshot | https://ats.rippling.com/longshot/jobs
+Lyte | https://ats.rippling.com/lyte/jobs
+MemryX | https://ats.rippling.com/memryx/jobs
+Orbit Fab | https://ats.rippling.com/orbitfab/jobs
+PDW | https://ats.rippling.com/pdwcareers/jobs
+Positron | https://ats.rippling.com/positron/jobs
+Proper Voltage | https://ats.rippling.com/proper-voltage/jobs
+Pure Lithium | https://ats.rippling.com/pure-lithium/jobs
+Qnetic | https://ats.rippling.com/qnetic/jobs
+Quintessent | https://ats.rippling.com/quintessent/jobs
+Riot Platforms | https://ats.rippling.com/riot-platforms-careers/jobs
+Rust Automation & Controls | https://ats.rippling.com/rust-automation-controls/jobs
+Safire | https://ats.rippling.com/safire/jobs
+Singularity Defense | https://ats.rippling.com/singularity-defense/jobs
+Smart Tech | https://ats.rippling.com/smarttech/jobs
+SparkCharge | https://ats.rippling.com/sparkcharge/jobs
+Sperra | https://ats.rippling.com/sperra/jobs
+Stem | https://ats.rippling.com/stem-inc/jobs
+Torus | https://ats.rippling.com/torus/jobs
+Tylsemi | https://ats.rippling.com/tylsemi/jobs
+Type One Energy | https://ats.rippling.com/type-one-energy-group/jobs
+Urban Sky | https://ats.rippling.com/urban-sky/jobs
+USA Rare Earth | https://ats.rippling.com/usare/jobs
+VulcanForms | https://ats.rippling.com/vulcanforms/jobs
+Walden Robotics | https://ats.rippling.com/walden-robotics/jobs
+Zap Energy | https://ats.rippling.com/zap-energy-careers/jobs
+
+# smartrecruiters
+AZZ (Precoat Metals) | https://careers.smartrecruiters.com/PrecoatMetals
+Brightspeed | https://careers.smartrecruiters.com/Brightspeed
+CAISO | https://careers.smartrecruiters.com/CaliforniaISO
+CRB | https://careers.smartrecruiters.com/CRB
+KIOXIA America | https://jobs.smartrecruiters.com/kioxia
+Konecranes | https://careers.smartrecruiters.com/Konecranes
+KPFF Consulting Engineers | https://jobs.smartrecruiters.com/KPFFConsultingEngineers
+Mission Critical Group | https://careers.smartrecruiters.com/MissionCriticalGroup
+RESPEC | https://jobs.smartrecruiters.com/RESPECInc
+Silvaco | https://careers.smartrecruiters.com/Silvaco1
+Steelcase | https://careers.smartrecruiters.com/SteelcaseInc
+XP Power | https://careers.smartrecruiters.com/XPPower2
+
+# successfactors
+A. O. Smith | https://jobs.aosmith.com/search/?createNewAlert=false&q=intern
+Alstom | https://jobsearch.alstom.com/search/?createNewAlert=false
+American Water | https://jobs.amwater.com/search/?createNewAlert=false&q=intern
+Andritz | https://careers.andritz.com/search/?createNewAlert=false
+APA Corporation | https://careers.apachecorp.com/search/?createNewAlert=false&q=intern
+Apex Tool Group | https://careers.apextoolgroup.com/search/?createNewAlert=false&q=intern
+Aptar | https://jobs.aptar.com/search/?createNewAlert=false&q=intern
+Arkansas Electric Cooperative | https://careers.aecc.com/search/?createNewAlert=false&q=intern
+Armstrong World Industries | https://jobs.armstrong.com/search/?createNewAlert=false&q=intern
+ATS Automation | https://jobs.atsautomation.com/search/?createNewAlert=false
+AVL | https://jobs.avl.com/search/?createNewAlert=false
+B. Braun | https://jobs.bbraun.com/search/?createNewAlert=false&q=intern
+Ball | https://jobs.ball.com/search/?createNewAlert=false&q=intern
+Barton Malow | https://careers.bartonmalow.com/search/?createNewAlert=false&q=intern
+Basin Electric | https://careers.basinelectric.com/search/?createNewAlert=false&q=intern
+Black & Veatch | https://careers.bv.com/search/?createNewAlert=false&q=intern
+Border States | https://careers.borderstates.com/search/?createNewAlert=false&q=intern
+Briggs & Stratton | https://careers.basco.com/search/?createNewAlert=false
+Bunge | https://jobs.bunge.com/search/?createNewAlert=false&q=intern
+Bureau Veritas | https://careers.bureauveritas.com/search/?createNewAlert=false&q=intern
+BWXT | https://careers.bwxt.com/search/?createNewAlert=false&q=intern
+CalPortland | https://careers.calportland.com/search/?createNewAlert=false&q=intern
+Cemex | https://jobs.cemex.com/search/?createNewAlert=false&q=intern
+CenterPoint Energy | https://careers.centerpointenergy.com/search/?createNewAlert=false&q=intern
+Centuri | https://jobs.nextcenturi.com/search/?createNewAlert=false&q=intern
+Chart Industries | https://jobs.chartindustries.com/search/?createNewAlert=false&q=intern
+Chobani | https://careers.chobani.com/search/?createNewAlert=false&q=intern
+CITGO | https://careers.citgo.com/search/?createNewAlert=false&q=intern
+CNH | https://join.cnh.com/search/?createNewAlert=false
+Coloplast | https://careers.coloplast.com/search/?createNewAlert=false&q=intern
+Columbus McKinnon | https://careers.cmco.com/search/?createNewAlert=false
+CommScope | https://jobs.commscope.com/search/?createNewAlert=false&q=intern
+Constellium | https://jobs.constellium.com/search/?createNewAlert=false&q=intern
+CPS Energy | https://careers.cpsenergy.com/search/?createNewAlert=false&q=intern
+CRH | https://jobs.crh.com/search/?createNewAlert=false&q=intern
+Crown Equipment | https://us-careers.crown.com/search/?createNewAlert=false
+CTS | https://careers.ctscorp.com/search/?createNewAlert=false
+Danfoss | https://jobs.danfoss.com/search/?createNewAlert=false&q=intern
+Day & Zimmermann | https://jobs.dayzim.com/search/?createNewAlert=false&q=intern
+Delek US | https://jobs.delekus.com/search/?createNewAlert=false&q=intern
+Dolby | https://careers.dolby.com/search/?createNewAlert=false&q=intern
+Domtar | https://jobs.domtar.com/search/?createNewAlert=false&q=intern
+Doosan | https://jobs.doosan.com/search/?createNewAlert=false&q=intern
+dormakaba | https://jobs.dormakaba.com/search/?createNewAlert=false&q=intern
+Dorman Products | https://jobs.dormanproducts.com/search/?createNewAlert=false&q=intern
+DTE Energy | https://careers.dteenergy.com/search/?createNewAlert=false&q=intern
+Dycom | https://dycomind.jobs.hr.cloud.sap/search/?createNewAlert=false&q=intern
+Eastman | https://jobs.eastman.com/search/?createNewAlert=false&q=intern
+EDP Renewables | https://jobs.edp.com/search/?createNewAlert=false&q=intern
+Enable Injections | https://careers.enableinjections.com/search/?createNewAlert=false&q=intern
+Endress+Hauser | https://careers.endress.com/search/?createNewAlert=false&q=intern
+Enerflex | https://jobs.enerflex.com/search/?createNewAlert=false&q=intern
+EnerSys | https://jobs.enersys.com/search/?createNewAlert=false&q=intern
+ENGIE | https://jobs.engie.com/search/?createNewAlert=false&q=intern
+Excelitas | https://jobs.excelitas.com/search/?createNewAlert=false&q=intern
+Expand Energy | https://jobs.expandenergy.com/search/?createNewAlert=false&q=intern
+Festo | https://jobs.festo.com/search/?createNewAlert=false&q=intern
+Forvia | https://careers.faurecia.com/search/?createNewAlert=false&q=intern
+Freeport-McMoRan | https://jobs.fcx.com/search/?createNewAlert=false&q=intern
+Fuchs | https://jobs.fuchs.com/search/?createNewAlert=false&q=intern
+FuelCell Energy | https://careers.fuelcellenergy.com/search/?createNewAlert=false&q=intern
+Garney | https://careers.garney.com/search/?createNewAlert=false&q=intern
+Gates | https://careers.gates.com/search/?createNewAlert=false&q=intern
+General Dynamics NASSCO | https://jobs.nassco.com/search/?createNewAlert=false&q=intern
+Gentherm and Modine | https://careers.gentherm.com/search/?createNewAlert=false
+Gerdau | https://jobs.gerdau.com/search/?createNewAlert=false&q=intern
+Getinge | https://careers.getinge.com/search/?createNewAlert=false&q=intern
+GKN Aerospace | https://careers.gknaerospace.com/search/?createNewAlert=false&q=intern
+Grundfos | https://jobs.grundfos.com/search/?createNewAlert=false&q=intern
+Harley-Davidson | https://jobs.harley-davidson.com/search/?createNewAlert=false&q=intern
+Hatch | https://jobs.hatch.com/search/?createNewAlert=false
+Hawaiian Electric | https://careers.hawaiianelectric.com/search/?createNewAlert=false&q=intern
+Haworth | https://careers.haworth.com/search/?createNewAlert=false&q=intern
+Hensel Phelps | https://careers.henselphelps.com/search/?createNewAlert=false&q=intern
+Hexagon | https://careers.hexagon.com/search/?createNewAlert=false&q=intern
+Hexion | https://careers.hexion.com/search/?createNewAlert=false&q=intern
+Hoerbiger | https://careers.hoerbiger.com/search/?createNewAlert=false&q=intern
+Holtec | https://holtec.jobs.hr.cloud.sap/search/?createNewAlert=false&q=intern
+Hubbell | https://careers.hubbell.com/search/?createNewAlert=false&q=intern
+Hydro | https://jobs.hydro.com/search/?createNewAlert=false&q=intern
+Hyundai Translead | https://careers.hyundaitranslead.com/search/?createNewAlert=false
+ICL Group | https://careers.icl-group.com/search/?createNewAlert=false&q=intern
+Ingersoll Rand | https://careers.irco.com/search/?createNewAlert=false&q=intern
+J.M. Huber | https://careers.huber.com/search/?createNewAlert=false&q=intern
+James Hardie | https://careers.jameshardie.com/search/?createNewAlert=false&q=intern
+Jefferson Lab | https://jobs.jlab.org/search/?createNewAlert=false&q=intern
+JLR | https://www.jaguarlandrovercareers.com/search/?createNewAlert=false&q=intern
+Johnsonville | https://careers.johnsonville.com/search/?createNewAlert=false&q=intern
+Joyson Safety Systems | https://careers.joysonsafety.com/search/?createNewAlert=false
+Kennametal | https://jobs.kennametal.com/search/?createNewAlert=false&q=intern
+Kia Georgia | https://careers-americas.kia.com/search/?createNewAlert=false
+Kiewit | https://kiewitcareers.kiewit.com/search/?createNewAlert=false&q=intern
+Kinectrics | https://careers.kinectrics.com/search/?createNewAlert=false&q=intern
+Kinross | https://jobs.kinross.com/search/?createNewAlert=false&q=intern
+Knorr-Bremse | https://careers.knorr-bremse.com/search/?createNewAlert=false&q=intern
+Kongsberg Automotive | https://jobs.kongsbergautomotive.com/search/?createNewAlert=false
+Kraton | https://jobs.kraton.com/search/?createNewAlert=false&q=intern
+Krones | https://workfor.kronesusa.com/search/?createNewAlert=false
+KUKA | https://jobs.kuka.com/search/?createNewAlert=false&q=intern
+Landis+Gyr | https://careers.landisgyr.com/search/?createNewAlert=false&q=intern
+Lear | https://jobs.lear.com/search/?createNewAlert=false&q=intern
+Leonardo DRS | https://careers.leonardodrs.com/search/?createNewAlert=false&q=intern
+Liberty Utilities | https://jobs.libertyenergyandwater.com/search/?createNewAlert=false&q=intern
+Liebherr | https://careers.liebherr.com/search/?createNewAlert=false&q=intern
+Lightsource bp | https://careers.lightsourcebp.com/search/?createNewAlert=false&q=intern
+Lincoln Electric System | https://careers.les.com/search/?createNewAlert=false&q=intern
+Lincoln Electric | https://jobs.lincolnelectric.com/search/?createNewAlert=false&q=intern
+Lindsay | https://careers.lindsay.com/search/?createNewAlert=false&q=intern
+LP Building Solutions | https://jobs.lpcorp.com/search/?createNewAlert=false&q=intern
+Lubrizol | https://jobs.lubrizol.com/search/?createNewAlert=false&q=intern
+LyondellBasell | https://careers.lyondellbasell.com/search/?createNewAlert=false&q=intern
+MAHLE | https://careers.mahle.com/search/?createNewAlert=false&q=intern
+Marelli | https://jobs.marelli.com/search/?createNewAlert=false
+Mativ | https://careers.mativ.com/search/?createNewAlert=false&q=intern
+McCormick | https://careers.mccormick.com/search/?createNewAlert=false&q=intern
+Mersen | https://jobs.mersen.com/search/?createNewAlert=false&q=intern
+Metallus | https://careers.metallus.com/search/?createNewAlert=false&q=intern
+Metso | https://careers.metso.com/search/?createNewAlert=false&q=intern
+MIT Lincoln Laboratory | https://careers.ll.mit.edu/googlefeed.xml
+Modine | https://careers.modine.com/search/?createNewAlert=false
+Murata | https://jobs.murata.com/search/?createNewAlert=false&q=intern
+National Grid | https://jobs-ats.nationalgrid.com/search/?createNewAlert=false&q=intern
+Nebraska Public Power District | https://jobs.nppd.com/search/?createNewAlert=false&q=intern
+Nexteer | https://jobs.nexteer.com/search/?createNewAlert=false
+Nitto | https://careers.nitto.com/search/?createNewAlert=false&q=intern
+Nordex | https://jobs.nordex-online.com/search/?createNewAlert=false&q=intern
+North American Lighting | https://jobs.nal.com/search/?createNewAlert=false
+Nutrien | https://jobs.nutrien.com/search/?createNewAlert=false&q=intern
+NW Natural | https://careers.nwnatural.com/search/?createNewAlert=false&q=intern
+NYPA | https://careers.nypa.gov/search/?createNewAlert=false&q=intern
+Oak Ridge National Laboratory | https://jobs.ornl.gov/googlefeed.xml
+Oerlikon | https://careers.oerlikon.com/search/?createNewAlert=false&q=intern
+OG&E | https://jobs.oge.com/search/?createNewAlert=false&q=intern
+Olympus | https://careers.olympusamerica.com/search/?createNewAlert=false&q=intern
+OPmobility | https://careers.opmobility.com/search/?createNewAlert=false&q=intern
+Ormat | https://careers.ormat.com/search/?createNewAlert=false&q=intern
+Outokumpu | https://careers.outokumpu.com/search/?createNewAlert=false&q=intern
+Owens Corning | https://careers.owenscorning.com/search/?createNewAlert=false&q=intern
+PacifiCorp | https://careers.pacificorp.com/search/?createNewAlert=false&q=intern
+Par Pacific | https://careers.parpacific.com/search/?createNewAlert=false&q=intern
+Patrick Industries | https://careers.patrickind.com/search/?createNewAlert=false
+PCL Construction | https://careers.pcl.com/search/?createNewAlert=false&q=intern
+Pedernales Electric | https://jobs.mypec.com/search/?createNewAlert=false&q=intern
+Penguin Solutions (SMART Modular) | https://careers.penguinsolutions.com/search/?createNewAlert=false&q=intern
+PG&E | https://careers.pge.com/googlefeed.xml
+PPL (LG&E and KU) | https://careers.pplweb.com/search/?createNewAlert=false&q=intern
+Puget Sound Energy | https://jobs.pse.com/search/?createNewAlert=false&q=intern
+QuantumScape | https://careers.quantumscape.com/search/?createNewAlert=false&q=intern
+Railworks | https://jobs.railworks.com/search/?createNewAlert=false
+Reckitt | https://careers.reckitt.com/search/?createNewAlert=false&q=intern
+Rogers Corporation | https://careers.rogerscorp.com/search/?createNewAlert=false&q=intern
+RWE | https://jobs.rwe.com/search/?createNewAlert=false&q=intern
+Ryerson | https://careers.ryerson.com/search/?createNewAlert=false&q=intern
+Salt River Project | https://careers.srpnet.com/search/?createNewAlert=false&q=intern
+Sappi | https://careers.sappi.com/search/?createNewAlert=false&q=intern
+Sasol | https://jobs.sasol.com/search/?createNewAlert=false&q=intern
+Schaeffler | https://jobs.schaeffler.com/search/?createNewAlert=false&q=intern
+SEPTA | https://jobs.septa.org/search/?createNewAlert=false&q=intern
+SES Satellites | https://careers.ses.com/search/?createNewAlert=false&q=intern
+SGL | https://jobs.sglcarbon.com/search/?createNewAlert=false&q=intern
+SICK | https://jobs.sick.com/search/?createNewAlert=false&q=intern
+SKF | https://career.skf.com/search/?createNewAlert=false&q=intern
+Sloan | https://jobs.sloan.com/search/?createNewAlert=false
+SMUD | https://careers.smud.org/search/?createNewAlert=false&q=intern
+Snohomish County PUD | https://careers.snopud.com/search/?createNewAlert=false&q=intern
+Southwire | https://careers.southwire.com/search/?createNewAlert=false&q=intern
+Spire Energy | https://jobs.spireenergy.com/search/?createNewAlert=false&q=intern
+SPX Technologies | https://careers.spx.com/search/?createNewAlert=false&q=intern
+Stepan | https://jobs.stepan.com/search/?createNewAlert=false&q=intern
+Stihl | https://jobs.stihl.com/search/?createNewAlert=false
+Stulz | https://careers-us.stulz.com/search/?createNewAlert=false
+Subaru of Indiana | https://careers.subaru-sia.com/search/?createNewAlert=false
+Subsea7 | https://careers.subsea7.com/search/?createNewAlert=false&q=intern
+Supermicro | https://jobs.supermicro.com/search/?createNewAlert=false&q=intern
+Syensqo | https://careers.syensqo.com/search/?createNewAlert=false&q=intern
+TechnipFMC | https://careers.technipfmc.com/search/?createNewAlert=false&q=intern
+TECO Energy | https://jobs.tecoenergy.com/search/?createNewAlert=false&q=intern
+Teleflex | https://careers.teleflex.com/search/?createNewAlert=false&q=intern
+Tennant | https://jobs.tennantco.com/search/?createNewAlert=false
+Tenneco | https://jobs.tenneco.com/search/?createNewAlert=false&q=intern
+Teradyne | https://jobs.teradyne.com/search/?createNewAlert=false&q=intern
+Tetra Pak | https://jobs.tetrapak.com/search/?createNewAlert=false&q=intern
+Timken | https://careers.timken.com/search/?createNewAlert=false&q=intern
+TK Elevator | https://careers.tkelevator.com/search/?createNewAlert=false&q=intern
+Triumph Group | https://careers.triumphgroup.com/search/?createNewAlert=false&q=intern
+TSI | https://careers.tsi.com/search/?createNewAlert=false&q=intern
+Turner Construction | https://careers.turnerconstruction.com/search/?createNewAlert=false&q=intern
+TUV SUD | https://jobs.tuvsud.com/search/?createNewAlert=false&q=intern
+UGI | https://careers.ugicorp.com/search/?createNewAlert=false&q=intern
+Union Pacific | https://up.jobs/search/?createNewAlert=false&q=intern
+Veeco | https://careers.veeco.com/search/?createNewAlert=false&q=intern
+Vestas | https://careers.vestas.com/search/?createNewAlert=false&q=intern
+Vicor | https://careers.vicorpower.com/search/?createNewAlert=false&q=intern
+Vistance Networks (CommScope) | https://jobs.vistancenetworks.com/search/?createNewAlert=false&q=intern
+Voith | https://jobs.voith.com/search/?createNewAlert=false&q=intern
+Volvo Cars | https://jobs.volvocars.com/search/?createNewAlert=false
+Volvo Group | https://jobs.volvogroup.com/search/?createNewAlert=false&q=intern
+W. L. Gore | https://wlgore.jobs.hr.cloud.sap/search/?createNewAlert=false&q=intern
+W. R. Grace | https://jobs.grace.com/search/?createNewAlert=false&q=intern
+Wacker | https://jobs.wacker.com/search/?createNewAlert=false&q=intern
+Wartsila | https://careers.wartsila.com/search/?createNewAlert=false&q=intern
+Watco | https://careers.watco.com/search/?createNewAlert=false
+Webasto | https://jobs.webasto.com/search/?createNewAlert=false&q=intern
+Yazaki | https://careers.yazaki.com/search/?createNewAlert=false&q=intern
+ZF | https://jobs.zf.com/search/?createNewAlert=false&q=intern
+
+# taleo_be
+ALLETE | https://phg.tbe.taleo.net/phg04/ats/careers/v2/searchResults?org=ALLETE&cws=44
+Aurora Flight Sciences | https://phg.tbe.taleo.net/phg01/ats/careers/v2/searchResults?org=AURORA&cws=37
+Caltech (LIGO and campus staff) | https://phf.tbe.taleo.net/phf03/ats/careers/v2/searchResults?org=CALTECH&cws=37
+Colorado Springs Utilities | https://phh.tbe.taleo.net/phh01/ats/careers/v2/searchResults?org=CSU&cws=53
+DCS Corp | https://phh.tbe.taleo.net/phh04/ats/careers/v2/searchResults?org=DCSCORP2&cws=37
+InvenSense (TDK) | https://phh.tbe.taleo.net/phh04/ats/careers/v2/searchResults?org=INVENSENSE&cws=44
+Madison Gas and Electric | https://phf.tbe.taleo.net/phf01/ats/careers/v2/searchResults?org=MGE&cws=45
+Olin Winchester | https://phe.tbe.taleo.net/phe02/ats/careers/v2/searchResults?org=OLIN&cws=47
+
+# workable
+Albireo Energy | https://apply.workable.com/albireo-energy/
+Allen & Shariff | https://apply.workable.com/allen-shariff-corporation/
+Amprius | https://apply.workable.com/amprius/
+Anthro Energy | https://apply.workable.com/anthro/
+Automated Tire (ATI) | https://apply.workable.com/ati-inc/
+BKF Engineers | https://apply.workable.com/bkfengineers/
+Cache Valley Electric | https://apply.workable.com/cvelectric/
+CP Engineers | https://apply.workable.com/cp-engineers/
+Elve | https://apply.workable.com/elvespeed/
+Flexcompute | https://apply.workable.com/flexcompute/
+Frontera Space | https://apply.workable.com/frontera-space/
+Innovative Rocket Technologies | https://apply.workable.com/innovative-rocket-technologies-inc/
+LaBella Associates | https://apply.workable.com/labella-associates/
+Liqid | https://apply.workable.com/liqid-1/
+Matternet | https://apply.workable.com/matternet/
+Motor Coach Industries | https://apply.workable.com/motor-coach-industries
+New Flyer | https://apply.workable.com/new-flyer/
+Paradigm Power Delivery | https://apply.workable.com/paradigm-pd/
+RISE Robotics | https://apply.workable.com/rise-robotics/
+RMF Engineering | https://apply.workable.com/rmf-engineering-inc/
+Royal Electric | https://apply.workable.com/royal-electric/
+SciTec | https://apply.workable.com/scitec/
+Seeq | https://apply.workable.com/seeq/
+Sparx Engineering | https://apply.workable.com/sparx-engineering/
+TRL11 | https://apply.workable.com/trl11-inc/
+Umbra | https://apply.workable.com/umbra-1/
+
+# workday
+AAON | https://aaon.wd108.myworkdayjobs.com/AAON
+Accuray | https://accuray.wd5.myworkdayjobs.com/External
+Adient | https://adient.wd3.myworkdayjobs.com/External
+Adtran | https://adtran.wd3.myworkdayjobs.com/ADTRAN
+Aligned Data Centers | https://aligneddc.wd12.myworkdayjobs.com/aligneddc
+Allison Transmission | https://allisontransmission.wd1.myworkdayjobs.com/ATI-External
+Atmos Energy | https://atmosenergy.wd108.myworkdayjobs.com/External_Career_Site
+Belkin | https://belkin.wd5.myworkdayjobs.com/belkin_careers
+Bentley Systems | https://bentleysystems.wd5.myworkdayjobs.com/bentley
+Blattner | https://blattner.wd5.myworkdayjobs.com/BlattnerCompany
+Brooks Automation | https://brooksauto.wd1.myworkdayjobs.com/Brooks_External_Site
+Calix | https://calix.wd1.myworkdayjobs.com/External
+Convergint | https://convergint.wd501.myworkdayjobs.com/Gbl
+Creation Technologies | https://creationtech.wd1.myworkdayjobs.com/Creation
+Crown Castle | https://crowncastle.wd115.myworkdayjobs.com/CCUSA
+CyrusOne | https://cyrusone.wd1.myworkdayjobs.com/CyrusOneCareerPortal
+Daikin Applied | https://daikinapplied.wd1.myworkdayjobs.com/Daikin-Careers
+Energy Transfer | https://energytransfer.wd503.myworkdayjobs.com/ET
+Enovis | https://enovis.wd5.myworkdayjobs.com/enovis
+Enovix | https://enovix.wd12.myworkdayjobs.com/External
+ESAB | https://esab.wd5.myworkdayjobs.com/esabcareers
+Extreme Networks | https://extremenetworks.wd503.myworkdayjobs.com/Extreme_Networks
+Flowserve | https://flowserve.wd1.myworkdayjobs.com/applied
+Fluence | https://fluenceenergy.wd12.myworkdayjobs.com/fluenceenergy-jobs
+FORTNA | https://mhs.wd1.myworkdayjobs.com/Careers
+Freese and Nichols | https://freese.wd1.myworkdayjobs.com/Freese_Nichols_External
+Gentex | https://gentex.wd5.myworkdayjobs.com/Gentex
+Gogo | https://gogo.wd503.myworkdayjobs.com/careers
+Goodyear | https://goodyear.wd1.myworkdayjobs.com/GoodyearCareers
+Halma (Ocean Optics) | https://halma.wd3.myworkdayjobs.com/Halma
+Hanson Professional Services Students | https://hansoninc.wd501.myworkdayjobs.com/HPS_Student_Careers
+Helmerich & Payne | https://hpinc.wd5.myworkdayjobs.com/hpinc
+Hexcel | https://hexcel.wd5.myworkdayjobs.com/HexcelCareers
+Huntsman | https://huntsman.wd1.myworkdayjobs.com/Huntsman
+Hypertherm | https://hypertherm.wd503.myworkdayjobs.com/hypertherm-careers
+Insitu | https://insitu.wd1.myworkdayjobs.com/Careers
+Integer | https://integer.wd1.myworkdayjobs.com/External
+JBT Marel | https://jbtm.wd108.myworkdayjobs.com/JBT_Marel_Career_Site
+Kimball Electronics | https://kei.wd1.myworkdayjobs.com/GlobalKimballCareers
+Logitech | https://logitech.wd5.myworkdayjobs.com/Logitech
+Mavenir | https://mavenir.wd1.myworkdayjobs.com/Mavenir_Careers
+Mazda Toyota Manufacturing | https://mtmus.wd5.myworkdayjobs.com/MTM-Internships
+Merit Medical | https://merit.wd503.myworkdayjobs.com/Merit
+Methode Electronics | https://methode.wd5.myworkdayjobs.com/methode
+Motiva | https://motiva.wd1.myworkdayjobs.com/MotivaCareers
+Ontic | https://ontic.wd103.myworkdayjobs.com/OnticCareers
+Orthofix | https://orthofix.wd1.myworkdayjobs.com/External_Careers
+Otis | https://otis.wd504.myworkdayjobs.com/REC_Ext_Gateway
+Panduit | https://panduit.wd1.myworkdayjobs.com/InternCoOp
+Pape-Dawson | https://papedawson.wd12.myworkdayjobs.com/PDE
+PHINIA | https://phinia.wd5.myworkdayjobs.com/PHINIA_Careers
+PPG | https://ppg.wd5.myworkdayjobs.com/PPG_CAREERS
+Primoris | https://prim.wd108.myworkdayjobs.com/Primoris
+PROCEPT BioRobotics | https://proceptbiorobotics.wd108.myworkdayjobs.com/PROCEPT
+ProMach | https://promachbuilt.wd108.myworkdayjobs.com/promach
+Sargent & Lundy | https://sargentlundy.wd503.myworkdayjobs.com/SargentLundyCareers
+SEH | https://sehinc.wd12.myworkdayjobs.com/SEH
+SEW-Eurodrive | https://seweurodrive.wd5.myworkdayjobs.com/SEW
+SimpliSafe | https://simplisafe.wd115.myworkdayjobs.com/careers_simplisafe
+Slate Auto | https://recar.wd108.myworkdayjobs.com/SLATEcareers
+Spellman High Voltage | https://spellmanhv.wd1.myworkdayjobs.com/SpellmanHVCareers
+Stoneridge | https://stoneridge.wd5.myworkdayjobs.com/Careers
+Tandem Diabetes Care | https://tandemdiabetes.wd12.myworkdayjobs.com/tandemdiabetes
+Trane Technologies | https://tranetechnologies.wd12.myworkdayjobs.com/Trane_Technologies_Careers
+United Airlines | https://united.wd108.myworkdayjobs.com/United_Airlines
+Wolfspeed | https://cree.wd108.myworkdayjobs.com/EXT
+Woods Hole Oceanographic Institution | https://whoi.wd5.myworkdayjobs.com/WHOI-External
+X-energy | https://xenergy.wd5.myworkdayjobs.com/X-energyUS
+Xylem | https://xylem.wd5.myworkdayjobs.com/xylem-careers
+
+# avature
+Koch (Molex, Georgia-Pacific) student jobs | https://koch.avature.net/en_US/CollegeRecruiting
+Omterra (Siemens Energy) | https://jobs.omterra.com/en_US/jobs
