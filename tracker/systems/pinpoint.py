@@ -4,7 +4,7 @@ import json
 import re
 from urllib.robotparser import RobotFileParser
 
-from ..classify import is_intern
+from ..classify import is_intern, place
 from ..net import Gone, fetch, fetch_json
 from ..util import day
 
@@ -21,7 +21,7 @@ def parse(host, parts, query, url):
 
 def _place(x):
     x = {k: (x.get(k) or "").strip() for k in ("name", "city", "province")}
-    if "," in x["name"] or " - " in x["name"]:  # "Mount Laurel, NJ", "US - Indiana - Fort Wayne"
+    if ("," in x["name"] or " - " in x["name"]) and place(x["name"]) != "unknown":  # "Mount Laurel, NJ", "US - Indiana - Fort Wayne"
         return x["name"]
     return ", ".join(dict.fromkeys(v for v in x.values() if v))
 

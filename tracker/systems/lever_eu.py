@@ -7,7 +7,8 @@ from ..util import split_locs
 
 # Codes that would otherwise read as a U.S. state, or need spelling out.
 COUNTRY = {"US": "United States", "GB": "United Kingdom", "CA": "Canada", "CO": "Colombia", "DE": "Germany",
-           "IL": "Israel", "IN": "India"}
+           "IL": "Israel", "IN": "India", "ID": "Indonesia", "MA": "Morocco", "AR": "Argentina", "AL": "Albania",
+           "PA": "Panama", "MT": "Malta", "MD": "Moldova"}
 
 
 def parse(host, parts, query, url):

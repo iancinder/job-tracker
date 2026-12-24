@@ -37,8 +37,10 @@ def parse(host, parts, q, url):
     return None
 
 
-def place(loc):
-    """'Austin, TX, US, 78701' -> 'Austin, TX, United States'; None when it is abroad."""
+def place(loc, bare=False):
+    """'Austin, TX, US, 78701' -> 'Austin, TX, United States'; None when it is abroad.
+    bare: the site leaves the country out, so "Boston, MA" is not in Morocco."""
+    loc = re.sub(r"\bUS (?=\d{5}\b)", "US, ", loc)
     bits = [b.strip() for b in loc.split(",") if b.strip() not in ("", "Other/Not Applicable")]
     for code, name in HOME.items():
         if code in bits:
@@ -50,7 +52,7 @@ def place(loc):
         code = re.fullmatch(r"([A-Z]{2})( .*\d.*)?", bits[i])  # "GB OX5 1RE"
         if code:
             as_country = i > 0 and (i == len(bits) - 1 or i > 1 and len(bits[i - 1]) <= 3)
-            if code[1] not in STATES or code[1] in BOTH and as_country:
+            if code[1] not in STATES or code[1] in BOTH and as_country and not bare:
                 return None
             break
     return ", ".join(bits)
@@ -74,6 +76,9 @@ def poll(board, name):
         feed = fetch(f"https://{board}/googlefeed.xml", timeout=60)
         if "http://base.google.com/ns/1.0" not in feed[:2000] or not feed.rstrip().endswith("</rss>"):
             raise RuntimeError("no complete SuccessFactors job feed")
+        places = re.findall(r"<g:location>(.*?)</g:location>", feed)
+        bare = (not any(re.search(r"\bUS\b", x) for x in places)
+                and any(m and m[1] in STATES - BOTH for m in (re.search(r", ([A-Z]{2})(?:, [\d-]+)?$", x) for x in places)))
         total, out = 0, []
         for item in items(feed):
             total += 1
@@ -85,7 +90,7 @@ def poll(board, name):
                 kind = ""  # "Internal Audit", or a category shared with full-time programs
             if not is_intern(title, kind):
                 continue
-            where, jid, url = place(loc), tag("g:id", rest), tag("link", rest)
+            where, jid, url = place(loc, bare), tag("g:id", rest), tag("link", rest)
             if where is None:
                 continue
             if not jid.isdigit() or not title:

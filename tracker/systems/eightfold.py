@@ -35,6 +35,8 @@ STUDENT = re.compile(r"\bpart[- ]time student\b", re.I)  # what John Deere calls
 GAP = 0.25  # seconds between requests to all Eightfold sites together
 PAGES = 25  # per search, 10 jobs each
 
+COMPLETE = False
+
 _lock = threading.Lock()
 _next = 0.0
 _old = set()  # sites found to use apply/v2
@@ -102,7 +104,9 @@ def poll(board, name):
                     jid = f"eightfold:{j['id']}"
                     found[jid] = dict(id=jid, title=j["name"], company=name or board.split(".")[0], loc=_locs(j),
                                       url=f"https://{board}/careers/job/{j['id']}", posted=_day(j), detail=True)
-            if not d["positions"] or (page + 1) * 10 >= d["count"]:
+            if not d["positions"] and page * 10 < d["count"]:
+                raise RuntimeError("results cut short")
+            if (page + 1) * 10 >= d["count"]:
                 break
         count = max(count, d["count"])
     return count, list(found.values())

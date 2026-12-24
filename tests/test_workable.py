@@ -13,7 +13,7 @@ def row(code, title, city, **kw):
 
 class Workable(unittest.TestCase):
     def setUp(self):
-        W._state.update(next=0.0, refused=False)
+        W._state.update(next=0.0, refused=0)
 
     def test_links(self):
         for url, want in {
@@ -41,10 +41,10 @@ class Workable(unittest.TestCase):
             self.assertEqual("workable:" + parse_link(j["url"])[2], j["id"])
 
     def test_a_refusal_stops_the_rest(self):
-        with patch.object(W, "fetch_json", side_effect=RuntimeError("HTTP 429")) as get:
-            self.assertRaises(RuntimeError, W.poll, "a", "")
-            self.assertRaises(Skipped, W.poll, "b", "")
-        self.assertEqual(get.call_count, 1)
+        with patch.object(W.time, "sleep"), patch.object(W, "fetch_json", side_effect=RuntimeError("HTTP 429")) as get:
+            for board in "abcdefg":
+                self.assertRaises(Skipped, W.poll, board, "")
+        self.assertEqual(get.call_count, 5)
 
     def test_unknown_format_is_an_error(self):
         with patch.object(W, "fetch_json", return_value={"error": "x"}):

@@ -12,7 +12,7 @@ from ..util import day
 
 GAP = 0.15  # every company shares one host
 _lock = threading.Lock()
-_state = {"next": 0.0, "refused": False}
+_state = {"next": 0.0, "refused": 0}
 
 
 def parse(host, parts, query, url):
@@ -28,18 +28,25 @@ def parse(host, parts, query, url):
 
 
 def _get(url):
+    """Refusals come and go, so one costs only its own company this run. After several in a row, stop asking."""
     with _lock:
         at = max(_state["next"], time.monotonic())
         _state["next"] = at + GAP
     time.sleep(max(0, at - time.monotonic()))
-    if _state["refused"]:
-        raise Skipped("Workable refused an earlier request")
+    if _state["refused"] >= 5:
+        raise Skipped("Workable keeps refusing")
     try:
-        return fetch_json(url, tries=2)
+        d = fetch_json(url, tries=1)
     except RuntimeError as e:
-        if "429" in str(e):
-            _state["refused"] = True
-        raise
+        if "429" not in str(e):
+            raise
+        with _lock:
+            _state["refused"] += 1
+            _state["next"] = max(_state["next"], time.monotonic()) + 5
+        raise Skipped("Workable refused") from None
+    with _lock:
+        _state["refused"] = 0
+    return d
 
 
 def _place(x, remote):

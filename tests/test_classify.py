@@ -1,3 +1,4 @@
+import time
 import unittest
 from datetime import date
 from unittest.mock import patch
@@ -160,19 +161,42 @@ class Dates(unittest.TestCase):
                   "Must graduate after August 2027", "Graduating no later than 2029", "No year, graduating soon",
                   "Spring 2027 graduates are not eligible for this program", "High school graduation in 2025",
                   "Rising seniors only; seniors graduating in May 2027 are welcome", "An undergraduate or graduate student for a summer 2027 internship",
-                  "Graduation Year 2029 or sooner"):
+                  "Graduation Year 2029 or sooner", "Graduation date is no sooner than December 2027",
+                  "Candidates who expect to graduate before Fall 2027 or who have already graduated are encouraged to apply to our full-time position",
+                  "Be currently enrolled or recently (2027) graduated with a Bachelor's Degree", "2027 - Internship or Graduate, FPGA Engineering",
+                  "Pursuing an undergraduate or graduate degree and enrolled full-time in Fall 2027",
+                  "For the master's rate, provide proof of your undergraduate degree and date of graduation for fall 2027"):
             self.assertTrue(graduation(s)[0], s)
-        for s in ("Must be graduating in 2027", "Graduating Fall 2026 or Spring 2027", "Graduation date of 2029 or later"):
+        for s in ("Must be graduating in 2027", "Graduating Fall 2026 or Spring 2027", "Graduation date of 2029 or later", "Graduation date no later than end 2025",
+                  "Senior undergraduate student on track to graduate in 2027",
+                  "Enrolled in a Bachelor's or Graduate degree program, with an expected graduation date of Spring 2027"):
             self.assertFalse(graduation(s)[0], s)
 
     def test_degree(self):
         self.assertIn("why", run("ML Research Intern", text="Currently pursuing a PhD in computer science"))
         for s in ("Minimum Education Level: PhD\nEnrolled in a four year program", "Currently enrolled in a Master's or Ph.D. program",
-                  "Master\u2019s degree or PhD in electrical engineering required"):
+                  "Master\u2019s degree or PhD in electrical engineering required", "Pursuing MS or PhD in Statistics, or equivalent field",
+                  "Pursuing a Master's in Statistics\nEnrolled at an accredited college or university throughout", "Currently pursing a Masters degree in EE",
+                  "College or university student pursuing a graduate degree in Computer Science", "Currently working on a PhD in Optics",
+                  "Currently pursuing an M.Sc. or Ph.D. in AI", "Preferred Qualifications\nPython\nRequired Qualifications\nPursuing a PhD in Physics"):
             self.assertEqual(run("Power Intern", text=s).get("why"), "Graduate students only", s)
         for s in ("Currently pursuing a Bachelor's or Master's in CS", "Junior standing required. Pursuing an MS is a plus.",
-                  "Students work with PhD researchers", "Pursuing a B.S. or M.S. in Electrical Engineering", "Pay: $21 for students, $32 for graduate students"):
+                  "Students work with PhD researchers", "Pursuing a B.S. or M.S. in Electrical Engineering", "Pay: $21 for students, $32 for graduate students",
+                  "Preferred Qualifications:\nPython\nCurrently enrolled in a Ph.D. program in Physics", "A Ph.D. is not required; we care what you built",
+                  "Pursuing an M.S. or Ph.D. in CS. Exceptional undergraduates are welcome to apply.", "You must possess the velocity to master complex fields",
+                  "For Master's and undergraduate students, although PhD students are also welcome to apply",
+                  "Enrolled in a STEM field (e.g. Health Informatics) at the Bachelor's or Master's level\nMaster's students are encouraged to apply"):
             self.assertNotIn("why", run("ML Intern", text=s), s)
+        for t in ("2027 - Internship or Graduate, FPGA Engineering", "Silicon Packaging Engineer - Intern & New Grad"):
+            self.assertIsNone(title_screen(t, ["New York"]), t)
+        for t in ("Graduate Engineer Intern", "Software Engineering - Intern, Graduate", "Intern or Graduate Student, FPGA"):
+            self.assertEqual(title_screen(t, ["New York"]), "Graduate students only", t)
+
+    def test_long_text_is_fast(self):
+        start = time.perf_counter()
+        for s in ("\n", "\n ", "graduate "):
+            run("Robotics Intern", text=s * 20000)
+        self.assertLess(time.perf_counter() - start, 5)
 
 
 class Links(unittest.TestCase):

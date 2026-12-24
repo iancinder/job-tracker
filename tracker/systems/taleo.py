@@ -11,7 +11,7 @@ from ..classify import is_intern
 from ..net import Gone, fetch, fetch_json
 
 COMPLETE = False  # the search is by keyword
-PAGES = 3
+PAGES = 8
 DEFAULT_PORTAL = "101430233"  # sites that kept the original section, or hide the number behind their own design
 US = re.compile(r"\b(?:US|USA|United States|UNITED STATES)-[^,;]{2,60}")
 LISTS = re.compile(r"'((?:[^'\\]|\\.)*)'")

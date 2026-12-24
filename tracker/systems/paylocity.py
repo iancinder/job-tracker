@@ -46,7 +46,12 @@ def place(j):
     if j.get("IsRemote"):
         return ["Remote" + (f", {a['Country']}" if a.get("Country") else "")]
     # Offices are sometimes entered as a name only, with the country filled in by default.
-    return [x for x in [city if a.get("City") or a.get("State") else j.get("LocationName")] if x]
+    if a.get("City") or a.get("State"):
+        return [city]
+    office, country = (j.get("LocationName") or "").strip(), (a.get("Country") or "").strip()
+    if office and country in ("", "USA", "US"):
+        return [office]
+    return [x for x in [", ".join(x for x in (office, country) if x)] if x]
 
 
 def poll(board, name):
@@ -57,7 +62,7 @@ def poll(board, name):
     jobs = json.JSONDecoder().raw_decode(page, m.end())[0]["Jobs"]
     out = []
     for j in jobs:
-        if not j.get("IsInternal") and is_intern(j["JobTitle"]):
+        if not j.get("IsInternal") and is_intern(j.get("JobTitle") or ""):
             out.append(dict(id=f"paylocity:{j['JobId']}", title=j["JobTitle"].strip(), company=name or board, loc=place(j),
                             url=f"{SITE}/Details/{j['JobId']}", posted=day(j.get("PublishedDate")), detail=True))
     return len(jobs), out

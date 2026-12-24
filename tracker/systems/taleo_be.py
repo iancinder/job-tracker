@@ -29,9 +29,14 @@ def poll(board, name):
         def field(tag):
             m = re.search(rf"<{tag}>(.*?)</{tag}>", item, re.S)
             return unescape(m[1]).strip() if m else ""
-        title, rid = field("title"), re.search(r"rid=(\d+)", field("link"))[1]
-        if not is_intern(title):
+        title, rid = field("title"), re.search(r"rid=(\d+)", field("link"))
+        if not rid or not is_intern(title):
             continue
+        rid = rid[1]
+        try:
+            posted = parsedate_to_datetime(field("pubDate")).date().isoformat()
+        except (TypeError, ValueError):
+            posted = ""
         # The place name can be a street, so the state and country are added when they say more.
         loc = [field("taleo:location")]
         state = field("taleo:locationState")
@@ -41,6 +46,6 @@ def poll(board, name):
         loc.append(field("taleo:locationCountry"))
         out.append(dict(id=f"taleo_be:{org}/{rid}", title=title, company=name or org, loc=[", ".join(dict.fromkeys(x for x in loc if x))] if any(loc) else [],
                         url=f"{base}/careers/v2/viewRequisition?org={org}&cws={cws}&rid={rid}",
-                        posted=parsedate_to_datetime(field("pubDate")).date().isoformat() if field("pubDate") else "",
+                        posted=posted,
                         text=field("taleo:html-description") or field("description")))
     return len(items), out

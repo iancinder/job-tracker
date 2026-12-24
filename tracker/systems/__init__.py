@@ -16,5 +16,14 @@ from pkgutil import iter_modules
 SYSTEMS = {m.name: import_module(f"{__name__}.{m.name}") for m in iter_modules(__path__)}
 
 
+# Sites whose terms, or their parent site's, forbid automated reading. Their jobs still arrive through the student
+# lists. The same goes for Apple, Meta, TikTok, Garmin and Amazon, and for all of BambooHR, Jobvite, UKG and Dayforce.
+OFF_LIMITS = {
+    "johndeere.eightfold.ai", "careers.deere.com", "netflix.eightfold.ai", "explore.jobs.netflix.net",
+    "bechtel.jobs.hr.cloud.sap", "jobs.bechtel.com", "jobs.cargill.com", "careers.cargill.com", "jobs.aa.com",
+    "jobs.halliburton.com", "careers.halliburton.com", "jobs.newmont.com", "jobs.battelle.org",
+}
+
+
 def complete(system):
     return getattr(SYSTEMS.get(system), "COMPLETE", True)
