@@ -138,9 +138,13 @@ def place(one):
 
 
 def region(locations):
-    kinds = {place(x) for x in locations if x}
+    named = [x for x in locations if x]
+    kinds = {place(x) for x in named}
     if "us" in kinds:
         return "us"
+    # Small towns listed after a foreign main location are abroad too, unless one could be remote.
+    if named and place(named[0]) == "foreign" and not re.search(r"\b(remote|hybrid|flexible|any|office|virtual)\b", " ".join(named[1:]), re.I):
+        return "foreign"
     if "unknown" in kinds or not kinds:
         return "unknown"
     return "foreign"
