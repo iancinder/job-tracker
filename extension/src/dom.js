@@ -43,7 +43,7 @@
   const words = (el) => {
     if (!el) return "";
     const copy = el.cloneNode(true);
-    copy.querySelectorAll("input,select,textarea,button,script,style,svg,[role=listbox],[role=option],[aria-live]").forEach((n) => n.remove());
+    copy.querySelectorAll("input,select,textarea,button,script,style,svg,[role=listbox],[role=option],[aria-live],[role=tooltip],[class*=tooltip i],[class*=dropdown],[class*=option-description]").forEach((n) => n.remove());
     return clean(copy.textContent);
   };
   const ariaLabel = (el) => clean((el.getAttribute("aria-labelledby") || "").split(/\s+/).filter(Boolean).map((id) => words(byId(el, id))).join(" ")) || clean(el.getAttribute("aria-label"));
@@ -51,11 +51,25 @@
   const BLOCK = "[data-automation-id^='formField'], fieldset, .field-wrapper, .application-question, [class*='fieldEntry'], [data-ui], .form-group, .form-field, [class*='form-item'], [class*='formField'], [class*='question']";
   const GENERIC = /^(select( one|\.\.\.| an option)?|search|type here|start typing|choose|month|year|day|mm|yyyy|attach|upload( file)?|choose file|yes|no)[.… ]*$/i;
 
+  // The heading of the question block a control sits in: the last title before it that is not an option's own label.
+  const TITLE = "[class*='question-title'], .application-label, legend, label";
+  function titleOf(el) {
+    const block = el.matches("fieldset, [class*='fieldEntry'], .application-question") ? el : el.closest("[class*='fieldEntry'], .application-question, fieldset");
+    if (!block) return null;
+    const first = block === el ? block.querySelector("input:not([type=hidden]), select, textarea, button") : el;
+    const isOption = (n) => /option/.test(n.className) || [n.control, n.querySelector("input")].some((c) => c && /^(radio|checkbox)$/.test(c.type) && !/title/.test(n.className));
+    return [...block.querySelectorAll(TITLE)].filter((n) => first && !n.contains(first) && !isOption(n) && (n.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING) && words(n)).pop() || null;
+  }
+
   // The wording a person would read as this control's question.
   function labelOf(el, group = false) {
     const good = (t) => t && t.length < 1500 && !GENERIC.test(t) ? t : "";
     if (!group) {
-      for (const l of el.labels || []) { const t = good(words(l)); if (t) return t; }
+      for (const l of el.labels || []) {
+        const heading = l.contains(el) ? titleOf(el) : null; // a label wrapped round the whole block, notes and all
+        const t = good(words(heading && l.contains(heading) ? heading : l));
+        if (t) return t;
+      }
       const t = good(ariaLabel(el));
       if (t) return t;
     }
@@ -64,6 +78,8 @@
       const t = good(ariaLabel(own)) || good(words(own.querySelector("legend")));
       if (t && (group || own.querySelectorAll("input,select,textarea").length < 4)) return t;
     }
+    const title = titleOf(el);
+    if (title) return words(title);
     // The nearest wrapper that holds only this control and starts with some text.
     let box = el;
     for (let i = 0; i < 7 && box; i++) {
@@ -84,6 +100,8 @@
   const starred = (t) => /[*✱]\s*$|^\s*[*✱]|\(required\)/i.test(t || "");
   function requiredOf(el, label) {
     if (el.required || el.getAttribute("aria-required") === "true") return true;
+    const title = titleOf(el);
+    if (title) return /_required_|\brequired\b/.test(title.className) || starred(title.textContent) || Boolean(title.querySelector("[class*=required], abbr[title*=equired]"));
     const block = el.closest(BLOCK);
     return starred(label) || Boolean(block && (block.querySelector("[aria-required=true], [required], abbr[title*=equired]") || /_required_|\brequired\b/.test([...block.querySelectorAll("label")].map((l) => l.className).join(" ")) || starred(words(block.querySelector("label, legend")))));
   }
@@ -174,7 +192,7 @@
     return innermost(all(OPTION).filter((o) => visible(o) && !o.closest("[data-automation-id=selectedItemList], [data-automation-id=selectedItem], .iti__country-list")));
   }
   const innermost = (list) => list.filter((o) => !list.some((p) => p !== o && o.contains(p)));
-  const optionText = (o) => clean(o.getAttribute("aria-label") && !clean(o.textContent) ? o.getAttribute("aria-label") : o.textContent);
+  const optionText = (o) => clean(o.getAttribute("aria-label") && !clean(o.textContent) ? o.getAttribute("aria-label") : o.innerText || o.textContent);
 
   JAF.dom = { sleep, until, all, visible, reachable, words, labelOf, requiredOf, starred, BLOCK, state, quiet, userTouched, press, key, rawSet, setText, setChecked, same, openOptions, optionText, shadow, byId, letters, norm, clean };
 })();

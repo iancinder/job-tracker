@@ -142,7 +142,7 @@
     if (/salary|compensation|pay (rate|expect)|hourly rate|desired pay/.test(q)) return text("salary", a.salary);
     if (/(available|able|earliest|ideal|preferred|desired|possible|anticipated).{0,30}\b(start|begin)|start date|when can you (start|begin)/.test(q)) return text("startDate", a.startDate);
 
-    if (!long || q.length < 60) {
+    if (!long || q.length < 60 || /graduation (date|month|year|term)/.test(q)) {
       const e = education(q, edu, field);
       if (e) return e;
       const c = contact(q, p, profile, field);
@@ -180,7 +180,9 @@
         if (!isUS) return ask("Not in your profile yet");
         return { key: "workStatus", text: "U.S. citizen", yes: a.workAuthorizedUS, prefer: [...citizen, /(authorized|eligible).{0,60}(any employer|without|no sponsor|no restriction|not require)/i] };
       }
-      return yn("authorized", a.workAuthorizedUS, { prefer: a.workAuthorizedUS ? [...(isUS ? citizen : []), /^(yes, )?i am (legally )?authorized.{0,80}(any employer|without|not require|no sponsor|do not need)/i] : [] });
+      // Headed only "Work Authorization", with choices that turn out to be about sponsorship.
+      const bare = /^(u\.?s\.? )?work authori[sz]ation$/.test(q) && a.needsSponsorship === false ? [/^no\b.{0,12}\b(will|do) not .{0,40}(require|need) .{0,20}sponsor/i] : [];
+      return yn("authorized", a.workAuthorizedUS, { prefer: a.workAuthorizedUS ? [...(isUS ? citizen : []), ...bare, /^(yes, )?i am (legally )?authorized.{0,80}(any employer|without|not require|no sponsor|do not need)/i] : [] });
     }
     if (/clearance/.test(q) && !/are you a u\.?s\.? citizen|proof of u\.?s|indicate your citizenship/.test(q)) return null;
     if (/citizen|u\.?s\.? (person|national)|export[- ]control|\bitar\b|export (administration|regulation|law)/.test(q)) {
