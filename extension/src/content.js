@@ -7,22 +7,39 @@
   const frame = Math.random().toString(36).slice(2);
   const ask = (msg) => chrome.runtime.sendMessage(msg).catch(() => null);
 
-  let site = null, profile = null, running = false, again = false, started = false, attached = false, phase = "", message = "";
+  let site = null, profile = null, stale = false, running = false, again = false, started = false, attached = false, phase = "", message = "";
   let items = new Map(), seen = new WeakMap(), rowsDone = new Set(), step = "", ids = 0;
 
   function report() {
-    const status = { type: "status", frame, site: site?.name || "", phase, message, items: [...items.values()].map(({ id, label, state, was, now, why }) => ({ id, label, state, was, now, why })) };
+    const status = { type: "status", frame, site: site?.name || "", host: location.hostname, phase, message, items: [...items.values()].map(({ id, label, state, was, now, why }) => ({ id, label, state, was, now, why })) };
     if (isTop) JAF.panel.show(status, async (c) => command(c)); else ask(status);
   }
 
   async function command(c) {
     if (c.do === "fill") {
-      if (c.always) await ask({ type: "always", host: location.hostname, on: true });
-      seen = new WeakMap(); rowsDone = new Set(); items.clear(); started = true;
+      if (c.always) await ask({ type: "site", host: location.hostname, on: true });
+      seen = new WeakMap(); rowsDone = new Set(); started = true;
+      // Corrections still in place stay on the list; everything else is looked at afresh.
+      for (const [k, i] of items) if (i.state !== "fixed" || !i.field.el?.isConnected || userTouched(i.field.el)) { mark(i.field, ""); items.delete(k); }
       run();
       return true;
     }
-    if (c.do === "show") { const i = [...items.values()].find((x) => x.id === c.id); const el = i?.field?.box; if (el?.isConnected) { el.scrollIntoView({ block: "center", behavior: "smooth" }); (i.field.el.focus || (() => {})).call(i.field.el, { preventScroll: true }); } return true; }
+    if (c.do === "off") {
+      await ask({ type: "site", host: location.hostname, on: false });
+      for (const i of items.values()) mark(i.field, "");
+      items.clear(); started = false; phase = "off";
+      return true;
+    }
+    if (c.do === "show") {
+      const f = [...items.values()].find((x) => x.id === c.id)?.field, el = f?.box;
+      if (!el?.isConnected) return null;
+      el.scrollIntoView({ block: "center", behavior: "instant" });
+      window.focus();
+      f.el.focus?.({ preventScroll: true });
+      if (!isTop) window.top.postMessage({ autofillFrame: frame }, "*");
+      const { left, top, right, bottom } = el.getBoundingClientRect();
+      return { left, top, right, bottom }; // so the panel can get out of the way
+    }
     if (c.do === "remember") return remember();
     if (c.do === "report") return diagnostics();
   }
@@ -30,6 +47,13 @@
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (sender.id !== chrome.runtime.id) return;
     if (msg.type === "status" && isTop) JAF.panel.show(msg, (c) => ask({ type: "command", frameId: msg.frameId, ...c }));
+    if (msg.type === "profile-changed") { stale = true; if (phase === "setup") { phase = ""; look(); } }
+    if (msg.type === "toolbar") {
+      if (isTop && JAF.panel.reopen()) return reply(true);
+      if (site && !started) { reply(true); command({ do: "fill" }); }
+      else if (site) { reply(true); report(); }
+      return;
+    }
     if (msg.type === "command") { command(msg).then(reply); return true; }
   });
 
@@ -240,7 +264,7 @@
     if (running) { again = true; return; }
     running = true;
     try {
-      profile ||= await ask({ type: "profile" });
+      if (!profile || stale) { profile = await ask({ type: "profile" }); stale = false; }
       if (!profile) { phase = "setup"; report(); return; }
       newStep();
       phase = "working"; message = "Filling in the application…"; report();
@@ -275,6 +299,7 @@
 
   const PRIVATE = /\b(gender|race|ethnic)/; // already in the profile, never re-learned from a page
   async function remember() {
+    if (!profile) return 0;
     const answers = {};
     for (const f of JAF.fields.collect(JAF.fields.scope(site.known))) {
       const now = f.get();
@@ -305,7 +330,7 @@
     site = found;
     if (!started) {
       const s = await ask({ type: "settings", host: location.hostname });
-      if (!s || s.paused) return;
+      if (!s || s.paused || s.off) return;
       if (!s.ready) { phase = "setup"; report(); return; }
       if (!site.known && !s.auto) { if (phase !== "offer") { phase = "offer"; report(); } return; }
       const first = all("input, select, textarea").find((el) => el.type !== "hidden" && reachable(el));
