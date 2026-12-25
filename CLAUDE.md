@@ -57,8 +57,9 @@ clear mismatches and rank the rest; do not narrow it to one specialty.
 - The page folds postings alike in title, company, term, tier, role and flags into one row. Each keeps its own status.
 - The page reuses unchanged rows between draws. Anything new a row shows must go into its signature in `group()`.
 
-- Points in `fit.py` were fitted to 1,900 postings read and graded one by one, then checked on 1,200 others: 63% of
-  strong fits were graded "apply first" (40% before) and 2% weak (22% before). Recheck on fresh postings after big edits.
+- Points in `fit.py` were fitted to 2,500 postings read and graded one by one, then checked on 1,800 others: about 63% of
+  strong fits were graded "apply first" and 3 to 7% weak. Rechecked after the 17 newer systems were added; it held up on them.
+  Points above 80 are squeezed (`rank` in `classify.py`) so the best jobs do not all tie at 100. Recheck after big edits.
 - Descriptions are not saved, only what they were worth (`tx`). After changing a rule that reads descriptions, raise
   `RULES` in `classify.py`: saved jobs are then read again, over a few runs for Workday, and keep old results until then.
 - `term` comes from the title, then a season with its year in the description, then start dates, then a plain "summer internship"
