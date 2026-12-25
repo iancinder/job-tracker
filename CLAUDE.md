@@ -56,6 +56,11 @@ clear mismatches and rank the rest; do not narrow it to one specialty.
 - "Mark these as seen" moves `jt.seen` forward and keeps jobs the filters hid in `jt.left`, so they stay new.
 - The page folds postings alike in title, company, term, tier, role and flags into one row. Each keeps its own status.
 - The page reuses unchanged rows between draws. Anything new a row shows must go into its signature in `group()`.
+- `within()` and `kept()` in the page keep filtered lists between clicks. Whatever a list depends on must be in its sign,
+  or counts go stale.
+- Ids starting `own:` are jobs typed in by hand. They are in no data file, so their saved copy is the only one.
+- Check page changes in Firefox and Safari's engine too. Safari ignores `float` on a legend, has no select `showPicker`
+  in some versions, and phones keep `:hover` after a tap.
 
 - Points in `fit.py` were fitted to 2,500 postings read and graded one by one, then checked on 1,800 others: about 63% of
   strong fits were graded "apply first" and 3 to 7% weak. Rechecked after the 17 newer systems were added; it held up on them.
