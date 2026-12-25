@@ -294,10 +294,17 @@ const has=(j,...ts)=>(j.term||[]).some(t=>ts.includes(t));
 const NAMED=['Summer 2027','2027','Fall 2027','Spring 2028','Winter 2028','Spring 2027','Winter 2027'];
 const where=j=>(j.loc||[]).join(' ; ');
 const texas=s=>/\bTX\b|texas|\baustin\b|round rock|cedar park/i.test(s)||s.split(' ; ').some(l=>/^(houston|dallas|plano|fort worth|san antonio|richardson|irving|bastrop)( headquarters| office)?(, (usa?|united states.*))?$/i.test(l));
+// These three read one place at a time, so Sunnyvale, TX and Brooklyn Park, MN stay out. A bare city counts when no other state is named.
+const some=f=>j=>(j.loc||[]).some(f), otherState=new RegExp(`, (?!CA\\b|California|WA\\b|Washington|NY\\b|New York)(${ST})\\b`);
+const california=l=>/\bcalifornia\b(?!, (MD|Maryland|PA|Pennsylvania|MO|Missouri))/i.test(l)||/\bCA\b/.test(l)&&!/\b(ON|BC|QC|AB|Canada)\b/.test(l)||/^(SF|LA(, United States)?)$/.test(l)
+  ||!otherState.test(l)&&/\b(san francisco|los angeles|san diego|san jose|palo alto|mountain view|sunnyvale|santa clara|menlo park|el segundo|long beach|irvine|fremont|oakland|sacramento|redwood city|san mateo|los altos|scotts valley|torrance|pleasanton|alameda|san luis obispo|berkeley(?! heights)|silicon valley|bay area)\b/i.test(l);
+const seattle=l=>/\bseattle\b/i.test(l)&&!/^bellevue|kent\b/i.test(l);
+const newYork=l=>/new york city|\bNYC\b|\b(long island city|staten island|bronx|flushing)\b/i.test(l)||!otherState.test(l)&&/\b(brooklyn(?! park)|manhattan|queens)\b/i.test(l)
+  ||/(^|NY, |[|–-] |\d |, )new york(?=$|,? (NY|new york)\b|, (usa?|united states|\d)| (county|office|or|corporate)|, chicago| - (tribeca|midtown|lower|new york|\d))/i.test(l)&&!/working at home|rochester/i.test(l)&&!/^(?!new york|london)[a-z. ]+, (NY, )?new york(, u|$)/i.test(l);
 const FILTERS={
   tier:{name:'Fit',all:'Any fit',opts:Object.entries(TIER).map(([k,name])=>[k,name,j=>j.tier===k])},
   area:{name:'Role type',all:'All role types',opts:[]},
-  loc:{name:'Location',all:'Anywhere in the US',opts:[['austin','Austin area',j=>/\baustin\b|round rock|cedar park|pflugerville|bastrop|(leander|taylor|georgetown|briggs), (tx|texas)/i.test(where(j))],['texas','Texas',j=>texas(where(j))],['remote','Remote',j=>/remote(?! sens)/i.test(where(j)+' '+j.title)]]},
+  loc:{name:'Location',all:'Anywhere in the US',opts:[['austin','Austin area',j=>/\baustin\b|round rock|cedar park|pflugerville|bastrop|(leander|taylor|georgetown|briggs), (tx|texas)/i.test(where(j))],['texas','Texas',j=>texas(where(j))],['california','California',some(california)],['seattle','Seattle',some(seattle)],['nyc','New York City',some(newYork)],['remote','Remote',j=>/remote(?! sens)/i.test(where(j)+' '+j.title)]]},
   term:{first:['su27','none'],opts:[['su27','Summer 2027',j=>has(j,'Summer 2027','2027')],['fa27','Fall 2027',j=>has(j,'Fall 2027')],['sp28','Spring 2028',j=>has(j,'Spring 2028','Winter 2028')],['sp27','Spring 2027',j=>has(j,'Spring 2027','Winter 2027')],['later','Later',j=>(j.term||[]).some(t=>!NAMED.includes(t))],['none','Not stated',j=>!j.term?.length]]},
   size:{opts:[['big','Big names',j=>isBig(j.company)]]},
 };
