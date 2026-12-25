@@ -30,7 +30,7 @@ def parse_link(url):
     if "gh_jid" in q:
         return "greenhouse", None, q["gh_jid"][0]
     if host.endswith("lever.co") and "eu." not in host and parts:
-        return "lever", parts[0], parts[1] if len(parts) > 1 else None
+        return "lever", parts[0].strip(), parts[1] if len(parts) > 1 else None
     if host == "jobs.ashbyhq.com" and parts:
         return "ashby", parts[0], parts[1] if len(parts) > 1 else None
     if host.endswith("smartrecruiters.com") and parts and host.startswith(("jobs.", "careers.")):
@@ -42,8 +42,8 @@ def parse_link(url):
         host, parts = f"{parts[at + 1].lower().replace('_', '-')}.{host.split('.')[0]}.myworkdayjobs.com", parts[at + 2:]
     m = re.match(r"([\w-]+)\.(wd\d+)\.myworkdayjobs\.com$", host)
     if m and parts:
-        if re.fullmatch(r"[a-z]{2}(-[A-Za-z]{2})?", parts[0]):
-            parts = parts[1:]
+        if re.fullmatch(r"[a-z]{2}(-[A-Za-z]{2})?", parts[0]) and parts[1:2] not in (["job"], ["details"]):
+            parts = parts[1:]  # a language, unless it is itself the site, as in gh.wd1.myworkdayjobs.com/gh/job/...
         if "apply" in parts[3:]:
             parts = parts[:parts.index("apply", 3)]
         if not parts:
@@ -212,7 +212,7 @@ def workday_detail(job):
     # wd1.myworkdaysite.com/[en-US/]recruiting/<tenant>/<site>/job/... is the same page at a second address
     url = re.sub(r"//(wd\d+)\.myworkdaysite\.com(/[\w-]+)?/recruiting/[^/]+", rf"//{tenant}.\1.myworkdayjobs.com", job["url"].split("?")[0])
     base, path = url.split("myworkdayjobs.com", 1)
-    path = re.sub(r"^/[a-z]{2}(-[A-Za-z]{2})?/|/apply(/.*)?$", lambda m: "/" if m.start() == 0 else "", path)  # student lists' links vary
+    path = re.sub(r"^/[a-z]{2}(-[A-Za-z]{2})?/(?!job/|details/)|/apply(/.*)?$", lambda m: "/" if m.start() == 0 else "", path)  # student lists' links vary
     return f"{base}myworkdayjobs.com/wday/cxs/{tenant.replace('-', '_')}{path}"
 
 

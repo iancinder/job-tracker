@@ -38,7 +38,7 @@ clear mismatches and rank the rest; do not narrow it to one specialty.
 - Workday answers 403 with errorCode S22, not 404, for postings that were taken down. A job is marked
   closed on that answer only when its company's search no longer lists it, and reopens if it returns.
 - Check a site's robots.txt and terms before adding it. Left out for those reasons or because they block us: Amazon,
-  Apple, Meta, TikTok, Tesla, Garmin, BambooHR, Jobvite, UKG/UltiPro, Dayforce, most Radancy sites, and the hosts in
+  Apple, Meta, TikTok, Tesla, Garmin, BambooHR, Jobvite, UKG/UltiPro, Dayforce, ADP, Paycom, Paycor, ApplicantPro, most Radancy sites, and the hosts in
   `OFF_LIMITS`. Student lists still bring in some of their jobs.
 - A job first saved from a student list keeps its `url:...` id after its site gets a collector, or its company copy
   turns up, because saved statuses hang on ids (`canonical` in `main.py`).
@@ -75,10 +75,11 @@ clear mismatches and rank the rest; do not narrow it to one specialty.
 - Links that only a student list has are opened now and then, and closed when the page says so. `UNCHECKED` in `sources.py`
   lists the sites left out.
 - To fix a wrong company name, add its board to `companies.txt` with the right one. That wins over the student lists.
+- Workday answers 422 at a company's old address after moving it to another server (`wd3` to `wd116`, say). Find the new
+  address on the company's careers page and add it to `companies.txt`. Ids hold the tenant only, so statuses survive.
 - Workday lists one opening several times. Rows merge only when title, place and description (`h`) all match.
 - Simplify's "Winter 2026" on a job posted in autumn 2026 means January 2027.
 
 ## Open items
 - Measure how many Workday boards GitHub's servers reach per run, then adjust `--workday-seconds`.
-- Compare against 20 to 30 jobs found on LinkedIn and add the companies that were missed.
 - Possible later: status syncing between devices, a daily email, iCIMS, USAJOBS (needs an API key).

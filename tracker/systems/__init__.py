@@ -17,7 +17,8 @@ SYSTEMS = {m.name: import_module(f"{__name__}.{m.name}") for m in iter_modules(_
 
 
 # Sites whose terms, or their parent site's, forbid automated reading. Their jobs still arrive through the student
-# lists. The same goes for Apple, Meta, TikTok, Garmin and Amazon, and for all of BambooHR, Jobvite, UKG and Dayforce.
+# lists. The same goes for Apple, Meta, TikTok, Garmin and Amazon, and for all of BambooHR, Jobvite, UKG,
+# Dayforce, ADP, Paycom, Paycor and ApplicantPro (isolved).
 OFF_LIMITS = {
     "johndeere.eightfold.ai", "careers.deere.com", "netflix.eightfold.ai", "explore.jobs.netflix.net",
     "bechtel.jobs.hr.cloud.sap", "jobs.bechtel.com", "jobs.cargill.com", "careers.cargill.com", "jobs.aa.com",
