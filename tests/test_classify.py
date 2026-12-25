@@ -90,6 +90,46 @@ class Titles(unittest.TestCase):
         for s in ("Enrolled at an accredited college or university", "Enrolled full time at The University of Texas at Austin", "Enrolled at a U.S. University"):
             self.assertNotIn("why", run("Electrical Intern", text=s), s)
 
+    def test_wrongly_hidden_second_check(self):
+        for t in ("Intern/Co-op-Product Eng", "Logic Design Intern", "Intern - Wafer Thin Film Development", "Engineering (Roadway Equipment) Summer Intern",
+                  "MBSE Co-Op", "Roscoe Wind Farm Internship", "Intern (Bachelor's) - Fall Co-Op", "2027 Summer Intern pays $25/ hour",
+                  "Cooperative Education Opportunity", "Project Engineer Co-op (Mechanical or Civil)", "Operations Intern Engineer - Taylorsville, MS (2027)"):
+            self.assertIsNone(title_screen(t, ["Austin, TX"]), t)
+        for t in ("Film Production Intern", "Business Process Intern", "Construction Intern"):
+            self.assertIsNotNone(title_screen(t, ["Austin, TX"]), t)
+        self.assertEqual(title_screen("Electrical Engineer Intern - Returning to Davenport Works", ["Davenport, IA"]), "Not open to all students")
+
+    def test_graduation_second_check(self):
+        fine = ("Must be a current student and not graduate before September 2026", "Graduation date should not be prior to September 2027",
+                "Graduate Electrical Engineer (Available 2027)", "Enrolled in an undergraduate degree (or graduated between December 2026 and June 2027)",
+                "Graduating between May 202 8 and May 2029", "At least one year of coursework, and graduating in May or December 2028", "2029 or 2030 graduation year preferred",
+                "Must be available for a Co-Op term of 6 months prior to graduation within June 2027 to December 2027")
+        for s in fine:
+            self.assertNotIn("why", run("Electrical Intern", text=s), s)
+        for s in ("Must graduate between Fall 2028 and Spring 2030", "Graduation dates of December 2028 to May of 2029", "Graduating in or before 2027"):
+            self.assertEqual(run("Electrical Intern", text=s).get("why"), "Graduation date doesn't fit", s)
+
+    def test_graduate_only_second_check(self):
+        program = "Our Internship Program is designed for college students currently enrolled in an accredited Bachelor's, Master's, or PhD program.\n"
+        for s in (program + "Currently pursuing an MS or PhD in Electrical Engineering", "Currently pursuing a Master's or Ph.D. (Preferred) degree in Robotics",
+                  "MS or PhD in Electrical Engineering", "Currently enrolled in a Master or PhD program.\nundergraduate/graduate field of study completed"):
+            self.assertEqual(run("Electrical Intern", text=s).get("why"), "Graduate students only", s)
+        for s in ("Proficiency with MS Office (Excel & Word) is required.", program, "Pursuing a BS, MS or PhD in Electrical Engineering",
+                  "Seeking a college/graduate student for a summer internship", "Bachelor's in: Electrical Engineering\nMaster's in: Electrical Engineering, required"):
+            self.assertNotIn("why", run("Electrical Intern", text=s), s)
+
+    def test_description_points(self):
+        base = "Pursuing a BS in electrical engineering. "
+        fit = lambda s: run("Engineering Intern", text=base + s)["fit"]
+        self.assertGreater(fit("Substation design, load flow and protective relays."), fit(""))
+        self.assertLess(fit("Local candidates only."), fit(""))
+        self.assertLess(run("Embedded Controls Engineer Intern", text=base + "Firmware, RTOS, I2C, PLC, PID and SCADA.")["fit"], 100)
+
+    def test_winter_in_a_title(self):
+        with_date = lambda t: classify(dict(title=t, company="X", loc=["Austin, TX"], posted="2026-11-01"), "", TODAY)
+        self.assertNotIn("why", with_date("GNC Intern (Winter 2026 - 27)"))
+        self.assertIn("why", with_date("GNC Intern (Fall 2026)"))
+
 
 class Places(unittest.TestCase):
     def test_place(self):
