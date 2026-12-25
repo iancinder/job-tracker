@@ -1,12 +1,13 @@
 """One collector per job source. Each returns raw jobs:
 {id, title, company, loc[], url, posted 'YYYY-MM-DD', text?, detail?}
 """
+import html
 import re
 from datetime import date, timedelta
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from .classify import is_intern
-from .net import fetch, fetch_json
+from .net import Gone, fetch, fetch_json
 from .systems import OFF_LIMITS, SYSTEMS
 from .util import day, split_locs
 
@@ -237,6 +238,26 @@ def read_detail(job):
         return "\n".join((s or {}).get("text") or "" for s in d["jobAd"].get("sections", {}).values()), None, ""
     offices = [o.get("location") or o.get("name") for o in d.get("offices") or []]
     return d.get("content") or "", None if job["loc"] else [o for o in offices if o], ""
+
+
+# Sites that a student list's link is not checked on: those that forbid automated reading, answer only browsers,
+# or need a login. Hosts in OFF_LIMITS count too.
+UNCHECKED = re.compile(r"(^|\.)(linkedin|indeed|lifeattiktok|tiktok|joinbytedance|metacareers|tesla|amazon|apple|garmin|bamboohr|jobvite|ultipro|ukg|dayforcehcm|icims"
+                       r"|battelle|deere|handshake|joinhandshake|simplify)\.\w+$|^jobs\.jobvite")
+TAKEN_DOWN = re.compile(r"(?<!until )(?<!when )(?<!once )(?<!after )(?<!if )(?<!unless )\b(this|the) (job|position|posting|role|requisition)( posting)? (is|has been|has) (no longer (available|accepting|open|active|posted)|filled|closed|expired)|\bjob not found\b", re.I)
+
+
+def check_link(url):
+    """Raise net.Gone when a job's own page says it was taken down."""
+    page = re.sub(r"(?is)<(script|style|template|noscript)\b.*?</\1>", " ", fetch(url, timeout=15, tries=1, headers={"Accept": "text/html"}))
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
+    if len(text) < 20000 and TAKEN_DOWN.search(text):
+        raise Gone("the page says so")
+
+
+def checkable(url):
+    host = urlsplit(url).netloc.lower()
+    return host not in OFF_LIMITS and not UNCHECKED.search(host)
 
 
 # --- Student lists -----------------------------------------------------------
