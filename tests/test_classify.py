@@ -145,6 +145,7 @@ class Titles(unittest.TestCase):
         dated = lambda s: run("Electrical Intern", text=s)["term"]
         self.assertEqual(dated("Start in January 2027 or June 2027."), ["Winter 2027", "Summer 2027"])
         self.assertEqual(dated("Start in June 2027 with an end date in December 2027."), ["Summer 2027", "Fall 2027"])
+        self.assertEqual(run("EE Intern - Summer2027")["term"], ["Summer 2027"])
         self.assertEqual(title_screen("Software Engineer Intern (2027) - London, UK", ["In-Office"]), "Outside the US")
         self.assertIsNone(title_screen("Software Engineer Intern (2027) - Austin, TX", ["In-Office"]))
         for s in ("Some positions may require U.S. citizenship.", "Verified with U.S. Citizenship and Immigration Services"):

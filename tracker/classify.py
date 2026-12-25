@@ -222,6 +222,7 @@ def spans(text, when=None):
 def terms(text):
     """Terms that a text names with their year."""
     found = []
+    text = re.sub(rf"(?i)\b({SEASON})(?=(20)?\d\d\b)", r"\1 ", text)  # "Summer2027"
     text = re.sub(rf"(?i)\bwinter (20\d\d) ?[-–/] ?(20)?(\d\d)\b", r"winter 20\3", text)
     for m in re.finditer(rf"\b({SEASON})\b((?:\s*(?:/|,|&|and|or|-|–)\s*(?:(?:and|or|and/or)\s+)?(?:{SEASON})\b)*)[\s,'’-]*(?:of\s+)?(20\d\d|(?<=['’])\d\d|\d\d(?=['’)]))(?!\d)", text, re.I):
         seasons = re.findall(SEASON, m[0], re.I)
