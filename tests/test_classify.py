@@ -75,6 +75,22 @@ class Titles(unittest.TestCase):
         self.assertIsNotNone(title_screen("Electrical Engineer Intern, MS", ["Austin, TX"]))
         self.assertIsNotNone(title_screen("2027 Summer Intern - Payroll", ["Bland, VA"]))
 
+    def test_wrongly_hidden_by_word(self):
+        for t in ("Logic Design Intern, Summer 2027", "Intern - Wafer Thin Film Development", "Spectrum Dominance Intern", "AI Algorithm Design Intern for 6G",
+                  "Internship - Humanoid Dexterous Manipulation", "I & E Technician Intern", "Plant Intern - PWR", "MBSE Co-Op", "UI Programmer Intern",
+                  "Early Talent Internship: Technology", "Security Vulnerability Intern", "Enterprise Data Intern", "Co-Op Student - Fall 2027", "CO OP",
+                  "Research Scientist Intern - Spatial Reasoning & Localization", "Nuclear Safety Engineering Intern"):
+            self.assertIsNone(title_screen(t, ["Austin, TX"]), t)
+        for t in ("Data Entry Intern", "Talent Acquisition Intern", "Film Production Intern", "Safety Intern - Field", "Liquidity Optimization Intern",
+                  "Corporate Security Intern", "Localization Production Intern", "Digital Marketing Intern"):
+            self.assertIsNotNone(title_screen(t, ["Austin, TX"]), t)
+
+    def test_open_ended_needs_something_technical(self):
+        sales = "You will learn sales and customer service in every part of our business. " * 10
+        self.assertEqual(run("Intern", text=sales).get("why"), "Not an engineering role")
+        for text in (sales + "Engineering students welcome.", sales + "Open to all majors.", "Sales.", ""):
+            self.assertNotIn("why", run("Intern", text=text))
+
     def test_fake_companies(self):
         title, where = "Embedded Systems Intern", ["Malvern, PA"]
         self.assertEqual(title_screen(title, where, "Smart Apply Test Company"), "Fake listing")
@@ -125,6 +141,16 @@ class Titles(unittest.TestCase):
         self.assertLess(fit("Local candidates only."), fit(""))
         self.assertLess(run("Embedded Controls Engineer Intern", text=base + "Firmware, RTOS, I2C, PLC, PID and SCADA.")["fit"], 100)
 
+    def test_leftovers_of_the_listing_check(self):
+        dated = lambda s: run("Electrical Intern", text=s)["term"]
+        self.assertEqual(dated("Start in January 2027 or June 2027."), ["Winter 2027", "Summer 2027"])
+        self.assertEqual(dated("Start in June 2027 with an end date in December 2027."), ["Summer 2027", "Fall 2027"])
+        self.assertEqual(title_screen("Software Engineer Intern (2027) - London, UK", ["In-Office"]), "Outside the US")
+        self.assertIsNone(title_screen("Software Engineer Intern (2027) - Austin, TX", ["In-Office"]))
+        for s in ("Some positions may require U.S. citizenship.", "Verified with U.S. Citizenship and Immigration Services"):
+            self.assertNotIn("flags", run("Electrical Intern", text=s), s)
+        self.assertNotIn("why", run("Electrical Intern", text="Working towards a Master's or PhD is a plus, but not required"))
+
     def test_winter_in_a_title(self):
         with_date = lambda t: classify(dict(title=t, company="X", loc=["Austin, TX"], posted="2026-11-01"), "", TODAY)
         self.assertNotIn("why", with_date("GNC Intern (Winter 2026 - 27)"))
@@ -148,13 +174,13 @@ class Places(unittest.TestCase):
                   "Emmen, NL", "CH - Adliswil", "Sparwood, BC", "Rexdale, Ontario", "Ontario", "CA | BC | Victoria - 1515 Douglas Street",
                   "CA - Edmonton - Office", "IN - Bangalore", "IL - Petah Tikva", "DE-CELLE-BAKER-HUGHES-STRASSE 1",
                   "CO - MEDELLIN II GLOBAL BUSINESS SERVICES-GBS (COMEL)", "PA - Panama City, Panama", "AZ - Baku, Azerbaijan",
-                  "MA - Casablanca, Morocco", "Tijuana, Baja California", "London OR Brussels", "Beirut, Lebanon", "Cardiff, Wales", "Luanda, Angola",
+                  "MA - Casablanca, Morocco", "Tijuana, Baja California", "London OR Brussels", "Beirut, Lebanon", "Zhuhai, Guangdong", "Salzgitter, Niedersachsen (DE)", "Hawkesbury, Ontario (CA)", "Crailsheim, BW (DE)", "Cardiff, Wales", "Luanda, Angola",
                   "800 RUE DE LA GAUCHETIÈRE O, SUITE 4021:MONTRÉAL", "United Kingdom, Edinburgh, SC, Freer", "Basel", "无锡"):
             self.assertEqual(place(s), "foreign", s)
         for s in ("IN - Lebanon", "PA - Lebanon", "FL - Lake Wales", "FL, Panama City", "OH-Dublin-Cardinal Place", "GA - Athens",
                   "CA-Ontario-Med Prod #4551", "IN - Alexandria", "MI - Holland", "FL - Melbourne", "London, NYC", "SF", "Minneapolis",
                   "Peachtree City", "HQ_Louisville", "CINCINNATI GENERAL OFFICES", "Flexible - Any SpaceX Site", "MA - Belmont",
-                  "US-LA-BROUSSARD-1046 ALLIER ROAD", "US PA Lock Haven", "Hillsboro", "Waltham Office (POST)", "SC - Florence"):
+                  "US-LA-BROUSSARD-1046 ALLIER ROAD", "US PA Lock Haven", "Hillsboro", "Upper School - 150 Amsterdam Ave, NY", "Waltham Office (POST)", "SC - Florence"):
             self.assertEqual(place(s), "us", s)
         # Same name in several countries, or no place at all: keep it until the posting gives a country.
         for s in ("Remote", "Moscow", "Belleville", "Newcastle - Bank", "Beaver Valley", "7 E Redwood St", ""):
@@ -193,7 +219,42 @@ class Dates(unittest.TestCase):
     def test_terms_in_text(self):
         self.assertEqual(run("Controls Intern", text="Must be graduating between Spring 2027 and Summer 2028")["term"], [])
         self.assertEqual(terms("Co-op January - June 2027"), ["Winter 2027"])
-        self.assertEqual(terms("Co-op (Jun-Dec '27)"), ["Summer 2027"])
+        self.assertEqual(terms("Co-op (Jun-Dec '27)"), ["Summer 2027", "Fall 2027"])
+
+    def test_terms_from_titles(self):
+        for t, want in {"Summer Internship 2027 - Controls": ["Summer 2027"], "2027 January Co-Op": ["Winter 2027"], "Spring/Fall Co-op 2027": ["Spring 2027", "Fall 2027"],
+                        "EE Co-Op (June '27 - December '27)": ["Summer 2027", "Fall 2027"], "ML Intern (Summer 27)": ["Summer 2027"], "Electrical Summer Intern": ["Summer 2027"],
+                        "Mechanical Intern (Winter 2026 - 2027)": ["Winter 2027"], "Electrical Intern, Fall/Winter 2026": ["Winter 2027"], "2027 Electrical Intern": ["2027"]}.items():
+            j = run(t)
+            self.assertEqual((t, j["term"], j.get("why")), (t, want, None))
+        old = classify(dict(title="Electrical Summer Intern", loc=["Austin, TX"], company="Acme", posted="2026-01-05"), "", TODAY)
+        self.assertEqual((old["term"], old.get("why")), ([], None))  # no year, so not proof that it is over
+
+    def test_terms_from_dates_in_text(self):
+        for text, want in {"Runs full-time from May 10, 2027 to August 13, 2027.": ["Summer 2027"], "Anticipated start date of May 2027": ["Summer 2027"],
+                           "Sessions starting with the following dates: 6/2/2027 or 6/14/2027": ["Summer 2027"], "Start Date: January 2027": ["Winter 2027"],
+                           "This position will take place from May-December 2027.": ["Summer 2027", "Fall 2027"], "From June 1st , 2027, until August 6th, 2027": ["Summer 2027"],
+                           "Our internship program typically runs May thru August": ["Summer 2027"], "Be part of our summer internship program": ["Summer 2027"],
+                           "When: May-August 2027": ["Summer 2027"], "For the Spring 2027 semester, an undergraduate intern": ["Spring 2027"],
+                           "Internships in fall, spring or summer. The summer program is ten weeks.": [],
+                           "Must be enrolled in Fall 2027 classes": [], "Eligible for full-time employment by Summer 2029": [], "Pay rates effective January 2027": [],
+                           "Applications close January 31, 2027": [], "It may take 2027 hours": []}.items():
+            self.assertEqual((text, run("Controls Intern", text=text)["term"]), (text, want))
+
+    def test_closing_date(self):
+        for text, day in {"Advert Closing Date: 18th December 2026": "2026-12-18", "Application window closes 11/7/26": "2026-11-07",
+                          "November 30, 2026 – Application Window Closes": "2026-11-30"}.items():
+            j = run("Controls Intern", text=text)
+            self.assertEqual((j["closes"], j["why"]), (day, "Closing date has passed"))
+        self.assertNotIn("why", run("Controls Intern", text="Application Deadline: January 5, 2027"))
+        for text in ("Applications are expected to close on or about December 1, 2026", "Deadline: December 1, 2026 or until filled"):
+            self.assertNotIn("closes", run("Controls Intern", text=text), text)
+
+    def test_flags(self):
+        for text, want in {"Active Secret clearance required": ["Clearance"], "Must be able to obtain a security clearance": ["US person"], "U.S. citizenship required": ["US person"],
+                           "Preferred Qualifications\nActive Secret clearance": None, "Must be a U.S. citizen or have authorization to work in the U.S.": None,
+                           "US citizenship is not required for most positions": None}.items():
+            self.assertEqual((text, run("Controls Intern", text=text).get("flags")), (text, want))
 
     def test_terms_from_lists(self):
         def listed(term, posted):
@@ -211,6 +272,9 @@ class Dates(unittest.TestCase):
                   "Candidates who expect to graduate before Fall 2027 or who have already graduated are encouraged to apply to our full-time position",
                   "Be currently enrolled or recently (2027) graduated with a Bachelor's Degree", "2027 - Internship or Graduate, FPGA Engineering",
                   "Pursuing an undergraduate or graduate degree and enrolled full-time in Fall 2027",
+                  "Graduate Electrical Engineer (Available 2027)", "Co-op of 6 months prior to graduation, June 2027 - December 2027", "2030 graduation year preferred",
+                  "Must be a current student and not graduate before September 2026", "Candidates who graduated in May 2026 will also be considered",
+                  "Full-time opportunities may be available to Spring 2027 graduates",
                   "For the master's rate, provide proof of your undergraduate degree and date of graduation for fall 2027"):
             self.assertTrue(graduation(s)[0], s)
         for s in ("Must be graduating in 2027", "Graduating Fall 2026 or Spring 2027", "Graduation date of 2029 or later", "Graduation date no later than end 2025",
@@ -224,11 +288,13 @@ class Dates(unittest.TestCase):
                   "Master\u2019s degree or PhD in electrical engineering required", "Pursuing MS or PhD in Statistics, or equivalent field",
                   "Pursuing a Master's in Statistics\nEnrolled at an accredited college or university throughout", "Currently pursing a Masters degree in EE",
                   "College or university student pursuing a graduate degree in Computer Science", "Currently working on a PhD in Optics",
-                  "Currently pursuing an M.Sc. or Ph.D. in AI", "Preferred Qualifications\nPython\nRequired Qualifications\nPursuing a PhD in Physics"):
+                  "Currently pursuing an M.Sc. or Ph.D. in AI", "Must be currently enrolled in a graduate program", "Preferred Qualifications\nPython\nRequired Qualifications\nPursuing a PhD in Physics"):
             self.assertEqual(run("Power Intern", text=s).get("why"), "Graduate students only", s)
         for s in ("Currently pursuing a Bachelor's or Master's in CS", "Junior standing required. Pursuing an MS is a plus.",
                   "Students work with PhD researchers", "Pursuing a B.S. or M.S. in Electrical Engineering", "Pay: $21 for students, $32 for graduate students",
                   "Preferred Qualifications:\nPython\nCurrently enrolled in a Ph.D. program in Physics", "A Ph.D. is not required; we care what you built",
+                  "Proficiency with MS Office required", "At ms consultants, students work on bridges", "Seeking a college/graduate student for a summer internship",
+                  "Enrolled in an undergraduate program in robotics\nEnrolled in a graduate program in robotics", "Rising juniors, seniors, or Master's candidates",
                   "Pursuing an M.S. or Ph.D. in CS. Exceptional undergraduates are welcome to apply.", "You must possess the velocity to master complex fields",
                   "For Master's and undergraduate students, although PhD students are also welcome to apply",
                   "Enrolled in a STEM field (e.g. Health Informatics) at the Bachelor's or Master's level\nMaster's students are encouraged to apply"):
