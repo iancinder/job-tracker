@@ -83,12 +83,18 @@
   function remember(change) { ui = { ...ui, ...change }; tell({ type: "ui", set: ui }); draw(true); }
   const corner = () => CORNERS.includes(ui.corner) ? ui.corner : CORNERS[0];
 
+  const stops = (state) => (last?.phase === "done" && last.items || []).filter((i) => i.stop && i.state === state).length;
+  const next = async () => stepAside(await send({ do: "next" }));
+
+  const nextButton = () => stops("ask") ? [button("Next issue (Alt+N)", next, true)] : stops("check") ? [button("Next to check (Alt+N)", next)] : [];
+
   // Move for now if the card covers the field the person asked to see.
   function stepAside(field) {
-    if (!field) return;
-    const card = root.querySelector(".card"), gap = 6;
+    if (!field || closed || !root) return;
+    if (aside === "small") { aside = ""; draw(true); } // folded up for the last field; this one may leave room
+    const card = root.querySelector(".card"), gap = 6, size = card.classList.contains("small") ? "small " : "";
     const covers = () => { const c = card.getBoundingClientRect(); return c.left < field.right + gap && c.right > field.left - gap && c.top < field.bottom + gap && c.bottom > field.top - gap; };
-    for (const place of [aside || corner(), ...CORNERS]) { card.className = `card ${place}`; if (!covers()) { aside = place === corner() ? "" : place; return; } }
+    for (const place of [aside || corner(), ...CORNERS]) { card.className = `card ${size}${place}`; if (!covers()) { aside = place === corner() ? "" : place; return; } }
     // No corner is free, as on a narrow window: fold up in whichever corner is.
     aside = "small";
     draw(true);
@@ -172,14 +178,14 @@
       body.append(...parts.filter(Boolean));
       if (s.phase === "done") {
         body.append(off());
-        foot.append(button("Fill again", () => send({ do: "fill" })),
+        foot.append(...nextButton(), button("Fill again", () => send({ do: "fill" })),
           button("Remember my answers", async () => { const n = await send({ do: "remember" }); answer("Remember my answers", n ? `Saved ${n} ${n === 1 ? "answer" : "answers"}` : "Nothing new to save"); }),
           button("Copy report", async () => { const t = await send({ do: "report" }); try { await navigator.clipboard.writeText(t); answer("Copy report", "Copied"); } catch { answer("Copy report", "Copy failed"); } }));
       }
     }
     if (live.textContent !== say && !Object.keys(notes).length) live.textContent = say;
     const place = CORNERS.includes(aside) ? aside : corner();
-    const card = el("div", { className: `card ${open ? "" : "small "}${place}` }, top, ...(open ? [body, ...(foot.childNodes.length ? [foot] : [])] : []));
+    const card = el("div", { className: `card ${open ? "" : "small "}${place}` }, top, ...(open ? [body, ...(foot.childNodes.length ? [foot] : [])] : nextButton().length ? [el("footer", {}, ...nextButton())] : []));
     card.setAttribute("role", "region"); card.setAttribute("aria-label", "Application Autofill");
     const old = root.querySelector(".card"), scroll = old?.querySelector(".body")?.scrollTop || 0, focus = root.activeElement?.dataset.k;
     if (old) old.replaceWith(card); else root.append(card);
@@ -204,6 +210,8 @@
     last: () => last,
     hide() { host?.remove(); last = null; },
     root: () => root,
+    canNext: () => stops("ask") + stops("check") > 0,
+    next,
     async show(status, sender) {
       if (status.phase === "left") { if (last?.frame === status.frame) this.hide(); return; }
       if (last && last.frame !== status.frame && (last.items?.length || 0) > (status.items?.length || 0) && last.phase !== "offer") return;

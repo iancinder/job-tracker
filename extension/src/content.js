@@ -63,7 +63,7 @@
 
   function report() {
     if (site?.known) memo[phase === "working" ? "set" : "drop"]("working");
-    const status = { type: "status", frame, site: site?.name || "", host: location.hostname, framed: !isTop, once, phase, message, items: [...items.values()].map(({ id, label, state, was, now, why }) => ({ id, label, state, was, now, why })) };
+    const status = { type: "status", frame, site: site?.name || "", host: location.hostname, framed: !isTop, once, phase, message, items: [...items.values()].map((i) => { const { id, label, state, was, now, why } = i; return { id, label, state, was, now, why, stop: canStop(i) }; }) };
     if (isTop) JAF.panel.show(status, async (c) => command(c));
     else { window.top.postMessage({ autofillFrame: frame }, "*"); tellTop(status); } // the hello tells the panel which frame this is
   }
@@ -85,17 +85,38 @@
       items.clear(); started = false; phase = "off";
       return true;
     }
-    if (c.do === "show") {
-      const f = [...items.values()].find((x) => x.id === c.id)?.field, el = f?.box;
-      if (!el?.isConnected) return null;
-      el.scrollIntoView({ block: "center", behavior: "instant" });
-      window.focus();
-      f.el.focus?.({ preventScroll: true });
-      const { left, top, right, bottom } = el.getBoundingClientRect();
-      return { left, top, right, bottom }; // so the panel can get out of the way
-    }
+    if (c.do === "next") return next();
+    if (c.do === "show") return show([...items.values()].find((x) => x.id === c.id));
     if (c.do === "remember") return remember();
     if (c.do === "report") return diagnostics();
+  }
+
+  // Bring one item into view with the cursor in it. Returns where it is, so the panel can get out of the way.
+  let flash = 0;
+  function show(item) {
+    const f = item?.field, el = f?.box;
+    if (!el?.isConnected) return null;
+    el.scrollIntoView({ block: "center", behavior: "instant" });
+    window.focus();
+    f.el.focus?.({ preventScroll: true });
+    last = place(el);
+    // A thicker outline for a moment, to catch the eye.
+    if (COLORS[item.state]) { clearTimeout(flash); el.style.setProperty("outline-width", "5px", "important"); flash = setTimeout(() => el.style.outline && el.style.setProperty("outline-width", "2px", "important"), 1200); }
+    const { left, top, right, bottom } = el.getBoundingClientRect();
+    return { left, top, right, bottom };
+  }
+
+  // Go through what is left for the person in the order of the page, starting after the last one shown, and round again.
+  // Once nothing is left, go through what they should check.
+  let last = -1;
+  const place = (el) => all("*").indexOf(el);
+  const canStop = (i) => /^(ask|check)$/.test(i.state) && !i.waits && Boolean(i.field.el) && inSight(i.field);
+  function next() {
+    recheck(); // the one just answered may still be listed
+    const open = [...items.values()].filter(canStop), left = open.filter((i) => i.state === "ask");
+    const order = new Map(all("*").map((el, n) => [el, n]));
+    const stops = (left.length ? left : open).map((i) => [order.get(i.field.box) ?? -1, i]).sort((a, b) => a[0] - b[0]);
+    return show((stops.find(([n]) => n > last) || stops[0])?.[1]);
   }
 
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
@@ -110,6 +131,7 @@
       else if (site) { reply(true); report(); }
       return;
     }
+    if (msg.type === "next" && isTop) JAF.panel.next();
     // The frame may have moved to another site since the panel drew the button the person pressed.
     if (msg.type === "command" && msg.frame === frame) { command(msg).then(reply); return true; }
   });
@@ -407,6 +429,7 @@
     if (stepName() === step && !turned()) return;
     if (turned()) seen = new WeakMap();
     state.arrived?.(); // pressing Continue on the last step was not a go-ahead for this one
+    last = -1;
     step = stepName(); for (const [k, i] of items) if (site.name === "Workday" || !inSight(i.field)) items.delete(k); rowsDone = new Set(); attached = attached && site.name !== "Workday";
   }
 
@@ -576,6 +599,12 @@
 
   // Pressing Save and Continue can leave the same page up with complaints on it.
   document.addEventListener("click", (e) => { if (e.isTrusted && started && e.composedPath()[0].closest?.("[data-automation-id=pageFooterNextButton], [data-automation-id=bottom-navigation-next-button]")) { complained.clear(); schedule(1200); } }, true);
+  // Alt+N, wherever on the page the cursor is.
+  document.addEventListener("keydown", (e) => {
+    if (!e.isTrusted || !e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.code !== "KeyN" || !(isTop ? JAF.panel.canNext() : started)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (isTop) JAF.panel.next(); else ask({ type: "next" });
+  }, true);
   let check = 0;
   for (const t of ["input", "change", "click"]) document.addEventListener(t, (e) => { if (e.isTrusted && items.size) { clearTimeout(check); check = setTimeout(recheck, 500); if (t === "click" && started) schedule(900); } }, true); // a click can open a folded section
   // The next click may be Next, after which this page's boxes are gone, so note edits before the site hears of it.

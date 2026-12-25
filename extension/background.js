@@ -63,6 +63,8 @@ async function handle(msg, sender) {
       return true;
     case "status": // from the frame that holds the form, to the panel in the top frame
       return chrome.tabs.sendMessage(tab, { ...msg, frameId: sender.frameId }, { frameId: 0 }).catch(() => null);
+    case "next": // the shortcut, pressed inside a frame
+      return chrome.tabs.sendMessage(tab, { type: "next" }, { frameId: 0 }).catch(() => null);
     case "command": // from the panel, to the frame that holds the form
       if (sender.frameId !== 0) return null;
       return chrome.tabs.sendMessage(tab, msg, { frameId: msg.frameId }).catch(() => null);

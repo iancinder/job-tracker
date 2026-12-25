@@ -15,6 +15,7 @@ Don't remove the extension first: that deletes the profile. **Save a backup** in
 ## Use
 - It starts by itself on Workday, Greenhouse, Lever, Ashby and other job systems it knows. On any other site it asks first.
 - Applications with several pages are filled page by page: check each page and press its Next button yourself. On Workday, sign in yourself first.
+- **Next issue**, or Alt+N, takes you to the next question it left for you, with the cursor in it. Once those are answered it goes through the ones to check.
 - Click an item in the panel to go to it on the page. Anything you typed yourself is left alone.
 - **Remember my answers** keeps your short answers for questions with the same wording.
 - The toolbar icon brings the panel back. On other pages it opens the settings, where you can turn sites off.
