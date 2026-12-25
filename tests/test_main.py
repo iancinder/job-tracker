@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 from urllib.error import HTTPError
 
-from tracker import main as M
+from tracker import main as M, net
 from tracker.classify import RULES
 from tracker.net import Gone, Pace, fetch, workday_pace
 
@@ -54,6 +54,29 @@ class Descriptions(unittest.TestCase):
         for j in out.values():
             self.assertFalse({"text", "detail"} & set(j))
             self.assertNotIn("nodesc", {} if j.get("closed") else j)
+
+    def test_closing_date_passes_between_runs(self):
+        listed = [dict(job(1), detail="JR1"), dict(job(2), detail="JR2")]
+        saved = [job(1, closes="2020-01-01"), job(2, closes="2999-01-01")]
+        out = self.update(saved, listed, {"1": "", "2": ""})
+        self.assertEqual([out[n].get("why") for n in "12"], ["Closing date has passed", None])
+        # Still listed, so its page is read again in case the date was moved.
+        out = self.update([out["1"]], listed[:1], {"1": "Firmware for robots. Application deadline: 1 January 2099"})
+        self.assertEqual((out["1"].get("why"), out["1"]["closes"]), (None, "2099-01-01"))
+
+    def test_dead_links_on_student_lists(self):
+        def listing(n, host="acme.com"):
+            return dict(url=f"https://{host}/jobs/{n}", company_name=f"Acme{n}", title="Firmware Intern", locations=["Austin, TX"], active=True,
+                        date_posted=1796083200, terms=["Summer 2027"], degrees=[])
+        def saved(n, **more):
+            return dict(id=f"url:acme.com/jobs/{n}", title="Firmware Intern", company=f"Acme{n}", loc=["Austin, TX"], url=f"https://acme.com/jobs/{n}", src="Simplify",
+                        posted="2026-12-01", term=["Summer 2027"], area="Embedded / firmware", tier="strong", seen="2026-12-01T00:00Z", v=RULES) | more
+        def page(url, **kw):
+            return {"1": "<p>This position has been filled.</p>", "2": "<p>Apply until the role is filled.</p>", "3": "<p>Firmware</p>",
+                    "4": "<p>Job not found</p>"}[url[-1]]
+        with patch.object(M.S, "fetch", page), patch.object(M.random, "random", lambda: 0):
+            out = self.update([saved(1), saved(3, closed="2026-12-20")], [], {}, simplify=[listing(n) for n in (1, 2, 3, 4)] + [listing(5, "www.linkedin.com")])
+        self.assertEqual({n: "closed" in j for n, j in out.items()}, {"1": True, "2": False, "3": False, "5": False})
 
     def test_read_jobs_are_not_read_again(self):
         listed = [dict(job(1), detail="JR1")]
@@ -127,6 +150,15 @@ class Descriptions(unittest.TestCase):
         hidden = job(2, title="Firmware Intern", why="Not an engineering role")
         out = self.update([hidden], [], {"2": "Must be graduating in 2027"})
         self.assertEqual(out["2"].get("nodesc"), 1)
+
+
+class Turns(unittest.TestCase):
+    def test_busy_hosts_are_spaced_out(self):
+        host, waits = "boards-api.greenhouse.io", []
+        with patch.dict(net._due, clear=True), patch.object(net.time, "monotonic", lambda: 100.0), patch.object(net.time, "sleep", waits.append):
+            for h in (host, "example.com", host, host):
+                net.take_turn(h)
+        self.assertEqual([round(w, 2) for w in waits], [0, 0.15, 0.3])
 
 
 class Repeats(unittest.TestCase):
@@ -209,6 +241,20 @@ class Boards(unittest.TestCase):
         out = self.update([self.saved(f"oracle:acme/{n}", n, b=self.board(), tx=9) for n in (1, 2, 3)], [self.listed(4)], read)
         self.assertEqual({i[-1]: "closed" in j for i, j in out.items()}, {"1": False, "2": True, "3": False, "4": False})
         self.assertEqual(out["oracle:acme/1"]["tx"], 9)
+
+    def test_page_supplies_a_date_the_list_lacks(self):
+        def reader(day):
+            return lambda j: asked.append(1) or ("Page", None, day)
+        saved, asked = self.saved("oracle:acme/1", 1, b=self.board(), posted="", tx=9), []
+        for day, marks in (("2026-12-03", {}), ("", {"undated": 1})):
+            for old, new in (([saved], self.listed(1, posted="")), ([], self.listed(1, posted="", text="From the list"))):
+                asked.clear()
+                out = self.update(old, [new], reader(day))
+                self.assertEqual((out["oracle:acme/1"]["posted"], len(asked)), (day, 1))
+                self.assertEqual({k: v for k, v in out["oracle:acme/1"].items() if k == "undated"}, marks)
+                self.update(list(out.values()), [new], reader(day))
+                self.assertEqual(len(asked), 1)  # not asked again
+            self.assertEqual(self.update([saved], [self.listed(1, posted="")], reader(day))["oracle:acme/1"]["tx"], 9)
 
     def test_jobs_close_when_the_whole_board_stays_gone(self):
         saved = [self.saved("oracle:acme/1", 1, b=self.board())]

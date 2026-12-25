@@ -39,7 +39,7 @@ clear mismatches and rank the rest; do not narrow it to one specialty.
 - Workday answers 403 with errorCode S22, not 404, for postings that were taken down. A job is marked
   closed on that answer only when its company's search no longer lists it, and reopens if it returns.
 - Check a site's robots.txt and terms before adding it. Left out for those reasons or because they block us: Amazon,
-  Apple, Meta, TikTok, Tesla, Garmin, BambooHR, Jobvite, UKG/UltiPro, Dayforce, most Radancy sites, and the hosts in
+  Apple, Meta, TikTok, Tesla, Garmin, BambooHR, Jobvite, UKG/UltiPro, Dayforce, ADP, Paycom, Paycor, ApplicantPro, most Radancy sites, and the hosts in
   `OFF_LIMITS`. Student lists still bring in some of their jobs.
 - A job first saved from a student list keeps its `url:...` id after its site gets a collector, or its company copy
   turns up, because saved statuses hang on ids (`canonical` in `main.py`).
@@ -57,15 +57,30 @@ clear mismatches and rank the rest; do not narrow it to one specialty.
 - "Mark these as seen" moves `jt.seen` forward and keeps jobs the filters hid in `jt.left`, so they stay new.
 - The page folds postings alike in title, company, term, tier, role and flags into one row. Each keeps its own status.
 - The page reuses unchanged rows between draws. Anything new a row shows must go into its signature in `group()`.
+- `within()` and `kept()` in the page keep filtered lists between clicks. Whatever a list depends on must be in its sign,
+  or counts go stale.
+- Ids starting `own:` are jobs typed in by hand. They are in no data file, so their saved copy is the only one.
+- Check page changes in Firefox and Safari's engine too. Safari ignores `float` on a legend, has no select `showPicker`
+  in some versions, and phones keep `:hover` after a tap.
 
-- Points in `fit.py` were fitted to 1,900 postings read and graded one by one, then checked on 1,200 others: 63% of
-  strong fits were graded "apply first" (40% before) and 2% weak (22% before). Recheck on fresh postings after big edits.
+- Points in `fit.py` were fitted to 2,500 postings read and graded one by one, then checked on 1,800 others: about 63% of
+  strong fits were graded "apply first" and 3 to 7% weak. Rechecked after the 17 newer systems were added; it held up on them.
+  Points above 80 are squeezed (`rank` in `classify.py`) so the best jobs do not all tie at 100. Recheck after big edits.
 - Descriptions are not saved, only what they were worth (`tx`). After changing a rule that reads descriptions, raise
   `RULES` in `classify.py`: saved jobs are then read again, over a few runs for Workday, and keep old results until then.
+- `term` comes from the title, then a season with its year in the description, then start dates, then a plain "summer internship"
+  (taken as the next summer after posting). Winter means a January start. A guessed year never hides a job.
+- `closes` is the last day to apply, saved only when the posting commits to one. Past it the job is hidden, but its page is
+  read again each run while it is still listed, in case the date moved.
+- An open-ended title ("Intern") is hidden only when its description talks business and nothing technical.
+- Links that only a student list has are opened now and then, and closed when the page says so. `UNCHECKED` in `sources.py`
+  lists the sites left out.
+- To fix a wrong company name, add its board to `companies.txt` with the right one. That wins over the student lists.
+- Workday answers 422 at a company's old address after moving it to another server (`wd3` to `wd116`, say). Find the new
+  address on the company's careers page and add it to `companies.txt`. Ids hold the tenant only, so statuses survive.
 - Workday lists one opening several times. Rows merge only when title, place and description (`h`) all match.
 - Simplify's "Winter 2026" on a job posted in autumn 2026 means January 2027.
 
 ## Open items
 - Measure how many Workday boards GitHub's servers reach per run, then adjust `--workday-seconds`.
-- Compare against 20 to 30 jobs found on LinkedIn and add the companies that were missed.
 - Possible later: status syncing between devices, a daily email, iCIMS, USAJOBS (needs an API key).

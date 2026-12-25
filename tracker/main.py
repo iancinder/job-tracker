@@ -16,7 +16,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 from . import net, sources as S
-from .classify import RULES, classify, region, rank, strip_html, title_screen
+from .classify import CLOSED, RULES, classify, closed_by, over, region, rank, strip_html, title_screen
 from .net import Gone, Skipped, workday_pace
 from .systems import complete
 
@@ -25,6 +25,7 @@ DATA = ROOT / "docs" / "data"
 COMPANIES = ROOT / "companies.txt"
 WORKERS = 64
 KEEP_CLOSED_DAYS = 45
+TEST_BOARDS = {"greenhouse:testnisc"}  # a company trying out its own job board, with copies of its real jobs
 
 
 def load(name, default):
@@ -44,12 +45,13 @@ def norm(s):
 
 
 def same_firm(a, b):
-    """'Ambiq' and 'Ambiq Micro, Inc.'"""
+    """'Ambiq' and 'Ambiq Micro, Inc.' One lab goes by too many names for that to work."""
+    a, b = (re.sub(r"^johnshopkins(university)?(applied|apl).*|^jhuapl$", "johnshopkinsapl", x) for x in (a, b))
     return a == b or (min(len(a), len(b)) >= 4 and (a.startswith(b) or b.startswith(a)))
 
 
-FACTS = ("term", "area", "tier", "fit", "tx", "grad", "flags", "why", "v")
-FROM_TEXT = ("Graduation date doesn't fit", "Graduate students only", "Not open to all students")
+FACTS = ("term", "area", "tier", "fit", "tx", "grad", "flags", "why", "closes", "v")
+FROM_TEXT = ("Graduation date doesn't fit", "Graduate students only", "Not open to all students", CLOSED)
 
 
 def rescreen(j, prev, today):
@@ -60,7 +62,7 @@ def rescreen(j, prev, today):
     if fresh["area"] != "General engineering" or "area" not in kept:
         kept["area"] = fresh["area"]
     from_text = kept.get("why") if kept.get("why") in FROM_TEXT else None
-    kept["why"] = fresh.get("why") or from_text
+    kept["why"] = fresh.get("why") or from_text or (CLOSED if closed_by(kept, today) else over(kept, today))
     for k in FACTS:
         j.pop(k, None)
     j.update({k: v for k, v in kept.items() if v is not None})
@@ -151,7 +153,7 @@ def find_boards(listings):
     votes = {}
     for x in listings:
         link = S.parse_link(x["url"])
-        if link and link[1] and link[0] in S.BOARDS:
+        if link and link[1] and link[0] in S.BOARDS and f"{link[0]}:{link[1]}" not in TEST_BOARDS:
             key = (link[0], link[1].lower())
             votes.setdefault(key, (link[1], Counter()))[1][x["company_name"]] += 1
     for key, (board, names) in votes.items():
@@ -214,7 +216,7 @@ def main():
     t0, today = time.time(), date.today()
     now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
     DATA.mkdir(parents=True, exist_ok=True)
-    old = {j["id"]: j for name in ("jobs.json", "filtered.json") for j in load(name, [])}
+    old = {j["id"]: j for name in ("jobs.json", "filtered.json") for j in load(name, []) if j.get("b") not in TEST_BOARDS}
     old, saved_ids = canonical(old)
     health = load("health.json", {"boards": {}})
     first_run, warnings = not old, []
@@ -297,6 +299,8 @@ def main():
     renamed = set(saved_ids.values())
     for j in extra:
         link = S.parse_link(j["url"])
+        if link and f"{link[0]}:{link[1]}" in TEST_BOARDS:
+            continue
         jid = f"{link[0]}:{link[2]}" if link and link[2] else "url:" + re.sub(r"^https?://(www\.)?", "", j["url"]).rstrip("/")
         if jid in found or jid in renamed or (link and link[1] and (link[0], link[1].lower()) in okay and link[0] != "workday" and complete(link[0])):
             continue  # already have it, or the company's own board no longer lists it
@@ -334,7 +338,33 @@ def main():
     def enrich(j):
         prev = old.get(j["id"])
         same = prev and prev["title"] == j["title"]
-        known = same and not prev.get("nodesc") and not prev.get("closed") and (prev.get("b") or not j.get("b"))
+        # A closing date that has passed may have been moved, so look again while the job is still listed.
+        known = same and prev.get("why") != CLOSED and not prev.get("nodesc") and not prev.get("closed") and (prev.get("b") or not j.get("b"))
+        # Some lists hold the description but not the date, which only the job's own page shows.
+        # Look once: "undated" marks a page that was read and shows none.
+        if known:
+            j.update({k: prev[k] for k in ("undated",) if k in prev})
+        if j.get("detail") and not j["posted"] and not j.get("undated") and not (known and prev.get("posted")) \
+                and ("text" in j or known and prev.get("v") == RULES) and not title_screen(j["title"], j["loc"], j["company"]):
+            try:
+                j["posted"] = S.read_detail(j)[2]
+                if not j["posted"]:
+                    j["undated"] = 1
+            except Exception:
+                pass  # try again next time
+        if j.get("src") and not j.get("b") and S.checkable(j["url"]):  # only a list has it, so all there is to go by is the page
+            if prev and prev.get("closed"):
+                j["closed"] = prev["closed"]
+            if not prev or random.random() < 0.25:  # each page about twice a day
+                try:
+                    S.check_link(j["url"])
+                    j.pop("closed", None)
+                except Gone:
+                    if not prev:
+                        return None, None
+                    j.setdefault("closed", today.isoformat())
+                except Exception:
+                    pass
         if known and prev.get("v") == RULES:
             return j, None
         text = j.get("text") or ""

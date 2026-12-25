@@ -1,12 +1,13 @@
 """One collector per job source. Each returns raw jobs:
 {id, title, company, loc[], url, posted 'YYYY-MM-DD', text?, detail?}
 """
+import html
 import re
 from datetime import date, timedelta
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from .classify import is_intern
-from .net import fetch, fetch_json
+from .net import Gone, fetch, fetch_json
 from .systems import OFF_LIMITS, SYSTEMS
 from .util import day, split_locs
 
@@ -29,7 +30,7 @@ def parse_link(url):
     if "gh_jid" in q:
         return "greenhouse", None, q["gh_jid"][0]
     if host.endswith("lever.co") and "eu." not in host and parts:
-        return "lever", parts[0], parts[1] if len(parts) > 1 else None
+        return "lever", parts[0].strip(), parts[1] if len(parts) > 1 else None
     if host == "jobs.ashbyhq.com" and parts:
         return "ashby", parts[0], parts[1] if len(parts) > 1 else None
     if host.endswith("smartrecruiters.com") and parts and host.startswith(("jobs.", "careers.")):
@@ -41,8 +42,8 @@ def parse_link(url):
         host, parts = f"{parts[at + 1].lower().replace('_', '-')}.{host.split('.')[0]}.myworkdayjobs.com", parts[at + 2:]
     m = re.match(r"([\w-]+)\.(wd\d+)\.myworkdayjobs\.com$", host)
     if m and parts:
-        if re.fullmatch(r"[a-z]{2}(-[A-Za-z]{2})?", parts[0]):
-            parts = parts[1:]
+        if re.fullmatch(r"[a-z]{2}(-[A-Za-z]{2})?", parts[0]) and parts[1:2] not in (["job"], ["details"]):
+            parts = parts[1:]  # a language, unless it is itself the site, as in gh.wd1.myworkdayjobs.com/gh/job/...
         if "apply" in parts[3:]:
             parts = parts[:parts.index("apply", 3)]
         if not parts:
@@ -211,7 +212,7 @@ def workday_detail(job):
     # wd1.myworkdaysite.com/[en-US/]recruiting/<tenant>/<site>/job/... is the same page at a second address
     url = re.sub(r"//(wd\d+)\.myworkdaysite\.com(/[\w-]+)?/recruiting/[^/]+", rf"//{tenant}.\1.myworkdayjobs.com", job["url"].split("?")[0])
     base, path = url.split("myworkdayjobs.com", 1)
-    path = re.sub(r"^/[a-z]{2}(-[A-Za-z]{2})?/|/apply(/.*)?$", lambda m: "/" if m.start() == 0 else "", path)  # student lists' links vary
+    path = re.sub(r"^/[a-z]{2}(-[A-Za-z]{2})?/(?!job/|details/)|/apply(/.*)?$", lambda m: "/" if m.start() == 0 else "", path)  # student lists' links vary
     return f"{base}myworkdayjobs.com/wday/cxs/{tenant.replace('-', '_')}{path}"
 
 
@@ -237,6 +238,26 @@ def read_detail(job):
         return "\n".join((s or {}).get("text") or "" for s in d["jobAd"].get("sections", {}).values()), None, ""
     offices = [o.get("location") or o.get("name") for o in d.get("offices") or []]
     return d.get("content") or "", None if job["loc"] else [o for o in offices if o], ""
+
+
+# Sites that a student list's link is not checked on: those that forbid automated reading, answer only browsers,
+# or need a login. Hosts in OFF_LIMITS count too.
+UNCHECKED = re.compile(r"(^|\.)(linkedin|indeed|lifeattiktok|tiktok|joinbytedance|metacareers|tesla|amazon|apple|garmin|bamboohr|jobvite|ultipro|ukg|dayforcehcm|icims"
+                       r"|battelle|deere|handshake|joinhandshake|simplify)\.\w+$|^jobs\.jobvite")
+TAKEN_DOWN = re.compile(r"(?<!until )(?<!when )(?<!once )(?<!after )(?<!if )(?<!unless )\b(this|the) (job|position|posting|role|requisition)( posting)? (is|has been|has) (no longer (available|accepting|open|active|posted)|filled|closed|expired)|\bjob not found\b", re.I)
+
+
+def check_link(url):
+    """Raise net.Gone when a job's own page says it was taken down."""
+    page = re.sub(r"(?is)<(script|style|template|noscript)\b.*?</\1>", " ", fetch(url, timeout=15, tries=1, headers={"Accept": "text/html"}))
+    text = " ".join(html.unescape(re.sub(r"<[^>]+>", " ", page)).split())
+    if len(text) < 20000 and TAKEN_DOWN.search(text):
+        raise Gone("the page says so")
+
+
+def checkable(url):
+    host = urlsplit(url).netloc.lower()
+    return host not in OFF_LIMITS and not UNCHECKED.search(host)
 
 
 # --- Student lists -----------------------------------------------------------

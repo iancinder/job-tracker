@@ -56,6 +56,14 @@ class Workday(unittest.TestCase):
         self.assertEqual(len(poll(site)[1]), 3)
         self.assertEqual(len(site.asked), 1)
 
+    def test_two_letter_sites_are_not_languages(self):
+        for link in ("/gh/job/Remote/Intern_R1", "/en-US/gh/job/Remote/Intern_R1", "/en/gh/job/Remote/Intern_R1"):
+            self.assertEqual(S.parse_link("https://gh.wd1.myworkdayjobs.com" + link), ("workday", "gh/wd1/gh", "gh/R1"))
+        job = dict(b="workday:gh/wd1/gh", url="https://gh.wd1.myworkdayjobs.com/en-US/gh/job/Remote/Intern_R1")
+        want = "https://gh.wd1.myworkdayjobs.com/wday/cxs/gh/gh/job/Remote/Intern_R1"
+        self.assertEqual(S.workday_detail(job), want)
+        self.assertEqual(S.workday_detail({**job, "url": job["url"].replace("/en-US", "")}), want)
+
     def test_filter_choice(self):
         nested = dict(facetParameter="locationMainGroup", values=[
             dict(facetParameter="locations", values=[dict(id="x", descriptor="Student Union", count=99)])])
