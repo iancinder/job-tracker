@@ -11,18 +11,19 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" media="print" onload="this.media='all'">
 <style>
-:root{color-scheme:light dark;--bg:#e7e4df;--panel:#fff;--ink:#161412;--soft:#5f5952;--line:#d3cec6;--edge:#867f75;--red:#b8301a;--fill:#161412;--onfill:#fff}
-@media(prefers-color-scheme:dark){:root{--bg:#171513;--panel:#211e1b;--ink:#f1ede7;--soft:#aba39a;--line:#3a3530;--edge:#766e66;--red:#ff7b5f;--fill:#f1ede7;--onfill:#171513}}
+:root{color-scheme:light dark;--bg:#e7e4df;--panel:#fff;--ink:#161412;--soft:#5f5952;--line:#d3cec6;--edge:#867f75;--red:#b8301a;--fill:#161412;--onfill:#fff;--v:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23161412' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E")}
+@media(prefers-color-scheme:dark){:root{--bg:#171513;--panel:#211e1b;--ink:#f1ede7;--soft:#aba39a;--line:#3a3530;--edge:#766e66;--red:#ff7b5f;--fill:#f1ede7;--onfill:#171513;--v:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23f1ede7' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E")}}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-block:8px;-webkit-text-size-adjust:100%}html:has(#toast:not(:empty)){scroll-padding-bottom:5.5rem}
 [hidden]{display:none!important}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sr,legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.sr{white-space:nowrap}
 body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.45 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
 header,main{max-width:1240px;margin:auto;padding-inline:clamp(16px,4vw,51px)}
 header{padding-top:28px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:end;justify-content:space-between}
 h1{font-size:clamp(1.375rem,7.1vw,2.5rem);line-height:1.05;margin:0;letter-spacing:-.02em}
 #sub{color:var(--soft);margin:6px 0 0;min-height:1.45em}
-button,select,input,textarea{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--edge);border-radius:6px;min-height:42px;padding:0 12px}
+button,select,input,textarea,.pick summary,.chips label{background:var(--panel);border:1px solid var(--edge);border-radius:6px;min-height:42px}
+button,select,input,textarea{font:inherit;color:inherit;padding:0 12px}
 button{cursor:pointer}
 ::placeholder{color:var(--soft);opacity:1}
 :focus-visible{outline:3px solid var(--red);outline-offset:2px}
@@ -31,18 +32,19 @@ button{cursor:pointer}
 #warn{display:flex;gap:4px 12px;align-items:center;font-size:.9375rem;color:var(--soft)}
 #warn.bad{flex:1 1 100%;flex-wrap:wrap;padding:10px 14px;background:var(--panel);border:1px solid var(--red);border-radius:6px;color:var(--ink)}
 #warn:empty{display:none}
+@media(min-width:68.75em){#warn:not(.bad){margin-bottom:-8px}}
 #warn button{flex:none;min-height:34px;margin:2px 0;color:var(--ink)}
 nav{display:flex;gap:4px;overflow-x:auto;margin-top:18px;min-height:44px;border-bottom:2px solid var(--ink)}
 nav button{flex:none;font-weight:500;background:none;border:0;border-radius:6px 6px 0 0;padding:0 14px;color:var(--soft)}
 nav button[aria-current]{background:var(--fill);color:var(--onfill)}
 nav button:focus-visible{outline-offset:-4px}nav button[aria-current]:focus-visible{outline-color:var(--onfill)}
 .tools{display:flex;flex-wrap:wrap;gap:8px;padding:14px 0}
-#q{flex:1 1 220px;font-size:1rem}
-.tools select{font-size:1rem;max-width:100%}
-.pick{position:relative;flex:0 1 auto}
-.pick summary{position:relative;list-style:none;cursor:pointer;background:var(--panel);border:1px solid var(--edge);border-radius:6px;min-height:42px;padding:8px 32px 8px 12px;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#q{flex:1 1 220px}
+.tools select{max-width:100%}
+.pick{position:relative}
+.pick summary{position:relative;list-style:none;cursor:pointer;line-height:1.5;padding:8px 32px 8px 12px;max-width:260px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .pick summary::-webkit-details-marker{display:none}
-.pick summary::after{content:"";position:absolute;right:13px;top:calc(50% - 5px);width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.pick summary::after{content:"";position:absolute;right:13px;top:calc(50% - 6px);width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .pick.on summary{border-color:var(--ink);font-weight:700}
 .pick div{position:absolute;z-index:5;top:calc(100% + 4px);left:0;width:max-content;min-width:240px;max-width:calc(100vw - 32px);max-height:min(560px,60vh);overflow-y:auto;overscroll-behavior:contain;background:var(--panel);border:1px solid var(--ink);border-radius:6px;padding:6px;box-shadow:0 10px 28px #0003}
 .pick label{display:flex;gap:10px;align-items:center;min-height:36px;padding:0 8px;border-radius:4px;cursor:pointer}
@@ -52,30 +54,31 @@ input[type=checkbox]{accent-color:var(--fill);width:18px;height:18px;min-height:
 #sheet{display:contents}
 fieldset{border:0;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 /* Safari puts a visible legend on a line of its own, so the one you see is a span. */
-legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.tag{margin-right:4px;color:var(--soft)}
-.chips label{display:inline-flex;gap:8px;align-items:center;min-height:42px;padding:0 13px;background:var(--panel);border:1px solid var(--edge);border-radius:6px;cursor:pointer}
+.tag{margin-right:4px;color:var(--soft)}
+.chips label{display:inline-flex;gap:8px;align-items:center;padding:0 13px;cursor:pointer}
 .chips label:has(:checked){border-color:var(--ink);font-weight:700}
 .chips label:has(:focus-visible){outline:3px solid var(--red);outline-offset:2px}
 #fold{display:none}
 .bar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin:0 0 12px}
 #count{color:var(--soft);margin:0;flex:1 1 200px}
-.bar .main{min-height:38px}
+.bar{min-height:42px}
+.bar .main{min-height:38px;background:var(--panel);color:var(--ink);border-color:var(--ink)}
 #add{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:0 0 12px;padding:14px 18px;background:var(--panel);border-radius:8px}
-#add label{flex:1 1 200px;color:var(--soft);font-size:.9062rem}#add input{display:block;width:100%;margin-top:5px;font-size:1rem}#add [type=date]{-webkit-appearance:none;appearance:none;display:flex;align-items:center}
+#add label{flex:1 1 200px;color:var(--soft);font-size:.9062rem}#add input{display:block;width:100%;margin-top:5px;font-size:1rem}#add [type=date]{appearance:none;display:flex;align-items:center}
 #hints{align-items:center;display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
 #hints button{min-height:36px;font-size:.9062rem}
 ul{list-style:none;margin:0;padding:0;background:var(--panel);border-radius:8px;overflow:hidden}
 #list:empty{min-height:100vh}
-li{display:grid;grid-template-columns:6em minmax(0,1fr) auto;gap:4px 18px;padding:12px 18px;border-top:1px solid var(--line);align-items:start;content-visibility:auto;contain-intrinsic-size:auto 95px}
+li{display:grid;grid-template-columns:6em minmax(0,1fr) auto;gap:4px 18px;padding:10px 18px;line-height:1.35;border-top:1px solid var(--line);align-items:start;content-visibility:auto;contain-intrinsic-size:auto 62px}
 li:first-child{border-top:0}
-li.sub{padding-left:40px;background:color-mix(in srgb,var(--bg) 45%,var(--panel))}
+li.sub{background:color-mix(in srgb,var(--bg) 45%,var(--panel))}
 h2{font:inherit;margin:0}
 .tier{font-weight:700;font-size:.875rem;padding-top:3px}
 .tier.strong{color:var(--red)}.tier.long{color:var(--soft);font-weight:500}
-h2 a{color:inherit;font-weight:700;font-size:1.0625rem;text-decoration-thickness:1px;text-underline-offset:3px;overflow-wrap:anywhere}
-h2 a:hover{color:var(--red)}
-.co{font-weight:500;overflow-wrap:anywhere}
-.link{min-height:0;padding:0;border:0;background:none;text-decoration:underline;text-underline-offset:3px;color:var(--soft);font-size:.9062rem}
+h2 a{color:inherit;font-weight:700;font-size:1.0625rem;text-decoration-thickness:1px;text-decoration-color:var(--edge);text-underline-offset:3px;overflow-wrap:anywhere}
+h2 a:hover{color:var(--red);text-decoration-color:currentColor}
+.co{color:var(--soft);overflow-wrap:anywhere}.co b{font-weight:500;color:var(--ink)}
+.link{min-height:0;padding:0;border:0;background:none;text-decoration:underline;text-underline-offset:3px;font-size:.9062rem}
 .meta{color:var(--soft);font-size:.9062rem;overflow-wrap:anywhere}
 .meta b{color:var(--ink)}
 .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-right:7px;vertical-align:2px}
@@ -85,37 +88,29 @@ h2 a:hover{color:var(--red)}
 .same button{min-height:34px;font-size:.9062rem}
 .closed h2 a{text-decoration:line-through;color:var(--soft)}
 .note summary{cursor:pointer;color:var(--soft);font-size:.9062rem;padding:4px 0;overflow-wrap:anywhere}
-.note.due summary{color:var(--red);font-weight:700}
+.note.due summary{color:var(--ink)}.note.due summary b{color:var(--red)}
 .note[open] summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.note textarea{display:block;width:100%;font-size:1rem;padding:8px 10px;margin:4px 0 8px;resize:vertical}
-.note input{font-size:1rem}
+.note textarea{display:block;width:100%;padding:8px 10px;margin:4px 0 8px;resize:vertical}
+.note input{font-size:1rem;margin-left:6px}
 li.empty{display:block;padding:44px 18px;text-align:center;color:var(--soft)}
 #end{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:18px 0}
 #toast{position:fixed;z-index:9;left:50%;translate:-50%;bottom:14px;width:max-content;max-width:min(640px,calc(100vw - 24px));background:var(--fill);color:var(--onfill);border-radius:8px;box-shadow:0 6px 24px #0005}
 #toast:not(:empty){display:flex;gap:8px;align-items:center;padding:8px 8px 8px 16px}
 #toast span{overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-#toast button{flex:none;background:none;color:inherit;border-color:currentColor}
+#toast button{flex:none;background:none;border-color:currentColor}
 footer{color:var(--soft);font-size:.9062rem;padding:26px 0 90px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
-footer button{min-height:38px;font-size:.9062rem}
+footer button{color:var(--ink);min-height:38px}
 footer a{color:inherit}
 /* One red for what needs attention: strong fits, new jobs, follow-ups due. Everything else is ink or grey. */
-:root{--v:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23161412' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E")}
-@media(prefers-color-scheme:dark){:root{--v:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23f1ede7' stroke-width='2'%3E%3Cpath d='m1 1 5 5 5-5'/%3E%3C/svg%3E")}}
-@media not (forced-colors:active){select{appearance:none;-webkit-appearance:none;background:var(--panel) var(--v) no-repeat right 11px center;padding-right:32px}.acts select{width:9em;padding-right:28px}}
+@media not (forced-colors:active){select,.pick summary{appearance:none;background:var(--panel) var(--v) no-repeat right 11px center;padding-right:32px}.pick summary::after{display:none}.acts select{width:9em;padding-right:28px}}
 nav .due{color:var(--red);font-weight:700}nav [aria-current] .due{color:inherit}
-.bar .main{background:var(--panel);color:var(--ink);border-color:var(--ink)}
-li{line-height:1.35;padding-block:10px;contain-intrinsic-size:auto 62px}
-h2 a{text-decoration-color:var(--edge)}h2 a:hover{text-decoration-color:currentColor}
-.co{font-weight:400;color:var(--soft)}.co b{font-weight:500;color:var(--ink)}
 .meta.mark{color:var(--ink)}
 :is(.acts,.same)>:is(button,select){border-color:var(--line)}li:hover :is(.acts,.same)>:is(button,select){border-color:var(--edge)}
-.pick summary{line-height:1.5}
-.note.due summary{color:var(--ink);font-weight:400}.note.due summary b{color:var(--red)}
-li.sub{padding-left:18px}li.sub .tier{opacity:0}
+li.sub .tier{opacity:0}
 #tabs:has(:is(#tab-new,#tab-filtered)[aria-current])~#list .dot{display:none}
 @media(min-width:42.5625em){.dot{margin-left:-15px}}
 @media(min-width:42.5625em) and (max-width:56.25em){li{grid-template-columns:4.375em minmax(0,1fr) auto;column-gap:16px;contain-intrinsic-size:auto 84px}.acts{flex-wrap:wrap;max-width:275px}}
-@media(min-width:68.75em){.chips{gap:6px 10px}.chips fieldset{gap:6px}.chips label{padding:0 8px;min-height:38px;font-size:.9062rem;gap:6px}#size .tag,#age .tag{display:none}}
+@media(min-width:42.5625em) and (min-height:31.3125em){.chips{gap:6px clamp(10px,8vw - 82px,20px)}.chips fieldset{gap:6px}.chips label{padding:0 8px;min-height:38px;font-size:.9062rem;gap:6px}#size .tag,#age .tag{display:none}}
 @media(max-width:42.5em),(max-height:31.25em){
 html{scroll-padding-top:4rem}
 header{padding-top:12px}nav{margin-top:8px}
@@ -123,22 +118,22 @@ header{padding-top:12px}nav{margin-top:8px}
 .tools:has(#fold[aria-expanded=true]:not([hidden])){z-index:10}
 .tools.away:not(:focus-within){transform:translateY(-101%)}
 #q{flex:1 1 0;text-overflow:ellipsis}
-#fold{display:block;flex:none;min-width:92px;padding:0 12px;line-height:1.2;font-weight:700}
+#fold{display:block;flex:none;min-width:92px;line-height:1.2;font-weight:700}
 #fold small{display:block;font-size:.8125rem;font-weight:400;color:var(--soft)}
 #sheet{display:flex;flex-wrap:wrap;gap:8px;position:absolute;top:100%;left:0;right:0;max-height:calc(100vh - max(68px,3rem));max-height:calc(100dvh - max(68px,3rem));overflow-y:auto;overscroll-behavior:contain;padding:12px;background:var(--bg);border:1px solid var(--ink);border-radius:6px;box-shadow:0 10px 28px #0003}
 main:has(#fold[aria-expanded=false]:not([hidden])) #sheet{display:none}
 main:has(#fold[hidden]) #sheet{position:static;padding:0;border:0;box-shadow:none;overflow:visible}
 main:has(#fold[aria-expanded=true]:not([hidden])) .tools~*{pointer-events:none}
 #sheet .pick{flex:1 1 100%}.pick summary{max-width:none}
-.pick div{position:static;max-width:none;max-height:none;border-width:0 0 1px;border-radius:0;box-shadow:none;background:none}
+.pick div{position:static;width:auto;max-width:none;max-height:none;border-width:0 0 1px;border-radius:0;box-shadow:none;background:none}
 #sheet #sort{flex:1 1 auto}
 .bar{margin-bottom:8px;gap:12px;min-height:44px}#count{flex:1 1 4.5em;font-size:.875rem;line-height:1.35}.bar .main{flex:none;font-size:.9375rem}
 .wide{display:none}
 }
 @media(max-width:42.5em){
-h1{font-size:clamp(1.375rem,6.4vw,1.875rem)}#sub{font-size:.875rem;margin-top:2px}nav button{padding:0 11px}.tag{width:100%}
-li{grid-template-columns:minmax(0,1fr);padding:10px 14px;gap:1px 10px;contain-intrinsic-size:auto 119px}li.sub{padding-left:26px}
-.tier{padding:0;font-size:.8438rem}h2 a{font-size:1rem}h2{line-height:1.35}.co{font-size:.9375rem}.meta{font-size:.8438rem}
+h1{font-size:clamp(1.375rem,6.4vw,1.875rem)}#sub{font-size:.875rem;margin-top:2px}#warn{width:100%;justify-content:space-between}nav button{padding:0 11px}.tag{width:100%}
+li{grid-template-columns:minmax(0,1fr);padding:10px 14px;gap:1px 10px;contain-intrinsic-size:auto 119px}li.sub{padding-left:26px}li.sub .tier{position:absolute;clip-path:inset(50%)}
+.tier{padding:0;font-size:.8438rem}h2 a{font-size:1rem}.co{font-size:.9375rem}.meta{font-size:.8438rem}
 .acts{margin-top:8px}.acts select{flex:1}
 /* Unmarked rows: a column of buttons from the top of the row, so after Hide the next row's Hide is under the same thumb. */
 li:has(>.quick){grid-template:auto 1fr/minmax(0,1fr) max(72px,3.5rem);padding-right:6px}
@@ -149,8 +144,7 @@ li:hover .quick>:is(select,button){border-color:transparent}
 #toast.brief{left:8px;right:max(88px,3.5rem + 16px);translate:none;width:auto;font-size:.875rem}#toast.brief:not(:empty){padding:4px 4px 4px 12px;gap:4px}
 }
 @media(prefers-reduced-motion:reduce){.tools{transition:none}}
-@media(pointer:coarse){button:not(.link),select,#q,.pick summary,.pick label,.chips label,.acts select,.acts button,.same button,#warn button,#hints button,.bar .main,#toast button,footer button{min-height:44px}#toast button{min-width:44px}h2 a{position:relative;padding-block:12px}.note summary{padding:10px 0}.link{padding:8px 4px}.acts select{font-size:1rem}button,select,summary,label{touch-action:manipulation}}
-@media(max-width:42.5em){#warn{width:100%;justify-content:space-between}}
+@media(pointer:coarse){button:not(.link),select,#q,.pick summary,.pick label,.chips label,.acts select,#warn button,#hints button,.bar .main{min-height:44px}#toast button{min-width:44px}h2 a{position:relative;padding-block:12px}.note summary{padding:10px 0}.link{padding:8px 4px}.acts select{font-size:1rem}button,select,summary,label{touch-action:manipulation}}
 @media(forced-colors:active){#toast:not(:empty){border:2px solid}.dot,nav button[aria-current]{forced-color-adjust:none;background:Highlight;color:HighlightText}}
 </style>
 </head>
@@ -198,11 +192,14 @@ li:hover .quick>:is(select,button){border-color:transparent}
 {
 const $=id=>document.getElementById(id), DAY=864e5, HOUR=36e5, PAGE=60;
 const TIER={strong:'Strong fit',realistic:'Realistic',long:'Long shot'}, MIDDLE={strong:80,realistic:50,long:20};
-const STAT={saved:'Saved',applied:'Applied',interviewing:'Interviewing',rejected:'Closed out',no:'Not interested'};
+const STAT={saved:'Saved',applied:'Applied',interviewing:'Interviewing',rejected:'Closed out',no:'Hidden'};
 const el=(t,c,s)=>{const e=document.createElement(t);if(c)e.className=c;if(s!=null)e.textContent=s;return e};
 const button=(text,f,act)=>{const b=el('button','',text);b.onclick=f;if(act)b.dataset.act=act;return b};
 const wide=t=>el('span','wide',t); // left out on phones
 const num=(n,one)=>n.toLocaleString()+(one?' '+one+(n===1?'':'s'):'');
+// Remembers the answer for each text it is given.
+const memo=f=>{const m=new Map();return k=>{if(!m.has(k))m.set(k,f(k));return m.get(k)}};
+const download=(name,type,text)=>{const a=el('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)};
 const safe=u=>/^https?:\/\//i.test(u)?u:'#';
 
 // Dates. The data stores UTC times; people read local days. T00:00Z means only a date was known.
@@ -211,6 +208,7 @@ const today=()=>iso(new Date());
 const timed=s=>/T(?!00:00Z)/.test(s);
 const day=s=>timed(s)?iso(new Date(s.replace(/Z$/,':00Z'))):(s||'').slice(0,10);
 const posted=j=>j.posted&&timed(j.seen)&&j.posted>day(j.seen)?day(j.seen):j.posted;
+const monthDay=s=>new Date(s+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
 const ago=s=>{if(!s||typeof s!=='string')return'';const [y,m,d]=day(s).split('-').map(Number),t=new Date();const n=Math.round((new Date(t.getFullYear(),t.getMonth(),t.getDate())-new Date(y,m-1,d))/DAY);return n<=0?'today':n===1?'yesterday':n<30?n+' days ago':new Date(y,m-1,d).toLocaleDateString('en-US',{month:'short',day:'numeric',year:y===t.getFullYear()?undefined:'numeric'})};
 
 // What this browser remembers. Never change the meaning of existing keys: old backups and old open tabs use them.
@@ -227,12 +225,12 @@ const readList=k=>{const v=read(k);return Array.isArray(v)?v.filter(x=>typeof x=
 // Files and storage can hold anything, so drop known fields of the wrong type; unknown ones stay.
 const heal=o=>{for(const t of Object.values(o))if(isObj(t)){for(const k of ['on','applied','opened','closed','follow'])if(k in t&&!(typeof t[k]==='string'&&/^\d{4}-\d\d-\d\d/.test(t[k])))delete t[k];if('note' in t&&typeof t.note!=='string')delete t.note}return o};
 const readObj=k=>{const v=read(k);return isObj(v)?k==='jt.ui'?v:heal(v):{}};
-let damaged=false;
+let damaged=false, unread={}; // unread: marks that could be neither read nor copied aside, so nothing may save over them until a restore
 const stuck=new Set(); // keys whose last save failed: memory is then newer than storage
-const save=(k,v)=>{const had=stuck.size;let ok=true;try{localStorage.setItem(k,JSON.stringify(v));stuck.delete(k)}catch{stuck.add(k);ok=false}if(!had!==!stuck.size)queueMicrotask(notices);return ok};
+const save=(k,v)=>{const had=stuck.size;let ok=true;try{if(unread[k])throw 0;localStorage.setItem(k,JSON.stringify(v));stuck.delete(k)}catch{stuck.add(k);ok=false}if(!had!==!stuck.size)queueMicrotask(notices);return ok};
 let mine=readObj('jt.status'), track=readObj('jt.track'), ui=readObj('jt.ui'), left=new Set(), leftAt=0, seenAt, auto=false; // leftAt counts changes to left
 // Unreadable marks are copied aside before anything can overwrite them.
-for(const k of ['jt.status','jt.track'])try{const raw=localStorage.getItem(k);if(raw&&raw!=='null'&&!isObj(read(k))){damaged=true;localStorage.setItem(k+'.bad',raw)}}catch{}
+for(const k of ['jt.status','jt.track'])try{const raw=localStorage.getItem(k);if(raw&&raw!=='null'&&!isObj(read(k))){damaged=unread[k]=true;localStorage.setItem(k+'.bad',raw);delete unread[k]}}catch{}
 function readSeen(){
   if(['jt.left','jt.for','jt.auto','jt.seen'].some(k=>stuck.has(k)))return;
   const v=read('jt.seen'), own=read('jt.for')===v;if(isTime(v))seenAt=v;
@@ -245,12 +243,14 @@ if(!seenAt)setSeen(new Date(Date.now()-7*DAY).toISOString().slice(0,16)+'Z',[],t
 // Another tab may have saved since this one loaded, so read again before every change.
 const latest=()=>{if(!stuck.has('jt.status'))mine=readObj('jt.status');if(!stuck.has('jt.track'))track=readObj('jt.track')};
 const store=()=>{const a=save('jt.status',mine),b=save('jt.track',track);return a&&b};
+const setTrack=(id,t)=>{if(Object.keys(t).length)track[id]=t;else delete track[id]};
+const markedAfter=ids=>save('jt.after',[...new Set([...readList('jt.after'),...ids])]);
 const extras=g=>JSON.stringify(g.map(j=>track[j.id]));
 // Editing a note changes its row in place, so sign that row again, unless it was already out of date.
 const note=(id,o)=>{
   latest();const own=[...made.values()].filter(m=>m.g.some(j=>j.id===id)), ok=own.map(m=>m.x===extras(m.g));
-  const t={...track[id],...o};for(const k in t)if(!t[k])delete t[k];if(Object.keys(t).length)track[id]=t;else delete track[id];save('jt.track',track);
-  if(!('opened' in o)&&backedOn())save('jt.after',[...new Set([...readList('jt.after'),id])]);
+  const t={...track[id],...o};for(const k in t)if(!t[k])delete t[k];setTrack(id,t);save('jt.track',track);
+  if(!('opened' in o)&&backedOn())markedAfter([id]);
   own.forEach((m,i)=>{m.x=ok[i]?extras(m.g):''});
 };
 const due=id=>!!track[id]?.follow&&track[id].follow<=today()&&['saved','applied','interviewing'].includes(mine[id]?.s);
@@ -265,13 +265,11 @@ const plain=s=>s.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().
 const US='AL Alabama,AK Alaska,AZ Arizona,AR Arkansas,CA California,CO Colorado,CT Connecticut,DC District of Columbia,DE Delaware,FL Florida,GA Georgia,HI Hawaii,ID Idaho,IL Illinois,IN Indiana,IA Iowa,KS Kansas,KY Kentucky,LA Louisiana,ME Maine,MD Maryland,MA Massachusetts,MI Michigan,MN Minnesota,MS Mississippi,MO Missouri,MT Montana,NE Nebraska,NV Nevada,NH New Hampshire,NJ New Jersey,NM New Mexico,NY New York,NC North Carolina,ND North Dakota,OH Ohio,OK Oklahoma,OR Oregon,PA Pennsylvania,RI Rhode Island,SC South Carolina,SD South Dakota,TN Tennessee,TX Texas,UT Utah,VT Vermont,VA Virginia,WA Washington,WV West Virginia,WI Wisconsin,WY Wyoming'.split(',').map(s=>[s.slice(0,2),s.slice(3)]);
 const STATES=US.filter(([c])=>c!=='DC'), CODE=new Map(STATES.flatMap(([c,n])=>[[c,c],[n,c]])), ST=[...CODE.keys()].sort((a,b)=>b.length-a.length).join('|');
 const LEAD=new RegExp(`^(?:(?:USA?|United States)(?: - |, |-| )(?=(?:${ST})\\b)|(?=[A-Z]{2}\\b|[A-Za-z ]+ - ))(${ST})(?: - |, |-)([^,\\d]+)$`), TAIL=new RegExp(`^(.+)(?:, | - )(${ST})$`);
-const CC=[...CODE.values()].filter((c,i,a)=>a.indexOf(c)===i).join('|');
+const CC=STATES.map(s=>s[0]).join('|');
 const CODED=new RegExp(`^USA?(?: - | \\| |[ |._-]|, )(${CC})(?: - | \\| |[ |._-]|, )([A-Za-z][A-Za-z.' ]*[A-Za-z])(?=$|[-|._,(]| [-|(]| \\d)`);
 const ENDS=new RegExp(`, (?:US-(?=[A-Z]{2}$)|(?=[A-Z][a-z]+(?: [A-Z][a-z]+)? \\())(${ST})(?: \\([A-Z]{2}\\))?$`), TWICE=new RegExp(`,? (${CC}), \\1$`), BARE=new RegExp(`^([A-Z][a-z.]+(?: [A-Z][a-z]+){0,2}) (${CC})$`), STREET=new RegExp(`^.*\\d.*, ([A-Z][A-Za-z. ]+), (${CC}),? \\d{5}$`);
 const calm=s=>/[a-z]/.test(s)||s.length<5?s:s.toLowerCase().replace(/(^|[^a-z'])([a-z])/g,(m,a,b)=>a+b.toUpperCase());
-const tidyMemo=new Map();
-const tidy=raw=>{if(!tidyMemo.has(raw))tidyMemo.set(raw,tidied(raw));return tidyMemo.get(raw)};
-function tidied(raw){
+const tidy=memo(raw=>{
   let s=raw.replace(/\s+/g,' ').replace(/ ?,(?=\S)/g,', ').trim().replace(/^United States of America(?: - |, )/,''),m,p;
   if((m=s.replace(/~.*/,'').match(CODED))&&!/remote|virtual|working at|^(DC|Office)\b/i.test(m[2]))return calm(m[2].trim())+', '+m[1];
   if(/remote|working at home/i.test(s))return /^(remote|(remote( in)?[ ,-]+)?(usa?|united states( of america)?)([ ,-]+remote)?)$/i.test(s)&&/u/i.test(s)?'Remote (US)':s;
@@ -282,14 +280,12 @@ function tidied(raw){
   if((m=s.match(LEAD))&&!CODE.has(m[2])&&!/^(DC|ON|Pune|Hybrid|Clarkson|Edmonton|Bogota|Medellin|Bangalore|Petah Tikva)\b/i.test(m[2]))return calm(m[2])+', '+CODE.get(m[1]);
   if((m=s.match(TAIL))&&!/^([A-Z]{2}$|London|Paris)/.test(m[1]))return (calm(m[1])+', '+CODE.get(m[2])).replace(/,? US(?=, )/,'').replace(TWICE,', $1');
   return /^[A-Z]{3,}(?: [A-Z]{3,})*$/.test(s)&&s.length>4?calm(s):s;
-}
+});
 // Titles as shown and folded, without job numbers, stray spaces and capitals. Search and saved copies keep the raw text.
-const nameMemo=new Map();
-const nameOf=raw=>{if(!nameMemo.has(raw))nameMemo.set(raw,named(raw)||raw);return nameMemo.get(raw)};
-function named(raw){
+const nameOf=memo(raw=>{
   const s=raw.replace(/\s+/g,' ').replace(/ ,/g,',').replace(/ ?\((?:#|REQ|R|Job )[#-]*\d{3,}\)/g,'').replace(/(?: ?[-–|] ?(?:#|R|JobID-)?(?!20[23]\d\b)\d{3,8}(?:\.\d+)?)+(?=$| [-–|] )/,'').replace(/^(?!20[23]\d)\d{4,8} (?=[A-Z])/,'').replace(/^[* ]+|[ ,|–-]+$/g,'');
-  return /[a-z]/.test(s)?s:s.replace(/\p{Lu}{4,}|\b(?:AND|FOR|THE|OF|IN|TO)\b/gu,w=>/^(ASIC|FPGA|VLSI|HVAC|SCADA|CMOS|RTOS|NASA)$/.test(w)?w:w.length<4?w.toLowerCase():w[0]+w.slice(1).toLowerCase()).replace(/\bCO-OP\b/g,'Co-op');
-}
+  return (/[a-z]/.test(s)?s:s.replace(/\p{Lu}{4,}|\b(?:AND|FOR|THE|OF|IN|TO)\b/gu,w=>/^(ASIC|FPGA|VLSI|HVAC|SCADA|CMOS|RTOS|NASA)$/.test(w)?w:w.length<4?w.toLowerCase():w[0]+w.slice(1).toLowerCase()).replace(/\bCO-OP\b/g,'Co-op'))||raw;
+});
 // The part of a graduation quote that says when.
 const when=g=>{const s=g.replace(/^[\s\uFEFF,;:·*•)\]-]+/,'');if(s.length<=90)return s;const end=g.length>=220?'…':'';const m=[...s.matchAll(/\b(?:(?:(?:\w+ not|cannot|\w+n['’]t) (?:be |have |yet )*)?(?:with )?(?:an? |your |their )?(?:(?:expected|anticipated|planned|projected) )?(?:graduat\w+|completion|degree completion))/gi)].filter(x=>/20[2-3]\d/.test(s.slice(x.index))).pop();return (m&&m.index>25?'…'+s.slice(m.index):s)+end};
 
@@ -297,18 +293,18 @@ const when=g=>{const s=g.replace(/^[\s\uFEFF,;:·*•)\]-]+/,'');if(s.length<=90
 const has=(j,...ts)=>(j.term||[]).some(t=>ts.includes(t));
 const NAMED=['Summer 2027','2027','Fall 2027','Spring 2028','Winter 2028','Spring 2027','Winter 2027'];
 const where=j=>(j.loc||[]).join(' ; ');
-const texas=s=>/\bTX\b|texas|\baustin\b|round rock|cedar park/i.test(s)||s.split(' ; ').some(l=>/^(houston|dallas|plano|fort worth|san antonio)( headquarters)?(, (usa?|united states.*))?$/i.test(l));
+const texas=s=>/\bTX\b|texas|\baustin\b|round rock|cedar park/i.test(s)||s.split(' ; ').some(l=>/^(houston|dallas|plano|fort worth|san antonio|richardson|irving|bastrop)( headquarters| office)?(, (usa?|united states.*))?$/i.test(l));
 const FILTERS={
-  tier:{name:'Fit',all:'Any fit',opts:[['strong','Strong fit',j=>j.tier==='strong'],['realistic','Realistic',j=>j.tier==='realistic'],['long','Long shot',j=>j.tier==='long']]},
+  tier:{name:'Fit',all:'Any fit',opts:Object.entries(TIER).map(([k,name])=>[k,name,j=>j.tier===k])},
   area:{name:'Role type',all:'All role types',opts:[]},
-  loc:{name:'Location',all:'Anywhere in the US',opts:[['austin','Austin area',j=>/\baustin\b|round rock|cedar park|pflugerville|georgetown, tx|bastrop|leander, (tx|texas)|taylor, (tx|texas)/i.test(where(j))],['texas','Texas',j=>texas(where(j))],['remote','Remote',j=>/remote/i.test(where(j))]]},
+  loc:{name:'Location',all:'Anywhere in the US',opts:[['austin','Austin area',j=>/\baustin\b|round rock|cedar park|pflugerville|bastrop|(leander|taylor|georgetown|briggs), (tx|texas)/i.test(where(j))],['texas','Texas',j=>texas(where(j))],['remote','Remote',j=>/remote(?! sens)/i.test(where(j)+' '+j.title)]]},
   term:{first:['su27','none'],opts:[['su27','Summer 2027',j=>has(j,'Summer 2027','2027')],['fa27','Fall 2027',j=>has(j,'Fall 2027')],['sp28','Spring 2028',j=>has(j,'Spring 2028','Winter 2028')],['sp27','Spring 2027',j=>has(j,'Spring 2027','Winter 2027')],['later','Later',j=>(j.term||[]).some(t=>!NAMED.includes(t))],['none','Not stated',j=>!j.term?.length]]},
   size:{opts:[['big','Big names',j=>isBig(j.company)]]},
 };
 const picked=Object.fromEntries(Object.keys(FILTERS).map(id=>[id,new Set()]));
 const pass=(id,j)=>!picked[id].size||FILTERS[id].opts.some(([k,,f])=>picked[id].has(k)&&f(j));
-let bigExact=new Set(),bigStart=[];const bigMemo=new Map();
-function isBig(c){if(!bigMemo.has(c)){const n=plain(c||'');bigMemo.set(c,bigExact.has(n)||bigStart.some(b=>n===b||n.startsWith(b+' ')))}return bigMemo.get(c)}
+const bigExact=new Set(),bigStart=[];
+const isBig=memo(c=>{const n=plain(c||'');return bigExact.has(n)||bigStart.some(b=>n===b||n.startsWith(b+' '))});
 
 // The Cornell list links to LinkedIn or Indeed, so nothing confirms its jobs are still open. Of similar jobs
 // Simplify tracks, about 1 in 5 is still open after 60 days, so older ones are hidden unless asked for.
@@ -322,24 +318,22 @@ const age=()=>{staleBefore=iso(new Date(Date.now()-STALE_DAYS*DAY));aged=kept('a
 const current=j=>ui.old||!aged.has(j)||marked.has(j);
 
 // Search matches the start of words; words of one or two letters must match whole. Quotes search a phrase.
-const ALIAS={ti:'texas instruments',amd:'advanced micro devices',adi:'analog devices',gm:'general motors',hp:'hewlett packard',hpe:'hewlett packard enterprise',att:'at&t',jpl:'jet propulsion',apl:'applied physics',ut:'university of texas',sf:'san francisco',nyc:'new york city|new york ny|new york new york|manhattan|brooklyn',ml:'machine learning',ee:'electrical',ece:'electrical',pcb:'printed circuit',coop:'co op'};
-const SKIP=new Set(['&','in','at','for','of','the']);
+const ALIAS={ti:'texas instruments',amd:'advanced micro devices',adi:'analog devices',gm:'general motors',hp:'hewlett packard',hpe:'hewlett packard enterprise',att:'at&t',jpl:'jet propulsion',apl:'applied physics',ut:'university of texas',sf:'san francisco',nyc:'new york city',internship:'intern',internships:'intern',la:'los angeles',dfw:'dallas|fort worth',st:'saint',saint:'st',ft:'fort',fort:'ft',27:'2027',28:'2028',ml:'machine learning',ai:'artificial intelligence',ee:'electrical',ece:'electrical',pcb:'printed circuit',rf:'rfic|radio frequency',ic:'integrated circuit',dsp:'digital signal',qa:'quality assurance',swe:'software engineer',rtx:'raytheon',raytheon:'rtx','p&g':'procter & gamble','j&j':'johnson & johnson','r&d':'research & development'};
+const SKIP=new Set(['&','in','at','for','of','the','job','jobs']);
 // US.GA.Atlanta and Smith+Nephew are separate words; c++ and U.S. are not.
-const words=s=>plain((s||'').replace(/\.(?=[A-Za-z]{4}|\d{3})|\+(?=[A-Za-z]{2})/g,' ')).replace(/\band\b/g,'&');
+const words=s=>plain((s||'').replace(/\.(?=[A-Za-z]{4}|\d{3})|\+(?=[A-Za-z]{2})/g,' ')).replace(/\band\b/g,'&').replace(/\bco ?ops?\b/g,'coop');
 const CODES=US.map(([c,n])=>[c.toLowerCase(),words(n),RegExp((c==='LA'?', ?':'(?:^|[^A-Za-z])')+c+'(?![A-Za-z])')]);
-const placeMemo=new Map(),hayMemo=new WeakMap();
-function place(l){
-  if(!placeMemo.has(l)){let p=words(l);for(const [k,name,re] of CODES){if(re.test(l))p+=' '+name;else if(` ${p} `.includes(` ${name} `))p+=' '+k}placeMemo.set(l,p)}
-  return placeMemo.get(l);
-}
+const TOWN={SF:'San Francisco, CA',LA:'Los Angeles, CA',NYC:'New York, NY'};
+const place=memo(l=>{let p=words(TOWN[l]||l)+' | '+words(tidy(l));if(/\bnew york (city|ny|new york)\b|^new york\b(?! state)|nyc|manhattan|brooklyn/.test(p))p+=' | new york city';for(const [k,name,re] of CODES){if(re.test(l))p+=' '+name;else if(` ${p} `.includes(` ${name} `))p+=' '+k}return p});
+const hayMemo=new WeakMap();
 function hay(j){
-  if(!hayMemo.has(j))hayMemo.set(j,{text:' '+[words(j.title),words(j.company),...(j.loc||[]).map(place),words(j.area),...(j.term||[]).map(words),words(TIER[j.tier]),words(j.why),...(j.flags||[]).map(words)].join(' | ')+' ',name:words(j.title).replace(/ /g,'')+'|'+words(j.company).replace(/ /g,'')});
+  if(!hayMemo.has(j))hayMemo.set(j,{text:' '+[...new Set([j.title,nameOf(j.title)].map(words)),words(j.company),...(j.loc||[]).map(place),words(j.area),...(j.term||[]).map(words),words(TIER[j.tier]),words(j.why),...(j.flags||[]).map(words)].join(' | ')+' ',name:words(j.title).replace(/ /g,'')+'|'+words(j.company).replace(/ /g,'')});
   return hayMemo.get(j);
 }
 function searcher(raw){
   const need=[],rest=raw.replace(/["“”]([^"“”]*)["“”]?/g,(_,p)=>{p=words(p);if(p)need.push([p]);return ' '});
-  const ws=rest.split(/[\s,/]+/).map(words).filter(Boolean),keep=ws.filter(w=>!SKIP.has(w));
-  for(const w of keep.length||need.length?keep:ws)need.push([w,...(Object.hasOwn(ALIAS,w)?ALIAS[w].split('|'):[])]);
+  const ws=rest.replace(/\bco[ -]ops?\b/gi,'coop').split(/[\s,/]+/).map(words).filter(Boolean),keep=ws.filter(w=>!SKIP.has(w));
+  for(const w of keep.length||need.length?keep:ws)need.push([w,...(/...s$/.test(w)?[w.replace(/ies$/,'ys').slice(0,-1)+' ']:[]),...(Object.hasOwn(ALIAS,w)?ALIAS[w].split('|'):[])]);
   if(!need.length)return null;
   const starts=need.map(any=>any.map(w=>' '+w+(w.length<3?' ':'')));
   const joined=/["“”]/.test(raw)?'':words(raw).replace(/ /g,'');
@@ -350,7 +344,7 @@ let notes=new Set(); // ids whose note matches the search
 const noted=()=>{const w=' '+words(hitFor);notes=new Set(hit?Object.keys(track).filter(id=>track[id]?.note&&(' '+words(track[id].note)).includes(w)):[])};
 const found=j=>!hit||hit(j)||notes.size>0&&notes.has(j.id);
 
-const TABS=[['new','New',isNew],['all','All open',j=>!j.closed&&st(j)!=='no'],['saved','Saved'],['applied','Applied'],['interviewing','Interviewing'],['rejected','Closed out'],['no','Hidden'],['filtered','Filtered out']];
+const TABS=[['new','New'],['all','All open'],['saved','Saved'],['applied','Applied'],['interviewing','Interviewing'],['rejected','Closed out'],['no','Hidden'],['filtered','Filtered out']];
 const tracked=t=>t in STAT;
 // Marked jobs show no filters, and the filtered list has no fit and mostly past or unknown terms.
 const filtersOn=t=>tracked(t)?[]:t==='filtered'?['area','loc','size']:Object.keys(FILTERS);
@@ -362,11 +356,11 @@ function shape(j){
   for(const k of ['loc','term'])o[k]=Array.isArray(j[k])?j[k].filter(x=>typeof x==='string'):[];
   o.title=o.title||'Untitled job';return o;
 }
+// Marked or filtered-out jobs. within() gives the other two tabs.
 function pool(t){
   if(t==='filtered')return filtered||[];
   // Marked jobs come from your saved copy, so they stay even after a posting disappears.
-  if(tracked(t))return Object.entries(mine).filter(([,m])=>m?.s===t).map(([id,m])=>live.get(id)||{...shape(m.j),id,closed:track[id]?.closed,gone:!failed&&!m.j?.why&&!own(id)});
-  return within(t);
+  return Object.entries(mine).filter(([,m])=>m?.s===t).map(([id,m])=>live.get(id)||{...shape(m.j),id,closed:track[id]?.closed,gone:!failed&&!m.j?.why&&!own(id)});
 }
 // Filters, search and order change less often than marks, so their lists are kept and a click only re-reads the marks.
 const lists=new Map();
@@ -424,22 +418,22 @@ function setStatus(js,s,on=today()){
     if(was?.s==='applied')t.applied??=was.on;
     if(s==='applied')t.applied??=on;
     if(!s||s==='saved')delete t.applied;
-    if(Object.keys(t).length)track[id]=t;else delete track[id];
+    setTrack(id,t);
     if(s)mine[id]={s,on:today(),j:{title:j.title,company:j.company,loc:j.loc,url:j.url,posted:j.posted,seen:j.seen,tier:j.tier,area:j.area,term:j.term,...(j.why&&{why:j.why})}};
     else delete mine[id];
   }
   const after=js.map(j=>JSON.stringify(mine[j.id]));
-  if(backedOn()===today())save('jt.after',[...new Set([...readList('jt.after'),...js.map(j=>j.id)])]);
+  if(backedOn()===today())markedAfter(js.map(j=>j.id));
   store();draw(true);
   const what=s==='no'?'Hidden':s?STAT[s]:'Status cleared';
-  toast(js.length>1?`${what}: ${js.length} postings`:`${what}: ${js[0].title}`,()=>{
+  toast(`${what}: ${js.length>1?js.length+' postings':js[0].title}`,()=>{
     latest();
     before.forEach(([id,m,t],i)=>{
       if(JSON.stringify(mine[id])!==after[i])return; // changed again since, perhaps in another tab
       m?mine[id]=m:delete mine[id];
       // Notes written meanwhile stay; only the applied date goes back.
       const n={...track[id]};if(t?.applied)n.applied=t.applied;else delete n.applied;
-      if(Object.keys(n).length)track[id]=n;else delete track[id];
+      setTrack(id,n);
     });
     store();draw(true);
     [...$('list').children].find(l=>l.dataset.id===js[0].id)?.querySelector('select').focus({preventScroll:true});
@@ -451,7 +445,7 @@ const same=j=>plain(j.company||'')+'|'+plain(nameOf(j.title||''));
 function noteBox(j){
   const d=el('details','note'), sm=el('summary'), n=el('textarea'), f=el('input'), l=el('label','meta','Follow up on ');
   const say=()=>{const t=track[j.id]||{}, now=due(j.id);d.classList.toggle('due',now);
-    sm.replaceChildren(...now?[el('b','','Follow up now'),t.note?' · ':'']:[],[t.follow&&!now&&('Follow up '+new Date(t.follow+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})),t.note&&(t.note.length>120?t.note.slice(0,120)+'…':t.note)].filter(Boolean).join(' · ')||(now?'':'Add a note or follow-up date'))};
+    sm.replaceChildren(...now?[el('b','','Follow up now'),t.note?' · ':'']:[],[t.follow&&!now&&'Follow up '+monthDay(t.follow),t.note&&(t.note.length>120?t.note.slice(0,120)+'…':t.note)].filter(Boolean).join(' · ')||(now?'':'Add a note or follow-up date'))};
   n.rows=2;n.value=track[j.id]?.note||'';n.setAttribute('aria-label','Note for '+j.title);n.oninput=()=>{note(j.id,{note:n.value});say()};
   f.type='date';f.value=track[j.id]?.follow||'';f.onchange=()=>{note(j.id,{follow:f.value});say();tabs()};
   sm.dataset.act='note';l.append(f);d.append(sm,n,l);say();return d;
@@ -489,7 +483,7 @@ function row(j){
   mid.append(top,co);
   const p=posted(j), late=p&&isNew(j)&&new Date(day(j.seen))-new Date(p)>7*DAY;
   // closes is the last day to apply, when the posting names one.
-  const left=j.closes&&!j.closed?Math.round((new Date(j.closes+'T00:00Z')-new Date(today()+'T00:00Z'))/DAY):NaN, by=left>=0&&'Apply by '+(left?new Date(j.closes+'T12:00').toLocaleDateString('en-US',{month:'short',day:'numeric'}):'today');
+  const left=j.closes&&!j.closed&&['','saved'].includes(st(j))?Math.round((new Date(j.closes+'T00:00Z')-new Date(today()+'T00:00Z'))/DAY):NaN, by=left>=0&&'Apply by '+(left?monthDay(j.closes):'today');
   const ends=left<0?'Closing date has passed':left<8&&by;
   const bits=[j.area,own(j.id)?'Added by you':terms(j)||'Term not stated',!ends&&by,p?'Posted '+ago(p)+(late?', found '+ago(j.seen):''):j.seen&&['Found '+ago(j.seen),wide(' (no posting date)')],...(j.flags||[]).map(f=>f==='Clearance'?'Mentions active clearance':'May require U.S. person status'),j.src&&`via ${j.src} list`].filter(Boolean);
   const meta=el('div','meta'), state=j.closed?'No longer listed':j.gone?'No longer in the tracker':stale(j)?'Likely closed':'';
@@ -498,10 +492,10 @@ function row(j){
   if(state)meta.prepend(el('b','',state),' · ');
   mid.append(meta);
   if(j.why){const w=el('div','meta');w.append(el('b','','Filtered out: '+j.why));mid.append(w)}
-  if(j.grad){const g=el('div','meta','From the posting: “'+when(j.grad)+'”');g.title=j.grad;mid.append(g)};
+  if(j.grad){const g=el('div','meta','From the posting: “'+when(j.grad)+'”');g.title=j.grad;mid.append(g)}
   const mark=el('div','meta mark'), m=mine[j.id];
   const say=()=>{const t=track[j.id]||{}, twin=twins.get(same(j));
-    mark.textContent=m?.s?({interviewing:'Moved to Interviewing',no:'Hidden'}[m.s]||STAT[m.s]||m.s)+' '+ago(m.s==='applied'&&t.applied||m.on)+(t.applied&&m.s!=='applied'?' · Applied '+ago(t.applied):''):[t.opened&&'You viewed this '+ago(t.opened),twin&&`Same title here: ${(STAT[twin.s]).toLowerCase()} ${ago(twin.on)}`].filter(Boolean).join(' · ')};
+    mark.textContent=m?.s?({interviewing:'Moved to Interviewing',no:'Hidden'}[m.s]||STAT[m.s]||m.s)+' '+ago(m.s==='applied'&&t.applied||m.on)+(t.applied&&m.s!=='applied'?' · Applied '+ago(t.applied):''):[t.opened&&'You viewed this '+ago(t.opened),twin&&`Same title here: ${STAT[twin.s].toLowerCase()} ${ago(twin.on)}`].filter(Boolean).join(' · ')};
   say();mid.append(mark);
   if(m?.s&&m.s!=='no')mid.append(noteBox(j));
   let acts=actions(j);
@@ -554,7 +548,7 @@ function tabs(){
   nav.replaceChildren(...TABS.map(([k,name])=>{
     const n=k==='filtered'?null:tracked(k)&&!hit?Object.values(mine).filter(m=>m?.s===k).length:tracked(k)?pool(k).filter(found).length:within(k,true).filter(current).length;
     const late=tracked(k)?Object.keys(mine).filter(id=>mine[id]?.s===k&&due(id)&&(!hit||found(live.get(id)||{...shape(mine[id].j),id}))).length:0;
-    const b=button((n==null?name:`${name} ${num(n)}`),()=>{if(tab===k&&filteredState!=='error')return;tab=k;shown=PAGE;remember(true);show();say()});
+    const b=button(n==null?name:`${name} ${num(n)}`,()=>{if(tab===k&&filteredState!=='error')return;tab=k;shown=PAGE;remember(true);show();say()});
     if(late)b.append(' ',el('span','due',`(${late} due)`));b.id='tab-'+k;if(tab===k)b.setAttribute('aria-current','true');return b;
   }));
   if(had)$(had)?.focus({preventScroll:true});
@@ -598,7 +592,7 @@ function draw(stay){
   const fresh=within('new',false,false).filter(current), inView=within('new',true,false).filter(current), n=inView.length, strong=inView.filter(j=>j.tier==='strong').length;
   $('head').textContent=failed?'Couldn’t load the job list':n?`${num(n)} new ${n===1?'job':'jobs'}, ${num(strong)} strong`:fresh.length?'Nothing new with these filters':'You’re all caught up';
   $('seen').hidden=!n||!!hit||own;$('seen').replaceChildren('Mark ',wide(n<fresh.length?'these ':'all '),num(n),wide(' as'),' seen');
-  const d=backedOn(), late=unbacked(), told=$('warn').querySelector('span');if(told&&late)told.textContent=`${late} marks are not backed up. `;
+  const d=backedOn(), late=unbacked(), told=$('warn').querySelector('span');if(told)late?told.textContent=`${late===1?'1 mark is':late+' marks are'} not backed up. `:notices();
   $('kept').textContent='Statuses are saved only in this browser. '+(d?`Last backup ${ago(d)}${late?`, ${late} marked since`:''}.`:late?'Not backed up yet.':'');
   // Redrawing replaces the focused control, so put the keyboard back where it was.
   if(was&&document.activeElement!==on){
@@ -617,12 +611,13 @@ function hints(byFilters){
   const out=[], to=k=>()=>{const b=$('tab-'+k);b.focus({preventScroll:true});b.click()};
   if(hit)for(const [k,name] of TABS)if(k!==tab&&tracked(k)){const n=pool(k).filter(found).length;if(n)out.push(button(`${num(n)} in ${name}`,to(k)))}
   if(hit&&tab==='new'){const n=within('all').filter(current).length-within('new').filter(current).length;if(n>0)out.push(button(`${num(n)} in All open, not new`,to('all')))}
-  if(byFilters>0&&(hit||!total))out.push(button(`${num(byFilters)} more hidden by filters: show`,()=>{for(const id of filtersOn(tab)){ui[id]=[];build(id)}changed();$('q').focus({preventScroll:true})}));
-  if(hit&&!tracked(tab)&&tab!=='filtered'){const n=jobs.filter(j=>j.closed&&!st(j)&&found(j)).length;if(n)out.push(el('span','meta',`${num(n)} no longer listed`))}
+  if(byFilters>0&&(hit||!total))out.push(button(`${num(byFilters)} more if you clear filters`,()=>{for(const id of filtersOn(tab)){ui[id]=[];build(id)}changed();$('q').focus({preventScroll:true})}));
   if(hit&&tab!=='filtered'&&total<10)out.push(button('Look in Filtered out',to('filtered')));
+  if(hit&&!tracked(tab)&&tab!=='filtered'){const n=jobs.filter(j=>j.closed&&!st(j)&&found(j)).length;if(n)out.push(el('span','meta',`${num(n)} no longer listed`))}
   $('hints').replaceChildren(...out);$('hints').hidden=!out.length;
 }
 
+const sheetOpen=()=>$('fold').getAttribute('aria-expanded')==='true';
 function label(){
   for(const id in FILTERS){
     const f=FILTERS[id],p=picked[id];if(!f.all)continue;
@@ -632,7 +627,7 @@ function label(){
   const ids=filtersOn(tab);
   $('reset').hidden=!ids.length||(!ui.old||tab==='filtered')&&ids.every(k=>{const d=FILTERS[k].first||[];return picked[k].size===d.length&&d.every(x=>picked[k].has(x))});
   const on=ids.flatMap(id=>FILTERS[id].opts.filter(o=>picked[id].has(o[0])).map(o=>o[1]));if(ui.old&&ids.includes('term'))on.push('Likely closed shown');
-  const b=$('fold'), up=b.getAttribute('aria-expanded')==='true';b.hidden=!ids.length;
+  const b=$('fold'), up=sheetOpen();b.hidden=!ids.length;
   b.replaceChildren(up?'Done':'Filters',el('small','',up&&ready?num(total,'job'):on.length?on.length+' on':'None on'));
 }
 const changed=()=>{save('jt.ui',ui);shown=PAGE;if(ready)remember();draw();label();say();toTop()};
@@ -688,6 +683,7 @@ const bigReady=(async()=>{
 })();
 setTimeout(()=>{if(!ready)$('sub').textContent='Still loading. Jobs you marked are safe in this browser.'},1e4);
 let runs=0, landed=0;
+const typing=()=>!!document.activeElement?.closest?.('.note');
 async function load(){
   const run=++runs;
   let list;
@@ -697,12 +693,14 @@ async function load(){
     failed=ready=true;Object.keys(FILTERS).forEach(build);if(!tracked(tab))tab='saved';
     $('sub').textContent='Showing only the jobs you marked, which are safe in this browser. Refresh in a minute.';draw();$('say').textContent=$('head').textContent;return;
   }
-  while(document.activeElement?.closest?.('.note'))await new Promise(r=>setTimeout(r,500)); // someone is typing
+  list.sort(newestFirst);await new Promise(r=>setTimeout(r)); // a pause, so taps and scrolling get a turn
+  while(typing())await new Promise(r=>setTimeout(r,500));
   if(run<landed)return;landed=run; // a newer load already finished
   const first=!ready||failed;
   // Jobs that arrive above the reader's place were not read, so "above as seen" must leave them new.
   if(!first&&spot().id){for(const j of list)if(!live.has(j.id))arrived.add(j.id)}else arrived.clear();
-  jobs=list.sort(newestFirst);live=new Map(jobs.map(j=>[j.id,j]));failed=false;loadedAt=Date.now();filteredOld=true;
+  const top=spot().id, was=new Set(groups.slice(0,Math.max(0,groups.findIndex(x=>x.g[0].id===top))).flatMap(x=>x.g.map(j=>j.id)));
+  jobs=list;live=new Map(jobs.map(j=>[j.id,j]));failed=false;loadedAt=Date.now();filteredOld=true;
   newest=jobs.reduce((m,j)=>j.seen>m?j.seen:m,'');
   // Closed jobs leave the data after 45 days, so remember that they closed. Drop notes of postings only looked at.
   latest();let touched=false;
@@ -710,7 +708,7 @@ async function load(){
     const j=live.get(id), t={...track[id]};
     if(j){if(j.closed)t.closed=j.closed;else delete t.closed}
     if(m?.s==='applied'&&m.on)t.applied??=m.on;
-    if(Object.keys(t).length&&JSON.stringify(t)!==JSON.stringify(track[id])||track[id]?.closed&&!t.closed){track[id]=t;touched=true}
+    if(JSON.stringify(t)!==JSON.stringify(track[id]||{})){track[id]=t;touched=true}
   }
   for(const id in track)if(!mine[id]?.s&&!live.has(id)&&!track[id]?.note&&!track[id]?.applied&&!track[id]?.follow&&!(track[id]?.opened>=iso(new Date(Date.now()-60*DAY)))){delete track[id];touched=true}
   if(touched)save('jt.track',track);
@@ -722,9 +720,9 @@ async function load(){
     home=jobs.some(j=>isNew(j)&&picks(j,'new'))?'new':'all';
     const typed=$('q').value, went=chose;recall();if(went||typed&&typed!==$('q').value){tab=went||tab;$('q').value=typed;shown=PAGE;chose='';remember()}
     show();if(tab!=='filtered'||filtered)goTo(history.state);
-  }else{const at=spot();show();goTo(at);const i=at.id?groups.findIndex(x=>x.g[0].id===at.id):-1;if(i>=0){for(const x of groups.slice(i))for(const j of x.g)arrived.delete(j.id);tally()}}
+  }else{const at=spot();show();goTo(at);const i=at.id?groups.findIndex(x=>x.g[0].id===at.id):-1;if(i>=0){if(tab==='new')for(const x of groups.slice(0,i))for(const j of x.g)if(!was.has(j.id))arrived.add(j.id);for(const x of groups.slice(i))for(const j of x.g)arrived.delete(j.id);tally()}}
   try{const h=await get('health.json');health=isObj(h)?h:{};if(!isTime(health.updated))delete health.updated}catch{health={}}
-  const at=isTime(health.updated)?new Date(health.updated.replace('Z',':00Z')):null;
+  const at=health.updated?new Date(health.updated.replace('Z',':00Z')):null;
   $('sub').replaceChildren(at?`Updated ${at.toLocaleString('en-US',{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}`:'Couldn’t check when this list was last updated.',at&&health.ok?wide(` from ${num(health.ok)} company boards and 2 job lists`):'');
   notices();
   // Prepare search in small steps so the first keystroke is quick.
@@ -733,7 +731,7 @@ async function load(){
 
 // Another tab changed something, or this one was away a while. Don't redraw over a note being typed.
 let later=false;
-const refresh=()=>{later=!!document.activeElement?.closest?.('.note');if(!later)draw()};
+const refresh=()=>{later=typing();if(!later)draw()};
 // Wait for a click to finish: redrawing between press and release would lose it.
 let held=false;
 const settle=()=>setTimeout(()=>{if(later&&!held&&!document.activeElement?.matches?.('#list select'))refresh()});
@@ -747,34 +745,35 @@ addEventListener('storage',e=>{if(e.key&&!['jt.status','jt.track','jt.seen','jt.
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden){
     if(ready)remember(false,spot());
-  }else if((failed||ready&&Date.now()-loadedAt>HOUR)&&!document.activeElement?.closest?.('.note'))load();
+  }else if((failed||ready&&Date.now()-loadedAt>HOUR)&&!typing())load();
 });
 let rest;addEventListener('scroll',()=>{clearTimeout(rest);rest=setTimeout(()=>{if(ready&&filteredState!=='loading')remember(false,spot());if(arrived.size&&$('list').getBoundingClientRect().top>=0){arrived.clear();tally()}},400)},{passive:true});
-onpopstate=()=>{if(ready){recall();show();if(tab!=='filtered'||filtered)goTo(history.state)}};
+onpopstate=()=>{if(ready){sheet(false);recall();show();if(tab!=='filtered'||filtered)goTo(history.state)}};
 
 $('skip').onclick=()=>{$('list').focus()};
 $('sort').onchange=()=>{ui.sort=$('sort').value;changed()};
 $('old').onchange=()=>{ui.old=$('old').checked;changed()};
 $('reset').onclick=()=>{if(tab!=='filtered'){delete ui.old;$('old').checked=false}for(const id of filtersOn(tab)){delete ui[id];build(id)}changed();$($('fold').offsetParent?'fold':'q').focus({preventScroll:true})};
 const bar=$('q').parentNode, small=matchMedia('(max-width:42.5em),(max-height:31.25em)');
-const sheet=on=>{$('fold').setAttribute('aria-expanded',on);label();if(on&&$('sheet').getBoundingClientRect().bottom>innerHeight)scrollBy(0,bar.getBoundingClientRect().top)};
-bar.addEventListener('focusout',e=>{if(e.relatedTarget&&!bar.contains(e.relatedTarget)&&$('fold').getAttribute('aria-expanded')==='true')sheet(false)});
-$('fold').onclick=()=>sheet($('fold').getAttribute('aria-expanded')!=='true');
-document.addEventListener('click',e=>{if(!bar.contains(e.target)&&$('fold').getAttribute('aria-expanded')==='true')sheet(false)},true);
+const sheet=on=>{$('fold').setAttribute('aria-expanded',on);label();if(on)fit()};
+const fit=()=>{if($('sheet').getBoundingClientRect().bottom>innerHeight)scrollBy(0,bar.getBoundingClientRect().top)};
+bar.addEventListener('focusout',e=>{if(e.relatedTarget&&!bar.contains(e.relatedTarget)&&sheetOpen())sheet(false)});
+$('fold').onclick=()=>sheet(!sheetOpen());
+document.addEventListener('click',e=>{if(!bar.contains(e.target)&&sheetOpen())sheet(false)},true);
 document.querySelector('main').onclick=()=>{}; // iPhones send no click for a tap on plain text without this
 // Scrolling down hides the bar and scrolling up a little brings it back.
 let turn=0;addEventListener('scroll',()=>{
   const y=scrollY, away=bar.classList.contains('away');
-  if($('list').getBoundingClientRect().top>0||$('fold').getAttribute('aria-expanded')==='true'){bar.classList.remove('away');turn=y}
+  if($('list').getBoundingClientRect().top>0||sheetOpen()){bar.classList.remove('away');turn=y}
   else if(away?y>turn:y<turn)turn=y;
   else if(Math.abs(y-turn)>(away?40:8)){bar.classList.toggle('away');turn=y}
 },{passive:true});
 for(const d of document.querySelectorAll('.pick')){
-  d.ontoggle=()=>{if(!d.open)return;const x=d.lastElementChild;x.style.left=0;x.style.left=Math.min(0,document.documentElement.clientWidth-16-x.getBoundingClientRect().right)+'px';x.scrollIntoView({block:'nearest'})};
+  d.ontoggle=()=>{if(!d.open)return;const x=d.lastElementChild;x.style.left=0;x.style.left=Math.min(0,document.documentElement.clientWidth-16-x.getBoundingClientRect().right)+'px';x.scrollIntoView({block:'nearest'});if(small.matches)fit()};
   d.addEventListener('focusout',e=>{if(!small.matches&&e.relatedTarget&&!d.contains(e.relatedTarget))d.open=false});
 }
 document.addEventListener('click',e=>{if(!small.matches)for(const d of document.querySelectorAll('.pick[open]'))if(!d.contains(e.target))d.open=false});
-document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('fold').offsetParent&&$('fold').getAttribute('aria-expanded')==='true'){sheet(false);$('fold').focus();return}for(const d of document.querySelectorAll('.pick[open]')){d.open=false;d.querySelector('summary').focus()}});
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;if($('fold').offsetParent&&sheetOpen()){sheet(false);$('fold').focus();return}for(const d of document.querySelectorAll('.pick[open]')){d.open=false;d.querySelector('summary').focus()}});
 document.addEventListener('keydown',e=>{
   if(!(e.ctrlKey||e.metaKey)||e.shiftKey||e.altKey||e.key.toLowerCase()!=='z'||e.target.matches?.('textarea,input:not([type=checkbox])'))return;
   const b=$('toast').querySelector('[data-act=undo]');if(b){e.preventDefault();b.click()}
@@ -787,19 +786,18 @@ $('more').onclick=()=>{
   $('list').children[had]?.querySelector('a').focus({preventScroll:true});
 };
 function markSeen(part){
-  const was=[seenAt,[...left],auto], view=jobs.filter(j=>isNew(j)&&picks(j,'new')), done=new Set((part||view).filter(isNew).map(j=>j.id)), to=view.filter(j=>!done.has(j.id)).length, at=spot(), size=shown;
+  const was=[seenAt,[...left],auto], view=jobs.filter(j=>isNew(j)&&picks(j,'new')), done=new Set((part||view).filter(isNew).map(j=>j.id)), to=view.filter(j=>!done.has(j.id)).length, at=spot(), size=shown, late=[...arrived];
   const rest=jobs.filter(j=>isNew(j)&&!done.has(j.id)), told=rest.filter(current).length;
   // Another tab may know newer jobs than this one, so keep ids this tab can't judge.
   setSeen(newest>seenAt?newest:seenAt,[...rest.map(j=>j.id),...was[1].filter(id=>!live.has(id)||live.get(id).closed)],false);if(part){shown=PAGE;arrived.clear()}draw();
-  toast(`Marked ${num(done.size)} as seen.`+(to?` ${num(to)} to go.`:told?` ${num(told)} outside your filters ${told===1?'stays':'stay'} new.`:''),()=>{setSeen(...was);shown=size;draw();if(part)goTo(at);$(part?'page':'seen').focus({preventScroll:true})},part&&15e3);
+  toast(`Marked ${num(done.size)} as seen.`+(to?` ${num(to)} to go.`:told?` ${num(told)} outside your filters ${told===1?'stays':'stay'} new.`:''),()=>{setSeen(...was);shown=size;late.forEach(id=>arrived.add(id));draw();if(part)goTo(at);$(part?'page':'seen').focus({preventScroll:true})},part&&15e3);
   if(part){$('count').scrollIntoView();$('list').focus({preventScroll:true})}else $('toast').querySelector('button').focus({preventScroll:true});
 }
 $('seen').onclick=()=>markSeen();
 $('page').onclick=()=>markSeen(aboveJobs());
 function backUp(){
   latest();
-  const a=el('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({status:mine,seen:auto?null:seenAt,left:[...left],track})],{type:'application/json'}));
-  a.download=`job-statuses-${today()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
+  download(`job-statuses-${today()}.json`,'application/json',JSON.stringify({status:mine,seen:auto?null:seenAt,left:[...left],track}));
   const f=$('warn').contains(document.activeElement);
   save('jt.backup',today());save('jt.after',[]);notices();draw();if(f)$('q').focus({preventScroll:true});
 }
@@ -811,8 +809,7 @@ $('csv').onclick=()=>{
   const rows=Object.entries(mine).filter(([,m])=>m?.s&&m.s!=='no').map(([id,m])=>{const j=live.get(id)||shape(m.j), t=track[id]||{};return [STAT[m.s]||m.s,j.title,j.company,(j.loc||[]).map(tidy).join('; '),(j.term||[]).join('; '),t.applied||(m.s==='applied'?m.on:''),m.on,t.follow,t.closed,t.note,j.url]});
   if(!rows.length){toast('Nothing to export yet. Mark a job as Saved or Applied first.');return}
   rows.sort((a,b)=>desc(a[5]||'',b[5]||'')||desc(a[6]||'',b[6]||''));
-  const a=el('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+[['Status','Title','Company','Location','Term','Applied','Status changed','Follow up','Listing closed','Note','Link'],...rows].map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n'],{type:'text/csv'}));
-  a.download=`applications-${today()}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);
+  download(`applications-${today()}.csv`,'text/csv','\ufeff'+[['Status','Title','Company','Location','Term','Applied','Status changed','Follow up','Listing closed','Note','Link'],...rows].map(r=>r.map(cell).join(',')).join('\r\n')+'\r\n');
 };
 // Jobs found elsewhere. A link the tracker already lists marks that posting instead of making a second one.
 const web=u=>!u||/^https?:/i.test(u)?u:'https://'+u;
@@ -821,11 +818,11 @@ const bare=u=>{try{const x=new URL(u), n=/linkedin\.com$/.test(x.hostname)&&x.hr
   const q=k=>x.searchParams.get(k), jk=/(^|\.)indeed\.com$/.test(x.hostname)&&(q('vjk')||q('jk')), g=/^(job-)?boards\.greenhouse\.io$/.test(x.hostname)&&(x.pathname.match(/^\/([^/]+)\/jobs\/(\d+)/)||q('for')&&q('token')&&[0,q('for'),q('token')]);
   if(jk)return 'indeed '+jk;if(g)return `greenhouse ${g[1]} ${g[2]}`.toLowerCase();
   const path=x.pathname.replace(/\/[a-z]{2}-[A-Z]{2}(?=\/)|(\/(apply|application)(\/[a-zA-Z]+)?)?\/?$/g,'');
-  return n?'linkedin '+(n[1]||n[2]):/\.myworkday(jobs|site)\.com$/.test(x.hostname)?x.hostname+path.replace(/\/(job|details)\/(?:.*\/)?([^/]+)$/,'/$2'):x.hostname.replace(/^www\./,'')+path+x.search}catch{return ''}};
+  return n?'linkedin '+(n[1]||n[2]):/\.myworkday(jobs|site)\.com$/.test(x.hostname)?x.hostname+path.replace(/\/(job|details)\/(?:.*\/)?([^/]+)$/,'/$2'):x.hostname.replace(/^www\./,'')+path+(x.search||(/^#!?\/.*\d/.test(x.hash)?x.hash:''))}catch{return ''}};
 const listed=as=>{const u=bare(web($('aurl').value.trim()));return u&&(jobs.find(j=>bare(j.url)===u)||Object.keys(mine).filter(id=>mine[id]?.s).map(id=>({...shape(mine[id].j),id})).find(j=>bare(j.url)===u&&(!own(j.id)||same(j)===as)))};
 function adding(){
   const can=tab==='saved'||tab==='applied', on=can&&$('adder').getAttribute('aria-expanded')==='true';
-  $('adder').hidden=!can;$('add').hidden=!on;$('awhen').hidden=$('aon').disabled=tab!=='applied';$('aon').max=today();
+  $('adder').hidden=!can;$('adder').textContent=on?'Close':'Add a job from elsewhere';$('add').hidden=!on;$('awhen').hidden=$('aon').disabled=tab!=='applied';$('aon').max=today();
 }
 $('adder').onclick=()=>{const b=$('adder'), on=b.getAttribute('aria-expanded')!=='true';b.setAttribute('aria-expanded',on);adding();if(on){$('aon').value||=today();$('aurl').focus()}};
 let filled;
@@ -856,7 +853,8 @@ $('file').onchange=async e=>{
     }
     for(const id in more)if(id!=='__proto__'&&!next[id]&&isObj(more[id]))extra[id]={...more[id],...track[id]};
     for(const id in next)if(next[id]?.s==='saved'&&extra[id])delete extra[id].applied;
-    if(!save('jt.status',next)){stuck.delete('jt.status');queueMicrotask(notices);toast('Nothing was restored: this browser blocked saving or is out of space.');return}
+    const locked=unread;unread={};
+    if(!save('jt.status',next)){unread=locked;stuck.delete('jt.status');queueMicrotask(notices);toast('Nothing was restored: this browser blocked saving or is out of space.');return}
     for(const id in extra)if(!Object.keys(extra[id]||{}).length)delete extra[id];
     mine=next;track=extra;save('jt.track',track);damaged=false;
     if(isTime(d.seen)&&(auto||d.seen>seenAt))setSeen(d.seen,Array.isArray(d.left)?d.left.filter(x=>typeof x==='string'):[],false);
