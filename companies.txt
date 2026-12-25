@@ -1110,3 +1110,11 @@ Xylem | https://xylem.wd5.myworkdayjobs.com/xylem-careers
 # avature
 Koch (Molex, Georgia-Pacific) student jobs | https://koch.avature.net/en_US/CollegeRecruiting
 Omterra (Siemens Energy) | https://jobs.omterra.com/en_US/jobs
+
+# names that the student lists get wrong
+BMW Group | https://jobs.bmwgroup.com/search/?createNewAlert=false
+Mitsubishi Heavy Industries (Mitsubishi Power, Primetals) | https://mhicareers.com/search/?createNewAlert=false
+Bosch | https://careers.smartrecruiters.com/BoschGroup
+Mortenson | https://fa-esgu-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1
+MORSE Corp | https://boards.greenhouse.io/morsecorpcoop
+Evolv Technology | https://apply.workable.com/evolv-technology/

@@ -55,6 +55,29 @@ class Descriptions(unittest.TestCase):
             self.assertFalse({"text", "detail"} & set(j))
             self.assertNotIn("nodesc", {} if j.get("closed") else j)
 
+    def test_closing_date_passes_between_runs(self):
+        listed = [dict(job(1), detail="JR1"), dict(job(2), detail="JR2")]
+        saved = [job(1, closes="2020-01-01"), job(2, closes="2999-01-01")]
+        out = self.update(saved, listed, {"1": "", "2": ""})
+        self.assertEqual([out[n].get("why") for n in "12"], ["Closing date has passed", None])
+        # Still listed, so its page is read again in case the date was moved.
+        out = self.update([out["1"]], listed[:1], {"1": "Firmware for robots. Application deadline: 1 January 2099"})
+        self.assertEqual((out["1"].get("why"), out["1"]["closes"]), (None, "2099-01-01"))
+
+    def test_dead_links_on_student_lists(self):
+        def listing(n, host="acme.com"):
+            return dict(url=f"https://{host}/jobs/{n}", company_name=f"Acme{n}", title="Firmware Intern", locations=["Austin, TX"], active=True,
+                        date_posted=1796083200, terms=["Summer 2027"], degrees=[])
+        def saved(n, **more):
+            return dict(id=f"url:acme.com/jobs/{n}", title="Firmware Intern", company=f"Acme{n}", loc=["Austin, TX"], url=f"https://acme.com/jobs/{n}", src="Simplify",
+                        posted="2026-12-01", term=["Summer 2027"], area="Embedded / firmware", tier="strong", seen="2026-12-01T00:00Z", v=RULES) | more
+        def page(url, **kw):
+            return {"1": "<p>This position has been filled.</p>", "2": "<p>Apply until the role is filled.</p>", "3": "<p>Firmware</p>",
+                    "4": "<p>Job not found</p>"}[url[-1]]
+        with patch.object(M.S, "fetch", page), patch.object(M.random, "random", lambda: 0):
+            out = self.update([saved(1), saved(3, closed="2026-12-20")], [], {}, simplify=[listing(n) for n in (1, 2, 3, 4)] + [listing(5, "www.linkedin.com")])
+        self.assertEqual({n: "closed" in j for n, j in out.items()}, {"1": True, "2": False, "3": False, "5": False})
+
     def test_read_jobs_are_not_read_again(self):
         listed = [dict(job(1), detail="JR1")]
         self.update([job(1)], listed, {"1": ""})

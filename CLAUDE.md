@@ -62,6 +62,14 @@ clear mismatches and rank the rest; do not narrow it to one specialty.
   Points above 80 are squeezed (`rank` in `classify.py`) so the best jobs do not all tie at 100. Recheck after big edits.
 - Descriptions are not saved, only what they were worth (`tx`). After changing a rule that reads descriptions, raise
   `RULES` in `classify.py`: saved jobs are then read again, over a few runs for Workday, and keep old results until then.
+- `term` comes from the title, then a season with its year in the description, then start dates, then a plain "summer internship"
+  (taken as the next summer after posting). Winter means a January start. A guessed year never hides a job.
+- `closes` is the last day to apply, saved only when the posting commits to one. Past it the job is hidden, but its page is
+  read again each run while it is still listed, in case the date moved.
+- An open-ended title ("Intern") is hidden only when its description talks business and nothing technical.
+- Links that only a student list has are opened now and then, and closed when the page says so. `UNCHECKED` in `sources.py`
+  lists the sites left out.
+- To fix a wrong company name, add its board to `companies.txt` with the right one. That wins over the student lists.
 - Workday lists one opening several times. Rows merge only when title, place and description (`h`) all match.
 - Simplify's "Winter 2026" on a job posted in autumn 2026 means January 2027.
 
