@@ -30,7 +30,7 @@ def parse_link(url):
     if "gh_jid" in q:
         return "greenhouse", None, q["gh_jid"][0]
     if host.endswith("lever.co") and "eu." not in host and parts:
-        return "lever", parts[0], parts[1] if len(parts) > 1 else None
+        return "lever", parts[0].strip(), parts[1] if len(parts) > 1 else None
     if host == "jobs.ashbyhq.com" and parts:
         return "ashby", parts[0], parts[1] if len(parts) > 1 else None
     if host.endswith("smartrecruiters.com") and parts and host.startswith(("jobs.", "careers.")):
