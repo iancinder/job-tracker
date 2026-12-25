@@ -107,6 +107,10 @@ class BusinessEdition(unittest.TestCase):
             with patch.object(taleo_be, "fetch", return_value=page), self.assertRaises(RuntimeError):
                 taleo_be.poll("phg04/ACME/43", "Acme")
 
+    def test_last_day_to_apply_is_not_a_posting_date(self):
+        self.assertEqual(taleo.posted(["Chicago", "01/08/2199"]), "")
+        self.assertEqual(taleo.posted(["01/08/2199", "12/07/2026"]), "2026-12-07")
+
 
 if __name__ == "__main__":
     unittest.main()

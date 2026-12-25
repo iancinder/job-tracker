@@ -3,7 +3,7 @@ import unittest
 from datetime import date
 from unittest.mock import patch
 
-from tracker.classify import area_of, classify, graduation, is_intern, past, place, region, terms, title_screen
+from tracker.classify import area_of, classify, graduate_only, graduation, is_intern, past, place, region, terms, title_screen
 from tracker.main import same_firm
 from tracker.sources import parse_link, read_detail, req_id
 
@@ -309,6 +309,49 @@ class Dates(unittest.TestCase):
         for s in ("\n", "\n ", "graduate "):
             run("Robotics Intern", text=s * 20000)
         self.assertLess(time.perf_counter() - start, 5)
+
+
+class WronglyHidden(unittest.TestCase):
+    """Real postings an audit of filtered.json found on the wrong side."""
+
+    def test_titles_brought_back(self):
+        for t in ("Intern - Logic Design", "Advanced Packaging Intern - Bachelor's Degree", "Clock Design Intern",
+                  "Math Libraries Intern", "Thin Film Intern", "Thermostructures Undergraduate Intern",
+                  "Product Applications Intern", "AME Intern", "Biomedical Engineer Intern"):
+            self.assertIsNone(title_screen(t, ["Austin, TX"]), t)
+
+    def test_titles_now_hidden(self):
+        for t in ("Operations Manager Intern (Starting Summer 2027) Regional Distribution Center",
+                  "Distribution Loss Prevention Internship (Summer 2027)", "Summer Student - Institutional Distribution",
+                  "Model Risk/Validation Intern", "Materials Planning Intern", "Post-Production Intern"):
+            self.assertEqual(title_screen(t, ["Austin, TX"]), "Not an engineering role", t)
+        for t in ("Power Distribution Engineering Intern", "Controls Engineer Intern - Distribution Center",
+                  "Materials Engineering Intern", "Risk Control Intern"):
+            self.assertIsNone(title_screen(t, ["Austin, TX"]), t)
+
+    def test_foreign_places(self):
+        for w in ("Zhuhai, Guangdong", "Waldkirch (near Freiburg)", "Monterrey, Nuevo León"):
+            self.assertEqual(title_screen("Software Engineer Intern", [w]), "Outside the US", w)
+
+    def test_graduation(self):
+        for t in ("Must be a current student and not graduate before September 2027.",
+                  "Cannot graduate prior to September 2027.",
+                  "Graduate Electrical Engineer (Available 2027)",
+                  "Enrolled in an undergraduate degree (or graduated with a undergraduate degree between December 2026 and May 2027).",
+                  "Must be available for a 6 month co-op prior to graduation in January 2027.",
+                  "Pursuing a degree in Engineering graduating between May 202 8 and May 2029."):
+            self.assertTrue(graduation(t)[0], t)
+        for t in ("Must be planning on graduating in 2027.", "On track to graduate in May 2027 with a degree in EECS.",
+                  "Expected graduation between December 2026 and December 2027.", "Expected graduation date of May 2029."):
+            self.assertFalse(graduation(t)[0], t)
+
+    def test_graduate_only(self):
+        for t in ("Proficient in MS Office.", "Strong skills with MS Word and Excel.",
+                  "Enrolled in a baccalaureate or master's program."):
+            self.assertFalse(graduate_only(t), t)
+        for t in ("Currently pursuing an MS or PhD in Electrical Engineering.",
+                  "Must be enrolled in a master's degree program in engineering."):
+            self.assertTrue(graduate_only(t), t)
 
 
 class Links(unittest.TestCase):

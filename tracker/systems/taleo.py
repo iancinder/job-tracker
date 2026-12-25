@@ -3,7 +3,7 @@ The career site's own search answers JSON. It needs the site's portal number, wh
 the search page, and a time zone header. Business Edition is a separate product: taleo_be."""
 import json
 import re
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from html import unescape
 from urllib.parse import unquote
 
@@ -38,12 +38,15 @@ def place(s):
 
 
 def posted(cells):
+    """The first date that isn't in the future: some sites list the last day to apply instead."""
     for cell in cells:
         for form in ("%m/%d/%Y", "%b %d, %Y", "%d-%b-%y"):
             try:
-                return datetime.strptime(cell.strip(), form).date().isoformat()
+                found = datetime.strptime(cell.strip(), form).date()
             except ValueError:
-                pass
+                continue
+            if found <= date.today() + timedelta(days=1):
+                return found.isoformat()
     return ""
 
 

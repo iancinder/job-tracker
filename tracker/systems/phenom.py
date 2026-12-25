@@ -15,8 +15,6 @@ HOSTS = {
     "careers.southwestair.com": "us",
     "careers.steris.com": "us",
     "jobs.baesystems.com": "global",
-    "jobs.battelle.org": "us",
-    "jobs.newmont.com": "us",
 }
 TERMS = "intern", "internship", "co-op"  # on some sites "intern" does not match "internship"
 SIZE = 500
