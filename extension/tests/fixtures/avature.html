@@ -1,0 +1,59 @@
+<!doctype html><title>Register - Careers at Halcyon Photonics</title>
+<!-- A small copy of an Avature registration form on a company's own address: numbered fields, repeating datasets with a hidden sample row, select2 lists
+     that ask a server for their choices. The company is invented and the rows hold what a bad resume reader leaves. -->
+<style>.select2-hidden-accessible{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden;clip:rect(0 0 0 0)} .select2-container{display:inline-block;width:300px;min-height:20px;border:1px solid #888} .select2-dropdown{display:block;border:1px solid #333;background:#fff;width:300px} .sample{display:none} .removeDatasetRow,.addDatasetRow{display:inline-block}</style>
+<h1>Halcyon Photonics</h1>
+<form id="f">
+<div class="WizardFieldInputContainer"><label id="1-label" for="1">*First name</label><input class="WizardFieldInput" id="1" name="1" required></div>
+<div class="WizardFieldInputContainer"><label id="2-label" for="2">*Last name</label><input class="WizardFieldInput" id="2" name="2" required></div>
+<div class="WizardFieldInputContainer"><label id="3-label" for="3">*Email</label><input class="WizardFieldInput" id="3" name="3" required></div>
+<div class="WizardFieldInputContainer"><label id="4-label" for="4">*Password</label><input type="password" class="WizardFieldInput" id="4" name="4" required></div>
+<h2>Your background</h2><div id="ds172"></div><a href="#" id="addRowFor_172" class="addDatasetRow" role="button">add another</a>
+<h2>Education history</h2><div id="ds174"></div><a href="#" id="addRowFor_174" class="addDatasetRow" role="button" aria-label="add another entry to Education history">add another</a>
+<h2>Questions</h2>
+<div><label id="11-label" for="11">*Are you legally authorized to work in the country you are applying to?</label><select id="11" class="select2-hidden-accessible" aria-hidden="true" tabindex="-1" required><option></option></select></div>
+<div><label id="12-label" for="12">Skills</label><select id="12" multiple class="select2-hidden-accessible" aria-hidden="true" tabindex="-1"></select></div>
+<div><label id="13-label" for="13">*Favorite photon</label><select id="13" class="select2-hidden-accessible" aria-hidden="true" tabindex="-1" required><option></option></select></div>
+<button id="go">Register and apply</button>
+</form>
+<script>
+window.submits = 0; f.addEventListener("submit", (e) => { submits++; e.preventDefault(); });
+const el = (html) => { const d = document.createElement("div"); d.innerHTML = html.trim(); return d.firstChild; };
+const SHAPE = {
+  172: [["1", "Company"], ["2", "Position title"], ["3", "Is current position?", ["", "Yes", "No"]], ["4", "Start date", "month"], ["5", "End date", "month"], ["6", "Responsibilities", "area"]],
+  174: [["2", "Type of degree", ["", "Associate", "Bachelor's degree", "Master's degree"]], ["1", "Field of study"], ["3", "University"], ["4", "Year received", ["", ...Array.from({ length: 12 }, (_, i) => String(2030 - i))]]],
+};
+let next = 0;
+function add(ds, v = {}, sample) {
+  const n = sample ? "sample" : next++;
+  const r = el(`<div class="row ${sample ? "sample" : ""}" ${sample ? 'aria-hidden="true"' : ""} id="multipleDatasetEntry_${ds}_${n}">${SHAPE[ds].map(([k, l, t]) => { const id = `${ds}-${k}-${n}`; return `<div class="WizardFieldInputContainer"><label id="${id}-label" for="${id}">${l}</label>${Array.isArray(t) ? `<select id="${id}">${t.map((o) => `<option ${o === v[k] ? "selected" : ""}>${o || "Select an option"}</option>`).join("")}</select>` : t === "area" ? `<textarea id="${id}" style="display:none"></textarea><div class="tox-tinymce"><iframe id="${id}_ifr" class="tox-edit-area__iframe" aria-label="Rich Text Area. Press ALT-0 for help. ${l}" width="300" height="80"></iframe></div>` : `<input id="${id}" type="${t || "text"}" value="${v[k] || ""}">`}</div>`; }).join("")}<a href="javascript:void(0)" class="removeDatasetRow" role="button" aria-label="remove this row in ${ds === 172 ? "Work" : "Education"} history">remove</a></div>`);
+  r.querySelector("a").onclick = () => r.remove();
+  document.getElementById(`ds${ds}`).append(r);
+  for (const i of r.querySelectorAll("iframe")) { const b = i.contentDocument.body; b.contentEditable = "true"; b.innerHTML = `<p>${v[6] || "<br>"}</p>`; } // TinyMCE keeps the words in a page of their own
+}
+add(172, {}, true); add(174, {}, true);
+add(172, { 1: "Undergraduate Researcher Power Systems Lab", 2: "Example State University 2026-01", 3: "Yes", 4: "2026-08", 6: "Trained a regression model" });
+add(172, { 1: "Longhorn Solar", 2: "Racing Embedded Engineer", 3: "No", 5: "2026-05" });
+add(174, { 1: "Electrical", 3: "University of Texas at Austin - B.S." });
+for (const ds of [172, 174]) document.getElementById(`addRowFor_${ds}`).onclick = (e) => { e.preventDefault(); add(ds); };
+// select2: opens on mouse down, shows "Searching…", then what the server says.
+const SERVER = { 11: ["Yes", "No"], 12: ["C", "C++", "Python", "Python (Django)", "Git", "Haskell"], 13: ["Red", "Blue"] };
+for (const id of [11, 12, 13]) {
+  const s = document.getElementById(id), many = s.multiple;
+  const w = el(`<span class="select2 select2-container WizardFieldInputContainer"><span class="selection"><span class="select2-selection" role="combobox" aria-labelledby="${id}-label" aria-haspopup="true" aria-expanded="false" tabindex="0">${many ? `<ul class="select2-selection__rendered"><li class="select2-search--inline"><input class="select2-search__field" type="search" role="searchbox" aria-autocomplete="list" placeholder="Select an option"></li></ul>` : `<span class="select2-selection__rendered" role="textbox" aria-readonly="true"><span class="select2-selection__placeholder">Select an option</span></span>`}</span></span></span>`);
+  s.after(w);
+  const face = w.querySelector(".select2-selection"); let drop = null, turn = 0;
+  const shut = () => { drop?.remove(); drop = null; face.setAttribute("aria-expanded", "false"); };
+  const ask = (q) => {
+    const mine = ++turn, ul = drop.querySelector("ul");
+    ul.innerHTML = `<li role="option" class="select2-results__option loading-results">Searching…</li>`;
+    setTimeout(() => { if (mine !== turn || !drop) return; const hits = SERVER[id].filter((o) => o.toLowerCase().includes(q.toLowerCase())); ul.innerHTML = hits.map((o) => `<li role="option" class="select2-results__option" aria-selected="${[...s.selectedOptions].some((x) => x.text === o)}">${o}</li>`).join("") || `<li role="option" class="select2-results__option select2-results__message">No results found</li>`; }, 350);
+  };
+  const open = () => { drop = el(`<span class="select2-container select2-container--open"><span class="select2-dropdown">${many ? "" : `<input class="select2-search__field" type="search" role="searchbox">`}<ul class="select2-results__options" role="listbox" id="select2-${id}-results"></ul></span></span>`); document.body.append(drop); face.setAttribute("aria-expanded", "true"); face.setAttribute("aria-controls", `select2-${id}-results`); ask(""); drop.querySelector("input")?.addEventListener("input", (e) => ask(e.target.value));
+    drop.querySelector("ul").addEventListener("mouseup", (e) => { const o = e.target.closest("li"); if (!o || /message|loading/.test(o.className)) return; if (!many) s.replaceChildren(new Option()); s.append(new Option(o.textContent, o.textContent, true, true)); if (many) { const li = el(`<li class="select2-selection__choice"><span class="select2-selection__choice__remove">×</span>${o.textContent}</li>`); li.firstChild.onclick = () => li.remove(); w.querySelector("ul").lastElementChild.before(li); } else w.querySelector(".select2-selection__rendered").textContent = o.textContent; shut(); }); };
+  face.addEventListener("mousedown", () => drop ? shut() : open());
+  w.querySelector("input")?.addEventListener("input", (e) => { if (!drop) open(); ask(e.target.value); });
+  w.addEventListener("keydown", (e) => { if (e.key === "Escape") shut(); });
+}
+window.rowsOf = (ds) => [...document.querySelectorAll(`#ds${ds} .row:not(.sample)`)].map((r) => Object.fromEntries([...r.querySelectorAll("input, select, textarea")].map((x) => [x.id.split("-")[1], x.localName === "textarea" ? document.getElementById(`${x.id}_ifr`).contentDocument.body.innerText : x.value])));
+</script>

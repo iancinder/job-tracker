@@ -1,0 +1,185 @@
+<!doctype html>
+<!-- A stand-in for a Workday application, with a resume reader that garbles things the way real ones do. Everyone in it is made up. -->
+<html lang="en"><head><meta charset="utf-8"><title>Embedded Intern</title>
+<style>body{font:14px sans-serif;max-width:760px;margin:20px auto}[data-automation-id^=formField]{margin:10px 0}label,legend{display:block;font-weight:600}input[type=text],textarea{width:300px;padding:6px}input[data-automation-id^=dateSection]{width:60px}ul.popup{position:absolute;background:#fff;border:1px solid #888;list-style:none;margin:0;padding:4px;z-index:5}fieldset{border:0;padding:0}[role=group]{border:1px solid #ddd;padding:10px;margin:10px 0}.hiddenfile{display:none}</style></head>
+<body><div data-automation-id="header"><button data-automation-id="utilityButtonSignIn">Sign In</button></div><main id="app"></main>
+<script>
+const app = document.getElementById("app");
+const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/</g, "&lt;");
+const STEPS = ["Create Account/Sign In", "Autofill with Resume", "My Information", "My Experience", "Application Questions", "Voluntary Disclosures", "Self Identify", "Review"];
+window.submitted = false;
+window.log = [];
+const m = window.model = { values: {}, exp: [], edu: [], pills: {}, file: "", step: -1, checks: {}, radios: {} };
+let next = 107;
+
+// ---- controls -------------------------------------------------------------
+// The page keeps its own copy of every value, like React: only an input event changes it,
+// and leaving the box puts the page's copy back on screen.
+function bind(el, get, set) {
+  el.value = get() ?? "";
+  el.addEventListener("input", () => set(el.value));
+  el.addEventListener("focusout", () => { el.value = get() ?? ""; });
+}
+const wrap = (name, inner, req) => `<div data-automation-id="formField-${name}" ${req ? 'data-req="1"' : ""}>${inner}</div>`;
+const star = (r) => (r ? "<abbr title='required'>*</abbr>" : "");
+const text = (id, name, label, req, tag = "input") => wrap(name, `<label for="${id}"><span>${label}${star(req)}</span></label><div><${tag} ${tag === "input" ? 'type="text"' : "rows=6"} id="${id}" name="${name}" data-model="${id}" ${req ? 'aria-required="true"' : ""}></${tag}></div>`, req);
+const list = (id, name, label, opts, req) => wrap(name, `<label for="${id}"><span>${label}${star(req)}</span></label><div><button type="button" id="${id}" name="${name}" aria-haspopup="listbox" aria-expanded="false" aria-label="${label} Select One ${req ? "Required" : ""}" data-list='${esc(JSON.stringify(opts))}'>${esc(m.values[id] || "Select One")}</button></div>`, req);
+const prompt = (id, name, label, key, req, single) => wrap(name, `<label for="${id}"><span>${label}${star(req)}</span></label><div data-automation-id="multiSelectContainer" id="ms-${id}"><div data-automation-id="multiselectInputContainer"><input type="text" id="${id}" data-uxi-widget-type="selectinput" placeholder="Search" data-prompt="${key}" data-single="${single ? 1 : ""}" autocomplete="off"></div><div data-pills="${id}"></div></div>`, req);
+const radios = (id, name, label, req, opts = ["Yes", "No"]) => wrap(name, `<fieldset><legend><div data-automation-id="richText"><p>${label}${star(req)}</p></div></legend><div>${opts.map((o, i) => `<div><input type="radio" name="${id}" id="${id}-${i}" value="${i === 0}" ${m.radios[id] === o ? "checked" : ""} data-radio="${o}"><label for="${id}-${i}">${o}</label></div>`).join("")}</div></fieldset>`, req);
+const date = (id, name, label, parts, req) => wrap(name, `<fieldset><legend><span>${label}${star(req)}</span></legend><div data-automation-id="dateInputWrapper" id="${id}" data-date="${parts.join()}">${parts.map((p) => `<input type="text" role="spinbutton" id="${id}-dateSection${p}-input" data-automation-id="dateSection${p}-input" aria-label="${p}" placeholder="${p === "Month" ? "MM" : "YYYY"}">`).join(" / ")}</div></fieldset>`, req);
+const footer = (last) => `<div data-automation-id="pageFooter"><button type="button" data-automation-id="pageFooterBackButton">Back</button> <button type="button" data-automation-id="${last ? "pageFooterSubmitButton" : "pageFooterNextButton"}">${last ? "Submit" : m.step === 1 ? "Continue" : "Save and Continue"}</button></div>`;
+
+function closePopup() { document.querySelectorAll(".popup").forEach((p) => p.remove()); document.querySelectorAll("[aria-expanded=true]").forEach((b) => b.setAttribute("aria-expanded", "false")); }
+
+const CATALOG = {
+  school: ["University of Texas at Arlington", "University of Texas at Austin", "University of Texas at Dallas", "Example State University", "Texas State University"],
+  field: ["Computer Engineering", "Computer Science", "Electrical Engineering", "Engineering", "Mechanical Engineering", "Marketing"],
+  skills: ["Python (Programming Language)", "Python", "MATLAB", "Linux", "Git", "C (Programming Language)", "KiCad", "Marketing Strategy"],
+  country: ["Canada (+1)", "United States of America (+1)", "Mexico (+52)"],
+  source: { "Job Board": ["Indeed", "LinkedIn", "Handshake"], "University": ["Career Fair", "Professor"], "Referral": ["Employee"] },
+};
+function drawPills(id) {
+  const box = document.querySelector(`[data-pills="${id}"]`);
+  if (!box) return;
+  const now = m.pills[id] || [];
+  box.innerHTML = now.length ? `<ul role="listbox" data-automation-id="selectedItemList">${now.map((p) => `<li><div role="option" data-automation-id="selectedItem" title="${esc(p)}"><p>${esc(p)}</p><span data-automation-id="DELETE_charm" role="button" aria-label="Remove">x</span></div></li>`).join("")}</ul>` : "";
+  box.querySelectorAll("[data-automation-id=DELETE_charm]").forEach((x, i) => { x.onclick = () => { m.pills[id].splice(i, 1); drawPills(id); }; });
+}
+function promptPopup(input, items, nested) {
+  closePopup();
+  const ul = document.createElement("div");
+  ul.className = "popup"; ul.setAttribute("data-automation-id", "activeListContainer"); ul.setAttribute("role", "listbox"); ul.setAttribute("data-automation-activepopup", "true");
+  ul.style.position = "absolute"; ul.style.background = "#fff";
+  ul.innerHTML = items.length ? items.map((t) => `<div role="option" data-automation-id="menuItem"><div data-automation-id="${nested ? "promptOption" : "promptLeafNode"}" data-automation-label="${esc(t)}">${nested ? "" : `<input type="checkbox" tabindex="-1">`}<span>${esc(t)}</span></div></div>`).join("") : "<div>No Items.</div>";
+  input.closest("[data-automation-id=multiSelectContainer]").after(ul);
+  ul.querySelectorAll("[role=option]").forEach((o, i) => o.addEventListener("click", () => {
+    const t = items[i];
+    if (nested) return void setTimeout(() => promptPopup(input, CATALOG.source[t]), 60);
+    const id = input.id; m.pills[id] ||= [];
+    if (input.dataset.single) m.pills[id] = [t]; else if (!m.pills[id].includes(t)) m.pills[id].push(t);
+    closePopup(); setTimeout(() => drawPills(id), 40);
+  }));
+}
+function wire() {
+  app.querySelectorAll("[data-model]").forEach((el) => bind(el, () => m.values[el.dataset.model], (v) => { m.values[el.dataset.model] = v; }));
+  app.querySelectorAll("[data-radio]").forEach((el) => { el.onchange = () => { m.radios[el.name] = el.dataset.radio; }; });
+  app.querySelectorAll("[data-check]").forEach((el) => { el.onchange = () => { m.checks[el.dataset.check] = el.checked; if (/currentlyWorkHere/.test(el.id)) draw(); }; });
+  app.querySelectorAll("[data-list]").forEach((b) => { b.onclick = () => {
+    if (b.getAttribute("aria-expanded") === "true") return closePopup();
+    closePopup(); b.setAttribute("aria-expanded", "true"); b.setAttribute("aria-controls", b.id + "-list");
+    setTimeout(() => {
+      const ul = document.createElement("ul"); ul.className = "popup"; ul.id = b.id + "-list"; ul.setAttribute("role", "listbox");
+      ul.innerHTML = ["Select One", ...JSON.parse(b.dataset.list)].map((o) => `<li role="option"><div>${esc(o)}</div></li>`).join("");
+      b.after(ul);
+      ul.querySelectorAll("li").forEach((li) => { li.onclick = () => { m.values[b.id] = li.textContent; closePopup(); setTimeout(() => { b.textContent = li.textContent; }, 30); }; });
+    }, 80);
+  }; });
+  app.querySelectorAll("[data-prompt]").forEach((el) => {
+    drawPills(el.id);
+    el.addEventListener("keydown", (e) => {
+      if (e.keyCode !== 13) return; // the real one ignores events whose keyCode is 0
+      const c = CATALOG[el.dataset.prompt], q = el.value.toLowerCase();
+      setTimeout(() => {
+        if (!Array.isArray(c)) {
+          const leaves = Object.values(c).flat().filter((x) => q && x.toLowerCase().includes(q));
+          return leaves.length ? promptPopup(el, leaves) : promptPopup(el, Object.keys(c), true);
+        }
+        const hits = c.filter((x) => x.toLowerCase().includes(q));
+        if (hits.length === 1 && !(m.pills[el.id] || []).includes(hits[0])) { m.pills[el.id] = el.dataset.single ? hits : [...(m.pills[el.id] || []), hits[0]]; closePopup(); return drawPills(el.id); }
+        promptPopup(el, hits);
+      }, 150);
+    });
+  });
+  // A date redraws its boxes when the year lands, dropping a month typed just before it.
+  app.querySelectorAll("[data-date]").forEach((w) => {
+    const id = w.id, v = (m.values[id] ||= {});
+    w.querySelectorAll("input").forEach((el) => {
+      const part = el.getAttribute("aria-label");
+      el.value = v[part] ?? "";
+      el.addEventListener("input", () => {
+        if (!/^\d*$/.test(el.value)) { el.value = v[part] ?? ""; return; }
+        v[part] = el.value;
+        if (part === "Year" && v.fresh !== false) { v.fresh = false; const month = w.querySelector("[aria-label=Month]"); if (month && !v.hadMonth) { delete v.Month; month.value = ""; } }
+      });
+    });
+  });
+  const file = app.querySelector("input[type=file]");
+  if (file) {
+    file.onchange = () => { const f = file.files[0]; if (!f) return; m.file = f.name; file.value = ""; setTimeout(() => { draw(); }, 300); };
+    app.querySelector("[data-automation-id=select-files]").onclick = () => file.click();
+  }
+  app.querySelectorAll("[data-add]").forEach((b) => { b.onclick = () => { m[b.dataset.add].push(next++); draw(); }; });
+  app.querySelectorAll("[data-del]").forEach((b) => { b.onclick = () => { const [k, id] = b.dataset.del.split(":"); m[k] = m[k].filter((x) => x !== Number(id)); window.log.push("deleted " + (m.values[`workExperience-${id}--jobTitle`] || id)); draw(); }; });
+  const go = app.querySelector("[data-automation-id=pageFooterNextButton]");
+  if (go) go.onclick = () => { if (m.step === 1 && m.file) parse(); m.step++; app.innerHTML = "<p>Loading</p>"; setTimeout(draw, 200); };
+  const send = app.querySelector("[data-automation-id=pageFooterSubmitButton]");
+  if (send) send.onclick = () => { window.submitted = true; };
+}
+
+// ---- the resume reader ----------------------------------------------------
+function parse() {
+  const v = m.values, bul = "\u2022 ";
+  Object.assign(v, { "name--legalName--firstName": "Austin", "name--legalName--lastName": "Jordan Rivera TX", "address--city": "Austin, TX | 512", "phoneNumber--phoneNumber": "512555" });
+  const put = (kind, vals) => { const id = next++; m[kind].push(id); const p = (kind === "exp" ? "workExperience-" : "education-") + id + "--"; for (const [k, x] of Object.entries(vals)) if (k === "current") m.checks[p + "currentlyWorkHere"] = x; else if (/Year$|Date$|Attended$/.test(k)) v[p + k] = { ...x, fresh: true, hadMonth: false }; else v[p + k] = x; return p; };
+  // Tests can hand in their own misreading: window.PARSED = { exp, edu, skills }.
+  if (window.PARSED) {
+    for (const x of window.PARSED.exp) put("exp", { jobTitle: "", companyName: "", location: "", startDate: {}, endDate: {}, roleDescription: "", ...x });
+    for (const { school, field, ...x } of window.PARSED.edu) { const q = put("edu", { firstYearAttended: {}, lastYearAttended: {}, gradeAverage: "", ...x }); if (school) m.pills[q + "schoolName"] = [school]; if (field) m.pills[q + "fieldOfStudy"] = [field]; }
+    m.pills["skills--skills"] = window.PARSED.skills || [];
+    return;
+  }
+  // Title and company swapped, still marked as ended, wrong dates, bullets run together out of order.
+  put("exp", { jobTitle: "Longhorn Solar Racing", companyName: "Embedded Engineer", location: "Solar Racing Aug 2026", startDate: { Month: "8", Year: "2006" }, endDate: { Month: "1", Year: "2026" }, roleDescription: "drive cycles. - Built a hardware-in-the-loop bench that replays 40 recorded - Wrote CAN bus firmware in C for a battery" });
+  // One job split in two.
+  put("exp", { jobTitle: "Undergraduate Researcher, Power Systems Lab, Example State University Jan 2026", companyName: "EXPERIENCE", location: "", startDate: { Month: "1", Year: "2026" }, endDate: {}, roleDescription: "" });
+  put("exp", { jobTitle: "Presented results at the spring research fair", companyName: "feeder simulations", location: "voltage sag", startDate: {}, endDate: {}, roleDescription: "" });
+  // Only a bullet of the workshop job survives.
+  put("exp", { jobTitle: "Led laser cutting and printing workshops for", companyName: "30 students.", location: "", startDate: {}, endDate: {}, roleDescription: "" });
+  const p = put("edu", { degree: "Associate's Degree", gradeAverage: "", firstYearAttended: { Year: "2025" }, lastYearAttended: { Year: "2026" } });
+  m.pills[p + "schoolName"] = ["University of Texas at Arlington"];
+  m.pills[p + "fieldOfStudy"] = ["Mechanical Engineering"];
+  m.pills["skills--skills"] = ["Marketing Strategy", "Python"];
+}
+
+// ---- pages ----------------------------------------------------------------
+const STATES = ["Alabama", "Oklahoma", "Tennessee", "Texas", "Utah"];
+const DEGREES = ["Associate's Degree", "Bachelor of Arts", "Bachelor of Science", "High School Diploma", "Master of Science"];
+const PAGES = {
+  0: () => `<div data-automation-id="signInContent"><form data-automation-id="signInFormo" onsubmit="return false"><div data-automation-id="formField-email"><label for="em">Email Address*</label><input type="text" id="em" data-automation-id="email" data-model="email"></div><div data-automation-id="formField-password"><label for="pw">Password*</label><input type="password" id="pw" data-automation-id="password"></div><input name="website" data-automation-id="beecatcher" style="opacity:0;height:1px;width:1px"><button type="button" data-automation-id="createAccountSubmitButton" onclick="m.step=1;draw()">Create Account</button></form></div>`,
+  1: () => `<div data-automation-id="resumeUpload"><h3>Autofill with Resume</h3>${upload()}</div>${footer()}`,
+  2: () => `<h3>My Information</h3>${prompt("source--source", "source", "How Did You Hear About Us?", "source", true, true)}${radios("candidateIsPreviousWorker", "candidateIsPreviousWorker", "Have you previously worked for Example Corp?", true)}${list("country--country", "country", "Country", ["Canada", "United States of America"], true)}<h4>Legal Name</h4>${text("name--legalName--firstName", "legalName--firstName", "Given Name(s)", true)}${text("name--legalName--middleName", "legalName--middleName", "Middle Name")}${text("name--legalName--lastName", "legalName--lastName", "Family Name", true)}<h4>Address</h4>${text("address--addressLine1", "addressLine1", "Address Line 1", true)}${text("address--addressLine2", "addressLine2", "Address Line 2")}${text("address--city", "city", "City", true)}${list("address--countryRegion", "countryRegion", "State", STATES, true)}${text("address--postalCode", "postalCode", "Postal Code", true)}${text("address--regionSubdivision1", "regionSubdivision1", "County")}<h4>Phone</h4>${list("phoneNumber--phoneType", "phoneType", "Phone Device Type", ["Home", "Mobile", "Work"], true)}${prompt("phoneNumber--countryPhoneCode", "countryPhoneCode", "Country Phone Code", "country", true, true)}${text("phoneNumber--phoneNumber", "phoneNumber", "Phone Number", true)}${text("phoneNumber--extension", "extension", "Phone Extension")}${footer()}`,
+  3: () => `<h3>My Experience</h3><div role="group" aria-labelledby="Work-Experience-section"><h3 id="Work-Experience-section">Work Experience</h3>${m.exp.map(job).join("")}<button type="button" data-automation-id="add-button" data-add="exp">${m.exp.length ? "Add Another" : "Add"}</button></div>
+    <div role="group" aria-labelledby="Education-section"><h3 id="Education-section">Education</h3>${m.edu.map(school).join("")}<button type="button" data-automation-id="add-button" data-add="edu">${m.edu.length ? "Add Another" : "Add"}</button></div>
+    <div role="group" aria-labelledby="Certifications-section"><h3 id="Certifications-section">Certifications</h3><button type="button" data-automation-id="add-button">Add</button></div>
+    <div role="group" aria-labelledby="Skills-section"><h3 id="Skills-section">Skills</h3>${prompt("skills--skills", "skills", "Type to Add Skills", "skills")}</div>
+    <div role="group" aria-labelledby="Resume/CV-section"><h3 id="Resume/CV-section">Resume/CV</h3>${upload()}</div>
+    <div role="group" aria-labelledby="Websites-section"><h3 id="Websites-section">Websites</h3><button type="button" data-automation-id="add-button">Add</button></div>
+    <div role="group" aria-labelledby="Social-Network-URLs-section"><h3 id="Social-Network-URLs-section">Social Network URLs</h3>${text("socialNetworkAccounts--linkedInAccount", "linkedInAccount", "LinkedIn")}</div>${footer()}`,
+  4: () => `<h3>Application Questions</h3>${list("q-auth", "a1", "Are you legally authorized to work in the United States?", ["Yes", "No"], true)}${list("q-spon", "a2", "Will you now or in the future require sponsorship for employment visa status?", ["Yes", "No"], true)}${list("q-18", "a3", "Are you at least 18 years of age?", ["Yes", "No"], true)}${text("q-why", "a4", "Why do you want to work here?", true, "textarea")}${footer()}`,
+  5: () => `<h3>Voluntary Disclosures</h3>${list("personalInfoUS--gender", "gender", "Gender", ["Female", "Male", "Not Declared"], true)}${list("personalInfoUS--hispanicOrLatino", "hispanicOrLatino", "Are you Hispanic or Latino?", ["Yes", "No"], true)}${list("personalInfoUS--ethnicity", "ethnicity", "Race/Ethnicity", ["Asian (United States of America)", "Two or More Races (United States of America)", "White (United States of America)"], true)}${list("personalInfoUS--veteranStatus", "veteranStatus", "Veteran Status", ["I am not a veteran", "I identify as a veteran"], true)}<div data-automation-id="formField-acceptTermsAndAgreements"><input type="checkbox" id="terms" data-check="terms" aria-required="true"><label for="terms">Yes, I have read and consent to the terms and conditions*</label></div>${footer()}`,
+  6: () => `<h3>Voluntary Self-Identification of Disability</h3>${text("selfIdentifiedDisabilityData--name", "name", "Name", true)}<div data-automation-id="formField-disabilityStatus"><fieldset><legend>Please check one of the boxes below:*</legend>${["Yes, I have a disability, or have had one in the past", "No, I do not have a disability and have not had one in the past", "I do not want to answer"].map((o, i) => `<div><input type="checkbox" id="dis-${i}" data-check="dis-${i}"><label for="dis-${i}">${o}</label></div>`).join("")}</fieldset></div>${footer()}`,
+  7: () => `<h3>Review</h3><p>Check your answers.</p>${footer(true)}`,
+};
+const upload = () => `<div data-automation-id="attachments-FileUpload"><div data-automation-id="file-upload-drop-zone">Drop file here or <button type="button" data-automation-id="select-files">Select files</button></div><input type="file" class="hiddenfile" data-automation-id="file-upload-input-ref" multiple>${m.file ? `<div data-automation-id="file-upload-item"><span>${esc(m.file)}</span><div data-automation-id="file-upload-successful">Successfully Uploaded!</div><button type="button" data-automation-id="delete-file">Delete</button></div>` : ""}</div>`;
+function job(id, i) {
+  const p = `workExperience-${id}--`, now = m.checks[p + "currentlyWorkHere"];
+  return `<div role="group" aria-labelledby="Work-Experience-${i + 1}-panel"><h4 id="Work-Experience-${i + 1}-panel">Work Experience ${i + 1}</h4><button type="button" data-automation-id="panel-set-delete-button" data-del="exp:${id}">Delete</button>${text(p + "jobTitle", "jobTitle", "Job Title", true)}${text(p + "companyName", "companyName", "Company", true)}${text(p + "location", "location", "Location")}<div data-automation-id="formField-currentlyWorkHere"><input type="checkbox" id="${p}currentlyWorkHere" data-check="${p}currentlyWorkHere" ${now ? "checked" : ""}><label for="${p}currentlyWorkHere">I currently work here</label></div>${date(p + "startDate", "startDate", "From", ["Month", "Year"], true)}${now ? "" : date(p + "endDate", "endDate", "To", ["Month", "Year"], true)}${text(p + "roleDescription", "roleDescription", "Role Description", false, "textarea")}</div>`;
+}
+function school(id, i) {
+  const p = `education-${id}--`;
+  return `<div role="group" aria-labelledby="Education-${i + 1}-panel"><h4 id="Education-${i + 1}-panel">Education ${i + 1}</h4><button type="button" data-automation-id="panel-set-delete-button" data-del="edu:${id}">Delete</button>${prompt(p + "schoolName", "schoolName", "School or University", "school", true, true)}${list(p + "degree", "degree", "Degree", DEGREES, true)}${prompt(p + "fieldOfStudy", "fieldOfStudy", "Field of Study", "field", false, true)}${text(p + "gradeAverage", "gradeAverage", "Overall Result (GPA)")}${date(p + "firstYearAttended", "firstYearAttended", "From", ["Year"])}${date(p + "lastYearAttended", "lastYearAttended", "To (Actual or Expected)", ["Year"])}</div>`;
+}
+function draw() {
+  closePopup();
+  if (m.step < 0) {
+    app.innerHTML = `<div data-automation-id="applyAdventurePage"><a href="#" role="button" data-automation-id="autofillWithResume">Autofill with Resume</a> <a href="#" role="button" data-automation-id="applyManually">Apply Manually</a></div>`;
+    app.querySelector("[data-automation-id=autofillWithResume]").onclick = (e) => { e.preventDefault(); history.pushState({}, "", location.pathname + "/autofillWithResume"); m.step = 0; setTimeout(draw, 100); };
+    return;
+  }
+  app.innerHTML = `<div data-automation-id="applyFlowPage"><button data-automation-id="backToJobPosting">Back to Job Posting</button><ol data-automation-id="progressBar">${STEPS.map((s, i) => `<li data-automation-id="progressBar${i < m.step ? "Completed" : i === m.step ? "Active" : "Inactive"}Step"><label>step ${i + 1} of 8</label><label>${s}</label></li>`).join("")}</ol>${PAGES[m.step]()}</div>`;
+  wire();
+}
+document.addEventListener("keydown", (e) => { if (e.keyCode === 27) closePopup(); });
+if (window.PARSED) { CATALOG.school.push(...(window.PARSED.schools || [])); m.file = "resume.pdf"; m.step = 3; parse(); }
+draw();
+</script></body></html>

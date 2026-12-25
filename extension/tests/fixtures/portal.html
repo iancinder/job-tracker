@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Apply: Hardware Intern | Northwind Robotics careers</title>
+<style>
+  body { font: 15px sans-serif; max-width: 760px; margin: 20px auto; } label { display: block; margin: 10px 0 2px; }
+  .select2-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .select2 { border: 1px solid #888; padding: 4px; } .dd { border: 1px solid #888; padding: 4px; width: 240px; } .dd-list { border: 1px solid #888; width: 240px; }
+  .extra { position: absolute; left: -5000px; } .job { border: 1px solid #ccc; padding: 8px; margin: 8px 0; }
+</style></head>
+<body>
+<header><form id="site-search" action="/search"><input type="search" name="q" placeholder="Search jobs" aria-label="Search jobs"></form></header>
+<main>
+  <h1>Hardware Intern</h1>
+  <form id="apply" action="/submit" method="post">
+    <h2>Your details</h2>
+    <label for="cv">Upload your resume *</label><input type="file" id="cv" name="cv" accept=".pdf" required>
+    <label for="full">Full name *</label><input id="full" name="full" required>
+    <label for="mail">Email *</label><input id="mail" name="mail" type="email" required>
+    <label for="tel">Phone *</label><input id="tel" name="tel" type="tel" required>
+    <x-field label="LinkedIn profile"></x-field>
+    <div class="extra"><label for="nick">Nickname</label><input id="nick" name="nick" autocomplete="off"></div>
+    <label for="state">State</label>
+    <select id="state" class="select2-hidden"><option value="">Select</option><option>Nevada</option><option>Texas</option></select><span class="select2" id="state-shown">Select</span>
+    <p class="question" id="auth-q">Are you legally authorized to work in the United States? *</p>
+    <div class="dd" role="button" tabindex="0" aria-expanded="false" aria-controls="auth-list" aria-labelledby="auth-q" id="auth"><span data-placeholder="Select an option">Select an option</span></div>
+    <div class="dd-list dropdown" id="auth-list" hidden><div>Yes</div><div>No</div></div>
+
+    <h2>Work experience</h2>
+    <div id="jobs"></div>
+    <button type="button" id="add">Add another</button>
+
+    <h2>Questions</h2>
+    <label for="why">Why do you want to work here? *</label><textarea id="why" name="why" required></textarea>
+    <label><input type="checkbox" id="agree" required> I certify that this application is true *</label>
+    <button type="submit" id="send">Submit application</button>
+  </form>
+</main>
+<footer><form id="news" action="/subscribe"><label for="news-mail">Email me the newsletter</label><input id="news-mail" type="email"><button>Subscribe</button></form></footer>
+<script>
+  window.submits = 0; window.removed = 0;
+  addEventListener("submit", (e) => { e.preventDefault(); window.submits++; });
+  customElements.define("x-field", class extends HTMLElement {
+    connectedCallback() { this.attachShadow({ mode: "open" }).innerHTML = `<label for="i">${this.getAttribute("label")}</label><input id="i" type="text">`; }
+  });
+  document.getElementById("state").addEventListener("change", (e) => { document.getElementById("state-shown").textContent = e.target.value; });
+  const auth = document.getElementById("auth"), list = document.getElementById("auth-list");
+  auth.onclick = () => { list.hidden = !list.hidden; auth.setAttribute("aria-expanded", String(!list.hidden)); };
+  list.onclick = (e) => { auth.firstElementChild.textContent = e.target.textContent; list.hidden = true; auth.setAttribute("aria-expanded", "false"); };
+  let n = 0;
+  function job(v = {}) {
+    const i = ++n, box = document.createElement("div");
+    box.className = "job";
+    box.innerHTML = `<label for="t${i}">Job title *</label><input id="t${i}" required><label for="o${i}">Company *</label><input id="o${i}" required>
+      <label for="c${i}">City</label><input id="c${i}"><label for="p${i}">Company phone</label><input id="p${i}">
+      <label for="s${i}">Start date</label><input id="s${i}" placeholder="MM/YYYY"><label for="e${i}">End date</label><input id="e${i}" placeholder="MM/YYYY">
+      <label><input type="checkbox" id="w${i}"> I currently work here</label>
+      <label for="d${i}">Description</label><textarea id="d${i}"></textarea><button type="button" class="del">Remove</button>`;
+    box.querySelector(".del").onclick = () => { box.remove(); window.removed++; };
+    document.getElementById("jobs").append(box);
+    for (const [k, x] of Object.entries(v)) document.getElementById(k + i).value = x;
+  }
+  document.getElementById("add").onclick = () => job();
+  // The site's resume reader: slow, and wrong in the usual ways.
+  document.getElementById("cv").addEventListener("change", () => setTimeout(() => {
+    document.getElementById("full").value = "Jordan Rivera Austin, TX";
+    job({ t: "Longhorn Solar Racing", o: "Embedded Engineer Aug 2026", c: "Present", s: "01/2020", d: "Wrote CAN bus firmware in C for a battery management board, cutting fault res-\nponse from 80 ms to 6 ms. Undergraduate Researcher, Power Systems Lab" });
+    job({ t: "Built a hardware-in-the-loop bench that replays 40 recorded", o: "drive cycles" });
+    job({ t: "Workshop Officer", o: "Maker Club, Example State University", s: "09/2025", e: "06/2026", d: "Led laser cutting and printing workshops for 30 students." });
+  }, 900));
+</script>
+</body>
+</html>
