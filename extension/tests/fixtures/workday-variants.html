@@ -1,0 +1,84 @@
+<!doctype html>
+<!-- Other shapes a Workday application takes: older markup (?v=classic) and the one-page Quick Apply (?v=quick). Everyone in it is made up. -->
+<html lang="en"><head><meta charset="utf-8"><title>Embedded Intern</title>
+<style>body{font:14px sans-serif;max-width:760px;margin:20px auto}.f{margin:10px 0}label,legend{display:block;font-weight:600}input[type=text],textarea{width:300px;padding:6px}input[data-automation-id^=dateSection]{width:60px}ul.popup{position:absolute;background:#fff;border:1px solid #888;list-style:none;margin:0;padding:4px;z-index:5}fieldset{border:0;padding:0}.hidden{display:none}</style></head>
+<body><main id="app"></main>
+<script>
+const quick = location.search.includes("quick"), app = document.getElementById("app");
+window.submitted = false; window.log = [];
+let n = 1, step = quick ? "Quick Apply" : "My Information", attached = false;
+const star = "<abbr title='required'>*</abbr>";
+const rows = { exp: [], edu: [], web: [], lang: [] };
+// Some versions have no formField wrapper and name only the box itself.
+const f = (name, label, control, req) => `<div class="f x-${name}" ${quick ? "" : `data-automation-id="formField-${name}"`}><label for="${control.id}">${label}${req ? star : ""}</label>${control.html}</div>`;
+const text = (name, label, aid, req, tag = "input", val = "", id = `input-${n++}`) => f(name, label, { id, html: `<${tag} ${tag === "input" ? `type="text" value="${val}"` : ""} id="${id}" data-automation-id="${aid}" ${req ? 'aria-required="true"' : ""}>${tag === "input" ? "" : `${val}</${tag}>`}` }, req);
+const list = (name, label, aid, opts, req, val = "") => { const id = `input-${n++}`; return f(name, label, { id, html: `<button type="button" id="${id}" data-automation-id="${aid}" aria-haspopup="listbox" aria-expanded="false" aria-label="${label} select one ${req ? "required" : ""}" data-opts="${opts.join("|")}">${val || "select one"}</button>` }, req); };
+const dates = (name, label, parts, v = {}) => { const id = `input-${n++}`; return `<div class="f x-${name}" data-automation-id="formField-${name}"><label for="${id}">${label}${star}</label><div data-automation-id="dateIcon"></div><div id="${id}" data-automation-id="dateInputWrapper">${parts.map((p) => `<input type="text" role="spinbutton" id="${id}-dateSection${p}-input" data-automation-id="dateSection${p}-input" aria-label="${p}" value="${v[p] || ""}">`).join("/")}</div></div>`; };
+
+const DEGREES = ["Associates", "BA", "Bachelor's Degree", "BS", "High School Diploma/GED", "MS"];
+const job = (v = {}) => ({ html: (i) => `<div data-automation-id="workExperience-${i}"><h4>Work Experience ${i}</h4><button type="button" data-automation-id="panel-set-delete-button" aria-label="Delete Work Experience ${i}">Delete</button>
+  ${text("jobTitle", "Job Title", "jobTitle", true, "input", v.title)}${text("company", "Company", "company", true, "input", v.org)}${text("location", "Location", "location", false, "input", v.loc)}
+  <div class="f" data-automation-id="formField-currentlyWorkHere"><label for="c${n}">I currently work here</label><input type="checkbox" id="c${n++}" data-automation-id="currentlyWorkHere"></div>
+  ${quick ? text("startDate", "From", "startDate", true, "input", v.from).replace("<input", '<input placeholder="MM/YYYY"') + text("endDate", "To", "endDate", true, "input", v.to).replace("<input", '<input placeholder="MM/YYYY"') : dates("startDate", "From", ["Month", "Year"], v.start) + dates("endDate", "To", ["Month", "Year"], v.end)}
+  ${text("description", "Role Description", "description", false, "textarea", v.desc)}</div>` });
+const study = (v = {}) => ({ html: (i) => `<div data-automation-id="education-${i}"><h4>Education ${i}</h4><button type="button" data-automation-id="panel-set-delete-button" aria-label="Delete Education ${i}">Delete</button>
+  ${text(quick ? "schoolName" : "school", "School or University", "school", true, "input", v.school)}
+  ${quick ? list("degree", "Degree", "degree", DEGREES, true, v.degree) : (() => { const id = `input-${n++}`; return f("degree", "Degree", { id, html: `<select id="${id}" data-automation-id="degree" aria-required="true"><option value="">select one</option>${DEGREES.map((d) => `<option ${d === v.degree ? "selected" : ""}>${d}</option>`).join("")}</select>` }, true); })()}
+  ${text("field-of-study", "Field of Study", "field-of-study", false, "input", v.field)}${text("gpa", "Overall Result (GPA)", "gpa", true)}
+  ${dates("startDate", "From", ["Year"])}${dates("endDate", "To (Actual or Expected)", ["Year"], v.end)}</div>` });
+const web = () => ({ html: (i) => `<div data-automation-id="websitePanelSet-${i}"><h4>Website ${i}</h4><button type="button" data-automation-id="panel-set-delete-button">Delete</button>${text("url", "URL", "website", true)}</div>` });
+const lang = () => ({ html: (i) => `<div data-automation-id="language-${i}"><h4>Language ${i}</h4><button type="button" data-automation-id="panel-set-delete-button">Delete</button>${list("language", "Language", "language", ["English", "Spanish"], true)}<div class="f" data-automation-id="formField-native"><label for="nat${i}">I am fluent in this language.</label><input type="checkbox" id="nat${i}"></div>${["Comprehension", "Overall", "Reading"].map((l, k) => list(`languageProficiency-${k}`, l, `languageProficiency-${k}`, ["1 - Beginner", "5 - Fluent"], true)).join("")}</div>` });
+const make = { exp: job, edu: study, web, lang };
+const section = (key, id, title) => `<div data-automation-id="${id}" role="group" aria-labelledby="${id}-h"><h3 id="${id}-h">${title}</h3><div data-rows="${key}"></div><button type="button" data-automation-id="${key === "exp" ? "Add" : "add-button"}" aria-label="${rows[key].length ? "Add Another" : "Add"} ${key === "exp" ? "Work Experience" : title}" data-add="${key}">${rows[key].length ? "Add Another" : "Add"}</button></div>`;
+
+const info = () => `<div data-automation-id="contactInformationPage"><h2>My Information</h2>
+  ${list("sourcePrompt", "How Did You Hear About Us?", "sourceDropdown", ["Job Board", "University"], true)}
+  <div class="f" data-automation-id="formField-previousWorker"><fieldset><legend>Have you been employed by Example Corp in the past?${star}</legend><div data-automation-id="previousWorker"><input type="radio" name="pw" id="pw1" value="1"><label for="pw1">Yes</label><input type="radio" name="pw" id="pw0" value="0"><label for="pw0">No</label></div></fieldset></div>
+  ${list("countryDropdown", "Country", "countryDropdown", ["Canada", "United States of America"], true, "Canada")}
+  <div data-automation-id="legalNameSection"><h4>Legal Name</h4>${text("legalNameSection_firstName", "First Name", "legalNameSection_firstName", true, "input", quick ? "" : "Rivera")}${text("legalNameSection_middleName", "Middle Name", "legalNameSection_middleName")}${text("legalNameSection_lastName", "Last Name", "legalNameSection_lastName", true, "input", quick ? "" : "Embedded")}${list("legalNameSection_social", "Suffix", "legalNameSection_social", ["II", "Jr."])}
+  <div class="f"><input type="checkbox" id="pref" data-automation-id="preferredNameCheckbox"><label for="pref">I have a preferred name</label></div></div>
+  <div data-automation-id="addressSection"><h4>Address</h4>${text("addressSection_addressLine1", "Address Line 1", "addressSection_addressLine1", true)}${text("addressSection_addressLine2", "Address Line 2", "addressSection_addressLine2")}${text("addressSection_city", "City", "addressSection_city", true)}${list("addressSection_countryRegion", "State", "addressSection_countryRegion", ["Tennessee", "Texas"], true)}${text("addressSection_postalCode", "Postal Code", "addressSection_postalCode", true)}</div>
+  ${quick ? text("email", "Email Address", "email", true) : ""}
+  <div data-automation-id="phoneSection"><h4>Phone</h4>${list("phone-device-type", "Phone Device Type", "phone-device-type", ["Landline", "Mobile", "Pager"], true)}${list("country-phone-code", "Country Phone Code", "country-phone-code", ["Canada (+1)", "United States of America (+1)"], true, "Canada (+1)")}${text("phone-number", "Phone Number", "phone-number", true)}${text("phone-extension", "Phone Extension", "phone-extension")}</div></div>`;
+const experience = () => `<div data-automation-id="myExperiencePage"><h2>My Experience</h2>${section("exp", "workExperienceSection", "Work Experience")}${section("edu", "educationSection", "Education")}${section("lang", "languageSection", "Languages")}${section("web", "websiteSection", "Websites")}
+  <div data-automation-id="resumeSection"><h3>Resume/CV</h3>${upload()}</div></div>`;
+const upload = () => `<div data-automation-id="file-upload-drop-zone">Drop file here</div><button type="button" data-automation-id="select-files">Select files</button><input type="file" class="hidden" data-automation-id="file-upload-input-ref"><div id="files">${attached ? item() : ""}</div>`;
+const item = () => `<div data-automation-id="file-upload-item">${attached}<div data-automation-id="file-upload-successful">Successfully Uploaded!</div></div>`;
+
+// What the resume reader makes of the made-up resume.
+const PARSED = () => {
+  rows.exp = [job({ title: "Longhorn Solar Racing", org: "Embedded Engineer", loc: "Racing", from: "08/2006", to: "01/2026", start: { Month: "8", Year: "2006" }, end: { Month: "1", Year: "2026" }, desc: "cycles. Wrote CAN bus firmware" }), job({ title: "Presented results at the spring research", org: "feeder simulations" })];
+  rows.edu = [study({ school: "UNIVERSITY OF TEXAS", degree: "Associates", field: "Austin Electrical", end: { Year: "2020" } })];
+  rows.lang = [lang()];
+};
+function drawRows(key) { const box = document.querySelector(`[data-rows=${key}]`); if (!box) return; box.replaceChildren(...rows[key].map((r, i) => { r.el ||= Object.assign(document.createElement("div"), { innerHTML: r.html(i + 1) }); r.el.firstElementChild.dataset.automationId = r.el.firstElementChild.dataset.automationId.replace(/\d+$/, i + 1); return r.el; })); }
+function draw() {
+  app.innerHTML = quick
+    ? `<div data-automation-id="quickApplyPage"><h2>Quick Apply</h2><div data-automation-id="resumeUpload">${upload()}</div>${info()}${section("exp", "workExperienceSection", "Work Experience")}${section("edu", "educationSection", "Education")}${section("web", "websiteSection", "Websites")}<button type="submit" data-automation-id="quickApplySubmit">Submit</button></div>`
+    : `<div data-automation-id="applyFlowPage"><ol data-automation-id="progressBar">${["My Information", "My Experience", "Review"].map((s) => `<li data-automation-id="progressBar${s === step ? "Active" : "Inactive"}Step">${s}</li>`).join("")}</ol>${step === "My Information" ? info() : step === "My Experience" ? experience() : "<h2>Review</h2>"}<button type="button" data-automation-id="${step === "Review" ? "pageFooterSubmitButton" : "bottom-navigation-next-button"}">${step === "Review" ? "Submit" : "Save and Continue"}</button></div>`;
+  Object.keys(rows).forEach(drawRows);
+}
+const shut = () => { document.querySelectorAll(".popup").forEach((p) => p.remove()); document.querySelectorAll("[aria-expanded=true]").forEach((b) => b.setAttribute("aria-expanded", "false")); };
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button"), id = b?.dataset.automationId || "";
+  if (!b) return;
+  if (/submit/i.test(id)) window.submitted = true;
+  if (b.dataset.add) { window.log.push(`add ${b.dataset.add}`); rows[b.dataset.add].push(make[b.dataset.add]()); setTimeout(() => drawRows(b.dataset.add), 80); }
+  if (id === "panel-set-delete-button") { const box = b.closest("[data-rows]"), key = box.dataset.rows; window.log.push(`delete ${key}`); rows[key] = rows[key].filter((r) => !r.el.contains(b)); drawRows(key); }
+  if (id === "bottom-navigation-next-button") { step = step === "My Information" ? "My Experience" : "Review"; if (step === "My Experience") { PARSED(); attached = "Jordan_Rivera_Resume.pdf"; } setTimeout(draw, 150); }
+  if (b.dataset.opts) {
+    if (b.getAttribute("aria-expanded") === "true") return shut();
+    shut(); b.setAttribute("aria-expanded", "true");
+    const ul = document.createElement("ul"); ul.className = "popup"; ul.setAttribute("role", "listbox");
+    ul.innerHTML = ["select one", ...b.dataset.opts.split("|")].map((o) => `<li role="presentation"><div role="option" data-automation-id="promptOption">${o}</div></li>`).join("");
+    ul.onclick = (ev) => { const o = ev.target.closest("[role=option]"); if (o) { b.textContent = o.textContent; shut(); } };
+    setTimeout(() => b.after(ul), 60);
+  }
+});
+document.addEventListener("change", (e) => {
+  if (e.target.type === "file" && e.target.files[0]) { attached = e.target.files[0].name; document.getElementById("files").innerHTML = item(); if (quick) setTimeout(() => { PARSED(); rows.lang = []; drawRows("exp"); drawRows("edu"); const x = document.querySelector("[data-automation-id=legalNameSection_firstName]"); x.value = "Austin"; }, 1200); }
+  if (e.target.dataset.automationId === "currentlyWorkHere") { const end = e.target.closest("[data-automation-id^=workExperience-]").querySelector(".x-endDate"); end.classList.toggle("hidden", e.target.checked); }
+});
+document.addEventListener("keydown", (e) => { if (e.keyCode === 27) shut(); });
+draw();
+</script></body></html>

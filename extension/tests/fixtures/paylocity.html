@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- An invented company's form in the shape of Paylocity's: numbered ids, react-widgets lists, a tag box, one step at a time. -->
+<html lang="en"><head><meta charset="utf-8"><title>Apply: Test Engineering Intern | Copperline Instruments</title>
+<style>.form-group{margin:8px 0}.rw-dropdownlist{border:1px solid #888;width:260px;padding:3px}</style></head>
+<body><h1>Test Engineering Intern</h1><p>Step <span id="at">1</span> of 3</p>
+<form id="f"><div id="step"></div><button type="button" id="next">Next Step</button><button type="submit" id="submit" hidden>Submit Application</button></form>
+<script>
+window.nexts = 0; window.submits = 0; window.kept = {};
+const text = (id, label, more = "") => `<div class="form-group"><label>${label}</label><input data-for="${label}" id="${id}" type="text" value="" ${more}></div>`;
+const drop = (id, label, list) => `<div class="form-group"><label>${label}</label><div data-for="${label}" id="${id}" role="combobox" aria-owns="${id}__listbox" aria-expanded="false" aria-haspopup="true" tabindex="0" class="rw-dropdownlist rw-widget" data-list="${list}"><div class="rw-input"></div></div><ul id="${id}__listbox" role="listbox" hidden></ul></div>`;
+const area = (id, label) => `<div class="form-group"><label>${label}</label><textarea id="${id}"></textarea></div>`;
+const job = (i) => `<div class="block"><h4>Employer ${i + 1}</h4>${text(`workHistory.companyName.${i}`, "Company Name")}${text(`workHistory.position.${i}`, "Position")}${text(`workHistory.companyUrl.${i}`, "Company URL")}${area(`workHistory.responsibilities.${i}`, "Responsibilities")}${text(`txt-workHistory-startDate-${i}`, "Start Date", 'placeholder="MM/YYYY"')}${text(`txt-workHistory-endDate-${i}`, "End Date", 'placeholder="MM/YYYY"')}${text(`workHistory.reasonForLeaving.${i}`, "Reason for Leaving")}<label><input type="checkbox" id="workHistory.currentlyWorkingHere.${i}"> I currently work here</label></div>`;
+const school = (i) => `<div class="block"><h4>School ${i + 1}</h4>${text(`educationHistory.name.${i}`, "School Name")}${text(`educationHistory.areaOfStudy.${i}`, "Area of Study")}${drop(`educationHistory.type.${i}`, "School Type", "High School|College / University|Trade School")}${text(`educationHistory.gpa.${i}`, "GPA")}${drop(`educationHistory.didYouGraduate.${i}`, "Did you graduate?", "Yes|No")}${drop(`educationHistory.country.${i}`, "Country", "United States|Canada")}${text(`educationHistory.city.${i}`, "City")}${drop(`educationHistory.state.${i}`, "State", "Texas|Ohio")}</div>`;
+const STEPS = [
+  () => `<h2>Your information</h2><div class="form-group"><label for="resume">Upload Resume *</label><input type="file" id="resume" name="resume"></div>${text("info.firstName", "First Name *")}${text("info.lastName", "Last Name *")}${text("info.email", "Email *")}${text("info.cellPhone", "Cell Phone *")}${text("info.address", "Address")}${text("info.city", "City")}${drop("info.state", "State", "Ohio|Texas")}
+    <div class="form-group"><label>Skills</label><div class="react-tagsinput"><span><input type="text" class="react-tagsinput-input" placeholder="Type a skill and press enter" id="info.skills" value=""></span></div></div>
+    <div id="work"><h2>Work Experience</h2>${job(0)}<button type="button" id="btnAddWorkHistory">Add Work Experience</button></div><div id="edu"><h2>Education</h2>${school(0)}<button type="button" id="btnAddEducationHistory">Add Education</button></div>`,
+  () => `<h2>Questions</h2><fieldset><legend>Will you now or in the future require sponsorship? *</legend><label><input type="radio" name="q1" value="Yes">Yes</label><label><input type="radio" name="q1" value="No">No</label></fieldset>${area("q2", "Why do you want to work at Copperline? *")}`,
+  () => `<h2>References</h2><div id="ref">${text("references.firstName.0", "First Name")}${text("references.lastName.0", "Last Name")}${text("references.phone.0", "Phone")}${text("references.email.0", "Email")}</div>
+    <h2>Emergency contact</h2>${text("a1", "Full Name")}${text("a2", "Phone")}`,
+];
+const get = (id) => document.getElementById(id);
+const shown = (id, v) => { get(id).querySelector(".rw-input").textContent = v; };
+function tag(s) { const t = document.createElement("span"); t.className = "react-tagsinput-tag"; t.textContent = s; t.append(Object.assign(document.createElement("a"), { className: "react-tagsinput-remove" })); get("info.skills").before(t); }
+let step = 0;
+function go(n) {
+  document.querySelectorAll("#step [id]").forEach((e) => { window.kept[e.id] = e.type === "checkbox" ? e.checked : e.value ?? e.querySelector(".rw-input")?.textContent; });
+  step = n; get("at").textContent = n + 1; get("step").innerHTML = STEPS[n](); get("next").hidden = n === 2; get("submit").hidden = n !== 2;
+}
+document.addEventListener("click", (e) => {
+  const list = e.target.closest(".rw-dropdownlist");
+  if (list) {
+    const ul = get(`${list.id}__listbox`), open = ul.hidden;
+    ul.hidden = !open; list.setAttribute("aria-expanded", String(open));
+    ul.replaceChildren(...list.dataset.list.split("|").map((t) => { const o = Object.assign(document.createElement("li"), { className: "rw-list-option", textContent: t }); o.setAttribute("role", "option"); o.onclick = () => { shown(list.id, t); ul.hidden = true; list.setAttribute("aria-expanded", "false"); }; return o; }));
+  }
+  if (e.target.id === "btnAddWorkHistory") e.target.insertAdjacentHTML("beforebegin", job(document.querySelectorAll("#work .block").length));
+  if (e.target.id === "btnAddEducationHistory") e.target.insertAdjacentHTML("beforebegin", school(document.querySelectorAll("#edu .block").length));
+  if (e.target.id === "next") { window.nexts++; go(step + 1); }
+});
+document.addEventListener("keydown", (e) => { if (e.target.id === "info.skills" && e.keyCode === 13 && e.target.value) { tag(e.target.value); e.target.value = ""; } });
+document.addEventListener("change", (e) => {
+  if (e.target.id !== "resume") return;
+  setTimeout(() => {
+    const put = (id, v) => { get(id).value = v; };
+    get("btnAddWorkHistory").click();
+    put("info.firstName", "Jordan"); put("info.lastName", "Rivera"); put("info.cellPhone", "(512) 555-0142"); put("info.address", "Austin, TX | 512-555-0142");
+    ["C", "Python", "Wizardry"].forEach(tag);
+    put("workHistory.companyName.0", "Embedded Engineer, Longhorn Solar"); put("workHistory.position.0", "Racing"); put("workHistory.responsibilities.0", "Wrote CAN bus firmware in C"); put("txt-workHistory-startDate-0", "08/2026"); put("txt-workHistory-endDate-0", "12/2026");
+    put("workHistory.companyName.1", "Example State University"); put("workHistory.position.1", "Undergraduate Researcher, Power Systems Lab"); put("txt-workHistory-startDate-1", "05/2026"); put("txt-workHistory-endDate-1", "01/2026");
+    put("educationHistory.name.0", "The University of Texas at Austin - B.S."); shown("educationHistory.type.0", "College / University"); shown("educationHistory.didYouGraduate.0", "Yes");
+  }, 1200);
+});
+get("f").addEventListener("submit", (e) => { e.preventDefault(); window.submits++; });
+go(0);
+</script></body></html>

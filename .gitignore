@@ -1,3 +1,7 @@
 __pycache__/
 *.pyc
 .claude/
+
+# Personal files the extension saves or loads. This repo is public.
+*autofill-profile*.json
+*.pdf

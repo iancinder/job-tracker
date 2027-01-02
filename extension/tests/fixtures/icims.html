@@ -1,0 +1,52 @@
+<!doctype html><!-- An iCIMS-style candidate profile inside a frame. Invented company; markup idioms from public pages: table rows,
+ collections with data-collection/data-index, and a dropdown made of a hidden select, a link and a list that loads when opened. -->
+<title>Careers at Example Aero</title><body>
+<div id="host"></div>
+<script>
+if (!location.search.includes("in_iframe")) {
+  document.getElementById("host").innerHTML = `<h1>Example Aero careers</h1><form id="site-search"><input type="search" name="q" placeholder="Search jobs"></form><iframe id="icims_content_iframe" style="width:900px;height:3000px" src="?in_iframe=1"></iframe>`;
+} else {
+  const PH = "— Make a Selection —", MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+  const LISTS = { state: ["Oklahoma","Texas","Utah"], country: ["Canada","United States"], degree: ["High School Diploma","Bachelor's Degree","Master's Degree"], school: ["Example State University","Texas State University","University of Texas - Austin","Other College"], yn: ["Yes","No"] };
+  window.submits = 0;
+  const row = (id, label, control, req) => `<div class="iCIMS_TableRow iCIMS_FieldRow"><div class="iCIMS_InfoField iCIMS_TableCell"><label for="${id}" id="label_${id}">${label}</label>${req ? '<span class="Field_Required"><span class="Field_RequiredStar">* </span></span>' : ""}</div><div class="iCIMS_InfoData iCIMS_TableCell">${control}</div></div>`;
+  const text = (id, v = "", type = "text") => `<input type="${type}" id="${id}" name="${id}" class="iCIMS_Forms_Global form-control" value="${v}">`;
+  const drop = (id, list, cur = "", search = false) => `<label class="iCIMS_508_Label" for="${id}" hidden></label><select id="${id}" name="${id}" class="form-control dropdown-hide" style="display:none" icimsdropdown-enabled="1"><option>${cur}</option></select><a id="${id}_dd" class="dropdown-select" data-list="${list}" aria-expanded="false" tabindex="0" role="combobox" style="display:inline-block;width:240px;height:24px"><span class="dropdown-text">${cur || PH}</span></a><div id="${id}_dd_ctnr" class="dropdown-container" hidden><input type="text" class="dropdown-search" placeholder="— Type to Search —" role="combobox" ${search ? "" : "hidden"}><ul id="${id}_res" class="dropdown-results" role="listbox"></ul></div>`;
+  const date = (id, label, [m, y] = []) => row(`${id}_Month`, label, `<select id="${id}_Month" title="${label} Month"><option></option>${MON.map((x) => `<option ${x === m ? "selected" : ""}>${x}</option>`).join("")}</select><select id="${id}_Date" title="${label} Day"><option></option>${[...Array(31)].map((_, i) => `<option>${i + 1}</option>`).join("")}</select><select id="${id}_Year" title="${label} Year"><option></option>${[...Array(30)].map((_, i) => `<option ${2005 + i === y ? "selected" : ""}>${2005 + i}</option>`).join("")}</select>`);
+  let n = 0;
+  const work = (v = {}) => { const i = -(++n), p = `${i}_CandProfileFields.`; return `<div class="iCIMS_CollectionContainer CandProfileFields.WorkExperience${i}-Container job"><fieldset class="iCIMS_CollectionGroup"><legend>Work Experience (${-i})</legend><div data-collection="CandProfileFields.WorkExperience" data-index="${-i}">${row(p + "Employer", "Employer", text(p + "Employer", v.org), true)}${row(p + "Title", "Title", text(p + "Title", v.title), true)}${row(p + "WorkCity", "City", text(p + "WorkCity", v.city))}${row(p + "WorkPhone", "Employer Phone", text(p + "WorkPhone"))}${date(p + "StartDate", "Start Date", v.start)}${date(p + "EndDate", "End Date", v.end)}${row(p + "Desc", "Job Description", `<textarea id="${p}Desc" maxlength="2000">${v.desc || ""}</textarea>`)}</div><a href="#" role="button" class="rm">Remove</a></fieldset></div>`; };
+  document.getElementById("host").innerHTML = `<div class="iCIMS_MainWrapper"><form id="profileForm" onsubmit="submits++;return false"><h2 class="iCIMS_SubHeader">Resume</h2>
+   ${row("PortalProfileFields.Resume_File", "Resume", `<input type="file" id="PortalProfileFields.Resume_File" name="PortalProfileFields.Resume_File"><span id="fname"></span>`, true)}
+   <h2 class="iCIMS_SubHeader">Contact</h2>${row("PersonProfileFields.FirstName", "First Name", text("PersonProfileFields.FirstName"), true)}${row("PersonProfileFields.LastName", "Last Name", text("PersonProfileFields.LastName"), true)}${row("PersonProfileFields.Email", "Email", text("PersonProfileFields.Email", "", "email"), true)}
+   <div data-collection="PersonProfileFields.Phones" data-index="1">${row("-1_PersonProfileFields.PhoneNumber", '<span class="iCIMS_LabelText">Number</span>', text("-1_PersonProfileFields.PhoneNumber"), true)}</div>
+   <div data-collection="PersonProfileFields.Addresses" data-index="1">${row("-1_PersonProfileFields.AddressStreet1", "Address", text("-1_PersonProfileFields.AddressStreet1"))}${row("-1_PersonProfileFields.AddressCity", "City", text("-1_PersonProfileFields.AddressCity"))}${row("-1_PersonProfileFields.AddressCountry", "Country", drop("-1_PersonProfileFields.AddressCountry", "country"))}${row("-1_PersonProfileFields.AddressState", "State/Province", drop("-1_PersonProfileFields.AddressState", "state"))}</div>
+   <h2 class="iCIMS_SubHeader">Work Experience</h2><div class="iCIMS_ProfileFormTable"><div id="jobs"></div><a href="#" role="button" id="more">Add More</a></div>
+   <h2 class="iCIMS_SubHeader">Education</h2><div class="iCIMS_ProfileFormTable"><div class="CandProfileFields.Education-1-Container"><fieldset><legend>Education (1)</legend><div data-collection="CandProfileFields.Education" data-index="1">${row("-1_CandProfileFields.School", "School", drop("-1_CandProfileFields.School", "school", "", true), true)}${row("-1_CandProfileFields.Degree", "Degree", drop("-1_CandProfileFields.Degree", "degree"))}${row("-1_CandProfileFields.Major", "Major", text("-1_CandProfileFields.Major", "Austin, TX"))}${row("-1_CandProfileFields.Graduated", "Did you graduate?", drop("-1_CandProfileFields.Graduated", "yn"), true)}${date("-1_CandProfileFields.GraduationDate", "Graduation Date", ["May", 2026])}</div></fieldset></div></div>
+   <h2 class="iCIMS_SubHeader">Questions</h2>${row("rcf3048", "Are you legally authorized to work in the United States?", drop("rcf3048", "yn"), true)}${row("rcf3049", "Will you now or in the future require sponsorship for employment visa status?", drop("rcf3049", "yn"), true)}
+   <input type="submit" value="Submit Profile"></form></div>`;
+  const jobs = document.getElementById("jobs");
+  document.addEventListener("click", (e) => {
+    if (e.target.id === "more") { e.preventDefault(); jobs.insertAdjacentHTML("beforeend", work()); }
+    if (e.target.matches(".rm")) { e.preventDefault(); e.target.closest(".job").remove(); }
+  });
+  const shut = () => document.querySelectorAll(".dropdown-container").forEach((c) => { c.hidden = true; c.previousElementSibling.setAttribute("aria-expanded", "false"); });
+  const fill = (c, list, term) => { const ul = c.querySelector("ul"); ul.innerHTML = ""; setTimeout(() => { ul.innerHTML = [PH, ...LISTS[list].filter((x) => x.toLowerCase().includes(term.toLowerCase()))].map((x) => `<li class="dropdown-result result-selectable" role="option">${x}</li>`).join(""); }, 250); };
+  document.addEventListener("mousedown", (e) => {
+    const a = e.target.closest(".dropdown-select"), li = e.target.closest(".dropdown-result");
+    if (a) { const c = a.nextElementSibling, was = c.hidden; shut(); if (was) { c.hidden = false; a.setAttribute("aria-expanded", "true"); fill(c, a.dataset.list, ""); } }
+    else if (!e.target.closest(".dropdown-container")) shut();
+  });
+  document.addEventListener("mouseup", (e) => { const li = e.target.closest(".dropdown-result"); if (!li) return; const c = li.closest(".dropdown-container"), a = c.previousElementSibling; a.querySelector(".dropdown-text").textContent = li.textContent; a.previousElementSibling.options[0].text = li.textContent; shut(); });
+  document.addEventListener("input", (e) => { if (e.target.matches(".dropdown-search")) { const c = e.target.closest(".dropdown-container"); fill(c, c.previousElementSibling.dataset.list, e.target.value); } });
+  // The site's own reader: slow, and wrong in the usual ways.
+  document.getElementById("PortalProfileFields.Resume_File").addEventListener("change", (e) => {
+    document.getElementById("fname").textContent = e.target.files[0].name;
+    setTimeout(() => {
+      document.getElementById("PersonProfileFields.FirstName").value = "Jordan Rivera Austin";
+      jobs.innerHTML = work({ org: "Embedded Engineer", title: "Longhorn Solar Racing Aug", city: "Present Wrote CAN bus", start: ["Jan", 2025], desc: "Wrote CAN bus firmware in C for a battery" }) +
+        work({ org: "management board, cutting fault response", title: "Built a hardware-in-the-loop bench" }) +
+        work({ org: "Example State University", title: "Undergraduate Researcher, Power Systems Lab", start: ["May", 2026], desc: "Trained a regression model" });
+    }, 1200);
+  });
+}
+</script></body>

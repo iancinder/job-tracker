@@ -17,6 +17,7 @@ clear mismatches and rank the rest; do not narrow it to one specialty.
 - `tracker/net.py`: requests, retries and the shared Workday pace.
 - `companies.txt`: extra companies. Others are found automatically from Simplify links.
 - `docs/index.html`: the page. `docs/big-names.txt`: companies behind the "Big names" filter.
+- `extension/`: Chrome extension that fills in applications, separate from the tracker. See its README; tests are `node extension/tests/*.test.js`, one at a time.
 - `.github/workflows/update.yml`: scheduled update, which commits `docs/data`.
 
 ## Commands

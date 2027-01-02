@@ -1,0 +1,43 @@
+<!doctype html><!-- A Taleo-style career section. Invented company; id patterns from public pages. Every button posts the page back, so it
+ reloads: the copy keeps its values in sessionStorage the way the real server keeps them. -->
+<title>Example Turbines - Job Application</title><body><h1>Example Turbines</h1><div id="host"></div>
+<script>
+const P = "et-ef-content-ftf-gp-j_id_id16pc9-page_0-", MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const S = JSON.parse(sessionStorage.s || '{"step":"resume","v":{},"jobs":[0,1],"next":2,"submits":0}');
+if (!sessionStorage.s) { // what the resume reader made of the file
+  const j = (i, o) => Object.entries(o).forEach(([k, x]) => { S.v[`${P}we-wei-${i}-frm-dv_cs_experience_${k}`] = x; });
+  j(0, { Employer: "Embedded Engineer", JobTitle: "Longhorn Solar Racing", "BeginDate.month": "1", "BeginDate.year": "2024", Responsibility: "Built a hardware-in-the-loop" });
+  j(1, { Employer: "recorded drive cycles.", JobTitle: "replays 40" });
+}
+const el = (h) => { const d = document.createElement("div"); d.innerHTML = h; return d.innerHTML; };
+const save = () => { document.querySelectorAll("#ef input:not([type=button]):not([type=file]), #ef select, #ef textarea").forEach((e) => { S.v[e.id] = e.type === "checkbox" ? e.checked : e.value; }); sessionStorage.s = JSON.stringify(S); };
+const post = (change) => { save(); change(); sessionStorage.s = JSON.stringify(S); setTimeout(() => location.reload(), 250); };
+const req = '<img class="mandatory-img" alt="Mandatory field" width="6" height="6">';
+const block = (id, label, control, must) => `<span class="entity-block" style="display:block"><label for="${id}" class="entity-label">${must ? req : ""}${label}</label> <span class="entity-value">${control}</span></span>`;
+const text = (id, label, must) => block(id, label, `<input type="text" id="${id}" class="input-text">`, must);
+const date = (id, label, must, years = 25) => block(`${id}.month`, label, `<span class="input-date-time"><select id="${id}.month" class="input-select"><option value=""></option>${MONTHS.map((m, i) => `<option value="${i}" title="${m}">${m}</option>`).join("")}</select><select id="${id}.year" class="input-select"><option value=""></option>${[...Array(years)].map((_, i) => `<option value="${2030 - i}">${2030 - i}</option>`).join("")}</select></span>`, must);
+const link = (id, t, title) => `<span class="action-bar"><a href="#" id="${id}" role="button" title="${title}">${t}</a></span>`;
+let html;
+if (S.step === "resume") html = `<h2>Resume Upload</h2><div id="AttachedFilesBlock"><label for="up">Select the file to attach</label><input type="file" id="up"><input type="button" id="att" value="Attach"><p>${S.file || ""}</p></div><input type="button" value="Save and Continue" id="go">`;
+else html = `<h2>Personal Information</h2>${text(P + "cpi-dv_cs_candidate_personal_info_FirstName", "First Name", true)}${text(P + "cpi-dv_cs_candidate_personal_info_LastName", "Last Name", true)}${text(P + "cpi-dv_cs_candidate_personal_info_Address", "Street Address (line 1)")}${text(P + "cpi-dv_cs_candidate_personal_info_ZipCode", "Zip/Postal Code")}
+  ${block(P + "cpi-country", "Country", `<select id="${P}cpi-country"><option value="">Not Specified</option><option>Canada</option><option>United States</option></select>`, true)}${block(P + "cpi-state", "State/Province", `<select id="${P}cpi-state"><option value="">Not Specified</option></select>`, true)}
+  ${text(P + "cpi-dv_cs_candidate_personal_info_EmailAddress", "Email Address", true)}${text(P + "cpi-dv_cs_candidate_personal_info_HomePhone", "Home Phone Number")}
+  <h2>Education</h2><fieldset><h2>Education 1</h2>${text(P + "csef-efi-0-frm-dv_cs_education_Institution", "Institution")}${text(P + "csef-efi-0-frm-dv_cs_education_Program", "Program")}${block(P + "csef-efi-0-frm-dv_cs_education_StudyLevel", "Education Level (Achieved)", `<select id="${P}csef-efi-0-frm-dv_cs_education_StudyLevel"><option>Not Specified</option><option>High School</option><option>Bachelor's Degree</option></select>`)}${date(P + "csef-efi-0-frm-dv_cs_education_graduationDate", "Graduation Date")}</fieldset>${link(P + "csef-cmdAddEducation", "Add Education", "Add an education")}
+  <h2>Work Experience</h2>${S.jobs.map((i, n) => { const q = `${P}we-wei-${i}-frm-dv_cs_experience_`; return `<fieldset class="job"><h2>Work Experience ${n + 1}</h2>${link(`${P}we-wei-${i}-cmdRemoveWorkExperience`, "Remove", "Remove this work experience")}<span class="entity-block"><input type="checkbox" id="${q}CurrentEmployer"><label for="${q}CurrentEmployer">Current Job</label></span>${text(q + "Employer", "Employer", true)}${text(q + "JobTitle", "Job Function", true)}${date(q + "BeginDate", "Start Date", true)}${date(q + "EndDate", "End Date")}${block(q + "Responsibility", "Responsibilities", `<textarea id="${q}Responsibility" rows="5" cols="60"></textarea>`)}</fieldset>`; }).join("")}${link(P + "we-cmdAddWorkExperience", "Add Work Experience", "Add a work experience")}
+  <input type="button" value="Save and Continue" id="go"><input type="button" value="Submit" id="send">`;
+document.getElementById("host").innerHTML = `<form id="ef">${html}</form>`;
+const state = () => { const c = document.getElementById(P + "cpi-country"), s = document.getElementById(P + "cpi-state"); if (c?.selectedIndex === 2) setTimeout(() => { s.innerHTML = "<option value=''>Not Specified</option><option>Oklahoma</option><option>Texas</option>"; if (S.v[s.id]) s.value = S.v[s.id]; }, 500); };
+for (const [id, v] of Object.entries(S.v)) { const e = document.getElementById(id); if (e) { if (e.type === "checkbox") e.checked = v; else e.value = v; } }
+state();
+document.getElementById(P + "cpi-country")?.addEventListener("change", state);
+document.addEventListener("click", (e) => {
+  const t = e.target;
+  if (t.matches("a")) e.preventDefault();
+  if (t.id === "att") { const f = document.getElementById("up").files[0]; if (f) post(() => { S.file = f.name; }); }
+  if (t.id === "go") post(() => { S.step = "form"; });
+  if (t.id === "send") { S.submits++; save(); }
+  if (/cmdAddWork/.test(t.id)) post(() => { S.jobs.push(S.next++); });
+  const rm = /wei-(\d+)-cmdRemove/.exec(t.id);
+  if (rm) post(() => { S.jobs = S.jobs.filter((j) => j !== Number(rm[1])); });
+});
+</script></body>

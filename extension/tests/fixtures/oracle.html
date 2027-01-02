@@ -1,0 +1,102 @@
+<!doctype html><title>Hardware Intern - Kestrel Avionics Careers</title>
+<!-- A small copy of Oracle Recruiting Cloud's application: cards with an inline editor, pills for choices, dropdowns drawn as grids.
+     The company is invented and the cards hold what a bad resume reader leaves. -->
+<style>.tile{border:1px solid #999;margin:4px;padding:4px} .cx-select__list{border:1px solid #333;background:#fff;position:absolute;z-index:3} [hidden]{display:none!important}</style>
+<h1>Kestrel Avionics</h1>
+<form id="app">
+  <div class="apply-flow-block"><h2 class="apply-flow-block__title">Contact Information</h2>
+    <div class="input-row"><label class="input-row__label" for="lastName-1">Last Name <span>*</span></label><input id="lastName-1" value="Austin" required></div>
+    <div class="input-row"><label class="input-row__label" for="firstName-2">First Name <span>*</span></label><input id="firstName-2" value="Rivera" required></div>
+    <div class="input-row"><label class="input-row__label" for="email-3">Email Address</label><input id="email-3" type="email"></div>
+    <div style="display:none"><label for="honey-pot-4">Leave this field blank</label><input id="honey-pot-4"></div>
+  </div>
+  <div class="apply-flow-block"><h2 class="apply-flow-block__title">Experience</h2>
+    <div role="region" aria-label="Education" data-type="edu"><h3>Education</h3><div class="list"></div><button class="apply-flow-profile-item-tile__new-tile">Add Education</button></div>
+    <div role="region" aria-label="Work Experience" data-type="exp"><h3>Work Experience</h3><div class="list"></div><button class="apply-flow-profile-item-tile__new-tile">Add Experience</button></div>
+  </div>
+  <div class="apply-flow-block"><h2 class="apply-flow-block__title">Job Application Questions</h2>
+    <div class="input-row"><span id="q1">Are you legally authorized to work in the United States?</span><ul class="cx-select-pills-container" role="radiogroup" aria-label="Are you legally authorized to work in the United States?" aria-required="true" data-pills="Yes|No"></ul></div>
+    <div class="input-row"><ul class="cx-select-pills-container" role="radiogroup" aria-label="Will you now or in the future require sponsorship?" aria-required="true" data-pills="Yes|No" data-on="No"></ul></div>
+    <div class="input-row"><ul class="cx-select-pills-container" role="radiogroup" aria-label="Are you willing to work night shifts?" aria-required="true" data-pills="Yes|No"></ul></div>
+  </div>
+  <button id="submit">Submit</button>
+</form>
+<script>
+window.submits = 0; window.saves = 0; window.leaks = 0;
+document.getElementById("app").addEventListener("submit", (e) => { if (e.submitter?.id === "submit") submits++; e.preventDefault(); });
+const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
+const YEARS = Array.from({ length: 20 }, (_, i) => String(2030 - i));
+let uid = 20;
+window.store = {
+  exp: [
+    { employerName: "Embedded Engineer Longhorn", jobTitle: "Solar Racing 2026-08", sm: "January", sy: "2026", em: "May", ey: "2026", responsibilities: "Wrote CAN bus firmware in C for a battery management" },
+    { employerName: "Example State University", jobTitle: "Undergraduate Researcher, Power Systems Lab", responsibilities: "" },
+    { employerName: "KiCad, Linux", jobTitle: "Python MATLAB", responsibilities: "Git" },
+    { employerName: "spring research fair", jobTitle: "Presented results at the", responsibilities: "" },
+  ],
+  edu: [{ educationalEstablishment: "University of Texas at Austin Expected Spring", contentItemId: "", major: "Electrical" }],
+};
+const SHAPE = {
+  exp: [["employerName", "Employer Name", "text"], ["jobTitle", "Job Title", "text"], ["sm", "Start Date Month", MONTHS], ["sy", "Start Date Year", YEARS], ["em", "End Date Month", MONTHS], ["ey", "End Date Year", YEARS], ["currentJobFlag", "Current Job", "check"], ["responsibilities", "Responsibilities", "area"]],
+  edu: [["contentItemId", "Degree", ["Associate's Degree", "Bachelor's Degree", "Master's Degree"], true], ["major", "Major", "text"], ["educationalEstablishment", "School", "text"], ["em", "End Date Month", MONTHS], ["ey", "End Date Year", YEARS]],
+};
+const el = (html) => { const d = document.createElement("div"); d.innerHTML = html.trim(); return d.firstChild; };
+// The grid is drawn while open and removed on a choice; the typed words filter it, and leaving without a choice restores the old one.
+function select(input, options, item, key) {
+  let list = null, chosen = item[key] || "";
+  const shut = () => { list?.remove(); list = null; input.setAttribute("aria-expanded", "false"); input.value = chosen; };
+  const draw = (q) => {
+    list?.remove();
+    list = el(`<div class="cx-select__list" role="grid" id="${input.id}-listbox">${options.filter((o) => o.toLowerCase().includes(q.toLowerCase())).map((o, i) => `<div role="row"><div role="gridcell" class="cx-select__list-item" id="${input.id}-listitem-${i}"><span>${o}</span></div></div>`).join("") || `<div class="cx-select__no-results">No results</div>`}</div>`);
+    input.parentElement.append(list); input.setAttribute("aria-expanded", "true"); input.setAttribute("aria-controls", list.id);
+    list.addEventListener("click", (e) => { const c = e.target.closest("[role=gridcell]"); if (c) { chosen = item[key] = c.textContent; shut(); } });
+  };
+  input.addEventListener("click", () => list ? shut() : draw(""));
+  input.addEventListener("input", () => draw(input.value));
+  input.addEventListener("keydown", (e) => { if (e.key === "Escape" && list) shut(); });
+  input.addEventListener("blur", () => setTimeout(() => list && shut(), 150));
+}
+function render(type) {
+  const box = document.querySelector(`[data-type=${type}]`), list = box.querySelector(".list"), add = box.querySelector(".apply-flow-profile-item-tile__new-tile");
+  list.replaceChildren(...store[type].map((item, i) => {
+    const title = type === "exp" ? item.jobTitle : item.contentItemId, sub = type === "exp" ? item.employerName : item.educationalEstablishment;
+    const t = el(`<article class="tile apply-flow-profile-item-tile"><div class="apply-flow-profile-item-tile__summary" role="group" aria-label="${title}"><div class="apply-flow-profile-item-tile__summary-title"><span>${title || ""}</span></div><div class="apply-flow-profile-item-tile__summary-subtitle">${sub || ""}</div></div>
+      <button class="apply-flow-profile-item-tile__edit-item-icon" aria-label="Edit"><svg width="12" height="12"></svg></button><button class="apply-flow-profile-item-tile__delete-icon" aria-label="Delete"><svg width="12" height="12"></svg></button></article>`);
+    t.querySelector("[aria-label=Edit]").onclick = () => edit(type, i, t);
+    t.querySelector("[aria-label=Delete]").onclick = () => {
+      const d = el(`<div role="dialog" aria-label="Delete"><p>Delete this item?</p><button type="button">Cancel</button><button type="button">Delete</button></div>`);
+      document.body.append(d); d.lastElementChild.onclick = () => { store[type].splice(i, 1); d.remove(); render(type); }; d.children[1].onclick = () => d.remove();
+    };
+    return t;
+  }));
+  add.hidden = false; add.onclick = () => edit(type, store[type].length, null);
+}
+function edit(type, i, tile) {
+  if (document.querySelector(".profile-item-content--form")) return; // one editor at a time
+  const item = { ...(store[type][i] || {}) }, n = ++uid;
+  const f = el(`<div class="tile profile-item-content--form">${SHAPE[type].map(([k, l, kind, need]) => { const id = `${k}-${n}`; return kind === "check"
+    ? `<div><input type="checkbox" id="${id}"><label for="${id}">${l}</label></div>`
+    : `<div class="input-row"><label class="input-row__label" for="${id}">${l}${need ? " *" : ""}</label><div class="cx-select-container">${kind === "area" ? `<textarea id="${id}"></textarea>` : `<input id="${id}" ${Array.isArray(kind) ? 'role="combobox" aria-haspopup="grid" aria-expanded="false" autocomplete="off"' : ""}>`}</div></div>`; }).join("")}
+    <div class="error" role="alert"></div><div class="profile-item-footer"><button class="cancel-btn">Cancel</button><button class="save-btn">Save</button></div></div>`);
+  for (const [k, , kind] of SHAPE[type]) {
+    const x = f.querySelector(`#${k}-${n}`);
+    if (kind === "check") { x.checked = Boolean(item[k]); x.onchange = () => { item[k] = x.checked; for (const e of ["em", "ey"]) { const b = f.querySelector(`#${e}-${n}`); b.disabled = x.checked; if (x.checked) { b.value = ""; delete item[e]; } } }; continue; }
+    x.value = item[k] || "";
+    if (Array.isArray(kind)) select(x, kind, item, k); else x.addEventListener("change", () => item[k] = x.value);
+  }
+  if (tile) tile.replaceWith(f); else document.querySelector(`[data-type=${type}] .list`).append(f);
+  document.querySelector(`[data-type=${type}] .apply-flow-profile-item-tile__new-tile`).hidden = true;
+  f.querySelector(".cancel-btn").onclick = () => render(type);
+  f.querySelector(".save-btn").onclick = () => {
+    const lack = SHAPE[type].find(([k, , , need]) => need && !item[k]);
+    if (lack || window.refuse) { f.querySelector(".error").textContent = `The ${lack ? lack[1] : "Employer"} field is required.`; f.querySelector("input").setAttribute("aria-invalid", "true"); return; }
+    saves++; store[type][i] = item; render(type);
+  };
+}
+render("exp"); render("edu");
+for (const ul of document.querySelectorAll("[data-pills]")) for (const t of ul.dataset.pills.split("|")) {
+  const li = el(`<li role="presentation"><button type="button" class="cx-select-pill-section" role="radio" aria-checked="${ul.dataset.on === t}"><span class="cx-select-pill-name">${t}</span></button></li>`);
+  li.firstChild.onclick = () => { const b = li.firstChild, was = b.getAttribute("aria-checked") === "true"; ul.querySelectorAll("button").forEach((x) => x.setAttribute("aria-checked", "false")); b.setAttribute("aria-checked", String(!was)); };
+  ul.append(li);
+}
+</script>

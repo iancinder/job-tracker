@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- An invented company's application over several pages, in three styles picked by the address:
+     smartrecruiters: page two is drawn late inside nested web components, with radios that are not inputs;
+     toggle: every step is in the page and a class shows one at a time; reload: each step is a page of its own. -->
+<html lang="en"><head><meta charset="utf-8"><title>Apply: Test Intern at Bluefin Controls</title>
+<style>.step{display:none}.step.on{display:block}label,p{display:block;margin:6px 0}spl-radio,spl-radio-group,spl-input,spl-autocomplete,oc-screening-questions,sr-screening-questions-form{display:block;margin:6px}</style></head>
+<body><main id="main"></main>
+<script>
+window.nexts = 0; window.submits = 0; window.kept = {};
+const main = document.getElementById("main");
+const FIRST = `<h1>Test Intern</h1><label>First name* <input id="first" name="first" required></label><label>Last name* <input id="last" name="last" required></label><label>Email* <input id="mail" name="mail" type="email" required></label><label>Phone <input id="tel" name="tel" type="tel"></label><label>LinkedIn <input id="li" name="li"></label>`;
+const yesNo = (name, q) => `<fieldset><legend>${q} *</legend><label><input type="radio" name="${name}" value="y" required> Yes</label><label><input type="radio" name="${name}" value="n"> No</label></fieldset>`;
+const SECOND = yesNo("visa", "Will you now or in the future require sponsorship for employment visa status?") + `<label>What is your State or Province?* <select name="state" id="state"><option value="">Select</option><option>Ohio</option><option>Texas</option></select></label><label>Which lab tools have you used?* <input name="tools" id="tools" required></label>`;
+const next = `<button type="button" id="next">Next</button> <button type="button" id="back">Back</button>`;
+const form = (inner) => `<form onsubmit="submits++;return false">${inner}</form>`;
+
+if (location.hostname.includes("smartrecruiters")) {
+  const SR = (host, html) => { const s = host.attachShadow({ mode: "open" }); s.innerHTML = html; return s; };
+  customElements.define("spl-button", class extends HTMLElement { connectedCallback() { if (!this.shadowRoot) SR(this, `<button type="button"><slot></slot></button>`); } });
+  customElements.define("spl-input", class extends HTMLElement {
+    connectedCallback() { if (this.shadowRoot) return; SR(this, `<label for="i"><slot name="label-content"></slot></label><input id="i" type="text" ${this.dataset.combo !== undefined ? "role=combobox aria-autocomplete=list" : ""}>`); const q = this.getAttribute("name"); this.el.value = kept[q] || ""; this.el.addEventListener("input", () => { if (this.dataset.combo === undefined) kept[q] = this.el.value; }); }
+    get el() { return this.shadowRoot.querySelector("input"); }
+  });
+  customElements.define("spl-autocomplete", class extends HTMLElement {
+    connectedCallback() {
+      if (this.shadowRoot) return;
+      const q = this.getAttribute("name"), s = SR(this, `<spl-input data-combo name="${q}"><span slot="label-content">${this.getAttribute("label")}</span></spl-input><div></div>`), el = s.querySelector("spl-input").el, menu = s.querySelector("div");
+      const draw = () => menu.replaceChildren(...["Ohio", "Texas", "Utah", "Other"].filter((t) => t.toLowerCase().includes(el.value.toLowerCase())).map((t) => { const o = document.createElement("spl-select-option"); o.textContent = t; o.style.display = "block"; o.onclick = () => { el.value = kept[q] = t; menu.replaceChildren(); }; return o; }));
+      el.addEventListener("focus", draw); el.addEventListener("input", draw);
+      el.addEventListener("blur", () => setTimeout(() => { menu.replaceChildren(); el.value = kept[q] || ""; }, 50));
+    }
+  });
+  customElements.define("spl-radio", class extends HTMLElement { connectedCallback() { if (this.shadowRoot) return; this.setAttribute("role", "radio"); SR(this, `<div style="width:20px;height:20px;border:1px solid"></div><span>${this.getAttribute("label")}</span>`); } });
+  customElements.define("spl-radio-group", class extends HTMLElement {
+    connectedCallback() {
+      const q = this.getAttribute("name"), draw = () => this.querySelectorAll("spl-radio").forEach((r) => r.setAttribute("aria-checked", String(kept[q] === r.getAttribute("label"))));
+      if (!this.shadowRoot) SR(this, `<slot name="label-content"></slot><slot></slot>`);
+      this.querySelectorAll("spl-radio").forEach((r) => { r.onclick = () => { kept[q] = r.getAttribute("label"); draw(); }; }); draw();
+    }
+  });
+  const radios = (name, q) => `<spl-radio-group name="${name}" required><span slot="label-content">${q}</span><spl-radio label="Yes"></spl-radio><spl-radio label="No"></spl-radio></spl-radio-group>`;
+  const box = (name, q, req) => `<spl-input name="${name}" ${req ? "required" : ""}><span slot="label-content">${q}</span></spl-input>`;
+  const base = location.pathname.replace(/\/screening$/, "");
+  const one = () => { main.innerHTML = FIRST + `<spl-button data-test="footer-next">Next</spl-button>`; for (const i of main.querySelectorAll("input")) { i.value = kept[i.id] || ""; i.oninput = () => { kept[i.id] = i.value; }; } main.querySelector("spl-button").onclick = () => { nexts++; history.pushState({}, "", `${base}/screening`); two(); }; };
+  const two = () => {
+    main.innerHTML = `<oc-screening-questions></oc-screening-questions><spl-button data-test="back">Back</spl-button><spl-button data-test="footer-next">Submit</spl-button>`;
+    main.querySelector("[data-test=back]").onclick = () => { history.pushState({}, "", base); one(); };
+    main.querySelector("[data-test=footer-next]").onclick = () => submits++;
+    const outer = SR(main.querySelector("oc-screening-questions"), `<h2>Preliminary questions</h2><sr-screening-questions-form></sr-screening-questions-form>`);
+    setTimeout(() => SR(outer.querySelector("sr-screening-questions-form"), radios("auth", "Are you legally authorized to work in the United States?") + radios("visa", "Will you now or in the future require sponsorship for employment visa status (e.g. H-1B visa status, after F-1 status)?") +
+      `<spl-autocomplete name="state" label="What is your State or Province?" required></spl-autocomplete>` + box("other", "If you selected Other from the State/Province list, please enter the name below.") + box("zip", "What is your postal code?", true) + radios("period", "Are you available to work during the work period specified in the eligibility section of the job posting?")), 1500);
+  };
+  location.pathname.endsWith("/screening") ? two() : one();
+} else if (location.hostname.startsWith("toggle")) {
+  main.innerHTML = form(`<div class="step on">${FIRST}</div><div class="step">${SECOND}</div>${next}`);
+  const steps = [...document.querySelectorAll(".step")], go = (n) => steps.forEach((s, i) => s.classList.toggle("on", i === n));
+  document.getElementById("next").onclick = () => { nexts++; go(1); }; document.getElementById("back").onclick = () => go(0);
+} else {
+  const n = Number(location.pathname.split("/").pop());
+  const done = location.pathname.endsWith("/done");
+  main.innerHTML = done ? `<h1>Thank you for applying</h1>${form(`<label>Email <input id="news" type="email"></label><button>Submit</button>`)}` : form((n === 2 ? SECOND : FIRST) + next);
+  for (const i of main.querySelectorAll("input[id]")) { i.value = sessionStorage.getItem(`v-${i.id}`) || ""; i.oninput = () => sessionStorage.setItem(`v-${i.id}`, i.value); }
+  if (!done) { document.getElementById("next").onclick = () => { location.href = n === 2 ? "/apply/done" : "/apply/2"; }; document.getElementById("back").onclick = () => { location.href = "/apply/1"; }; }
+}
+</script></body></html>
